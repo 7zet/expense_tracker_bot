@@ -1,12 +1,13 @@
 import pytest
 
-from app.config import APP_NAME, Environment, Settings
+from app.config import APP_NAME, APP_SLUG, Environment, Settings
 
 
 def test_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("BOT_TOKEN", raising=False)
     settings = Settings(_env_file=None)
-    assert APP_NAME == "expense_tracker"
+    assert APP_NAME == "Expense Tracker with AI"
+    assert APP_SLUG == "expense_tracker"
     assert settings.default_timezone == "Asia/Tashkent"
     assert settings.default_currency == "UZS"
     assert settings.stt_uz_provider == "local"

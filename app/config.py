@@ -9,8 +9,10 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Working name of the project. Keep it here only, so a rename is a one-line change.
-APP_NAME = "expense_tracker"
+# Project name. Keep it here only, so a rename is a one-line change.
+APP_NAME = "Expense Tracker with AI"
+# Identifier-safe slug (queue prefixes, health payload, DB defaults).
+APP_SLUG = "expense_tracker"
 
 
 class Environment(StrEnum):
@@ -39,7 +41,9 @@ class Settings(BaseSettings):
     admin_tg_id: int | None = None
 
     # --- infrastructure
-    database_url: str = "postgresql+asyncpg://expense_tracker:expense_tracker@localhost:55432/expense_tracker"
+    database_url: str = (
+        "postgresql+asyncpg://expense_tracker:expense_tracker@localhost:55432/expense_tracker"
+    )
     redis_url: str = "redis://localhost:56379/0"
     db_echo: bool = False
 

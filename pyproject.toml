@@ -1,5 +1,5 @@
 [project]
-name = "expense_tracker"
+name = "expense-tracker-ai"
 version = "0.0.1"
 description = "Telegram bot + Mini App for tracking expenses and income — every input becomes a draft you confirm with one tap."
 readme = "README.md"

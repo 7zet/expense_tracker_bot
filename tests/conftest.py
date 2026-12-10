@@ -19,7 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, c
 from app.models import Base
 
 TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://expense_tracker:expense_tracker@localhost:55432/expense_tracker_test"
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://expense_tracker:expense_tracker@localhost:55432/expense_tracker_test",
 )
 TEST_REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:56379/15")
 REQUIRE_SERVICES = os.getenv("REQUIRE_SERVICES") == "1"

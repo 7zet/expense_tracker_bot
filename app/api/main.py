@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.config import APP_NAME, get_settings
+from app.config import APP_NAME, APP_SLUG, get_settings
 from app.db import create_engine, create_session_factory
 from app.logging import setup_logging
 
@@ -36,7 +36,7 @@ def create_app() -> FastAPI:
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
     async def health() -> HealthResponse:
-        return HealthResponse(status="ok", app=APP_NAME)
+        return HealthResponse(status="ok", app=APP_SLUG)
 
     return app
 

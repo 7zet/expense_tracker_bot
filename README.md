@@ -1,4 +1,4 @@
-# expense_tracker
+# Expense Tracker with AI
 
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.

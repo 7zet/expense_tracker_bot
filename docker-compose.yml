@@ -1,5 +1,5 @@
 # Production-like stack. For local development: `make up` (adds docker-compose.dev.yml).
-name: expense_tracker
+name: expense-tracker-ai
 
 x-app: &app
   build:

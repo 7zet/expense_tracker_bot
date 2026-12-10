@@ -13,6 +13,6 @@
 
 	# Mini App static files arrive in Phase 8.
 	handle {
-		respond "expense_tracker" 200
+		respond "Expense Tracker with AI" 200
 	}
 }
