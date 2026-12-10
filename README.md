@@ -10,7 +10,7 @@
 Python 3.12 · aiogram 3 · FastAPI · PostgreSQL 16 · SQLAlchemy 2 (async) · Alembic · Redis 7 · arq ·
 Google Gemini · faster-whisper (local Uzbek STT) · Groq Whisper · React + Vite (Mini App) · Docker Compose · Caddy.
 
-See [CLAUDE.md](CLAUDE.md) for the full product spec, architecture and decision log.
+See `docs/` (coming in later phases) for architecture and design decisions.
 
 ## Run locally
 
