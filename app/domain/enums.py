@@ -39,3 +39,10 @@ class Source(StrEnum):
     BANK_FORWARD = "bank_forward"
     MANUAL = "manual"
     RECURRING = "recurring"
+
+
+class DraftStatus(StrEnum):
+    PENDING = "pending"
+    SAVED = "saved"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
