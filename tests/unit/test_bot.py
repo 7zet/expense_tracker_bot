@@ -10,12 +10,19 @@ from aiogram.types import User as TgUser
 from aiogram.utils.i18n import I18n
 
 from app.bot.callbacks import (
+    DraftAction,
+    DraftCallback,
+    DraftPickCallback,
     LanguageCallback,
     LanguageOrigin,
+    PickKind,
     SettingsAction,
     SettingsCallback,
     SpaceAction,
     SpaceCallback,
+    TxAction,
+    TxCallback,
+    TxCategoryCallback,
 )
 from app.bot.commands import COMMANDS, set_bot_commands
 from app.bot.filters import TextButton
@@ -124,11 +131,32 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
     calls = {c.kwargs.get("language_code"): c.args[0] for c in bot.set_my_commands.await_args_list}
     assert set(calls) == {"uz", "en", None}
     for commands in calls.values():
-        assert [c.command for c in commands] == [name for name, _ in COMMANDS]
+        assert len(commands) == len(COMMANDS)
         assert all(isinstance(c, BotCommand) and c.description for c in commands)
-    assert calls["uz"][2].description == "Sozlamalar"
-    assert calls["en"][2].description == "Settings"
+    assert [c.command for c in calls["en"]] == [name for name, _ in COMMANDS]
+    assert [c.command for c in calls["uz"]] == [
+        "start",
+        "bugun",
+        "hafta",
+        "oy",
+        "last",
+        "spaces",
+        "settings",
+    ]
+    assert calls["uz"][-1].description == "Sozlamalar"
+    assert calls["en"][-1].description == "Settings"
+    assert calls["en"][1].description == "Today's report"
+    assert calls["uz"][1].description == "Bugungi hisobot"
     assert calls[None] == calls["uz"]
+
+
+def test_report_commands_cover_every_alias() -> None:
+    from app.bot.commands import ALIASES, REPORT_COMMANDS
+
+    names = {name for names in REPORT_COMMANDS.values() for name in names}
+    for aliases in ALIASES.values():
+        assert set(aliases.values()) <= names
+        assert set(aliases) <= names
 
 
 @pytest.mark.parametrize(
@@ -150,7 +178,12 @@ async def test_text_button_matches_any_locale(
 
 
 def test_callback_payloads_round_trip_and_fit() -> None:
+    big = 2**62
     samples = [
+        DraftCallback(action=DraftAction.CATEGORY, draft_id=big),
+        DraftPickCallback(kind=PickKind.CATEGORY, draft_id=big, value=big),
+        TxCallback(action=TxAction.DELETE_CONFIRM, tx_id=big),
+        TxCategoryCallback(tx_id=big, category_id=big),
         LanguageCallback(code=Language.UZ, origin=LanguageOrigin.SETTINGS),
         SettingsCallback(action=SettingsAction.LANGUAGE),
         SpaceCallback(action=SpaceAction.ACTIVATE, space_id=2**62),

@@ -34,3 +34,54 @@ class SpaceAction(StrEnum):
 class SpaceCallback(CallbackData, prefix="sp"):
     action: SpaceAction
     space_id: int
+
+
+class DraftAction(StrEnum):
+    SAVE = "save"
+    SPACE = "space"
+    CATEGORY = "cat"
+    EDIT = "edit"
+    CANCEL = "cancel"
+    BACK = "back"
+    AMOUNT = "amount"
+    NOTE = "note"
+    DATE = "date"
+
+
+class DraftCallback(CallbackData, prefix="d"):
+    action: DraftAction
+    draft_id: int
+
+
+class PickKind(StrEnum):
+    SPACE = "s"
+    CATEGORY = "c"
+
+
+class DraftPickCallback(CallbackData, prefix="dp"):
+    kind: PickKind
+    draft_id: int
+    value: int
+
+
+class TxAction(StrEnum):
+    UNDO = "undo"
+    OPEN = "open"
+    CATEGORY = "cat"
+    AMOUNT = "amount"
+    NOTE = "note"
+    DATE = "date"
+    DELETE = "del"
+    DELETE_CONFIRM = "delok"
+    BACK = "back"  # back to the transaction card
+    LIST = "list"  # back to /last
+
+
+class TxCallback(CallbackData, prefix="t"):
+    action: TxAction
+    tx_id: int
+
+
+class TxCategoryCallback(CallbackData, prefix="tc"):
+    tx_id: int
+    category_id: int

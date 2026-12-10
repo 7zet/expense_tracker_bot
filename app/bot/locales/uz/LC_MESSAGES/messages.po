@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 20:55+0500\n"
+"POT-Creation-Date: 2026-12-10 21:31+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uz\n"
@@ -19,13 +19,35 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "/cancel — stop editing"
+msgstr "/cancel — tahrirlashni to'xtatish"
+
+msgid "<b>Expenses by category</b>"
+msgstr "<b>Kategoriyalar bo'yicha xarajatlar</b>"
+
+msgid "<b>Income by category</b>"
+msgstr "<b>Kategoriyalar bo'yicha daromadlar</b>"
+
+msgid "<b>Top places</b>"
+msgstr "<b>Eng ko'p xarajat joylari</b>"
+
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr "Faol space: {name}"
 
 #, python-brace-format
+msgid "I found {count} records — please confirm each one:"
+msgstr "{count} ta yozuv topdim — har birini tasdiqlang:"
+
+msgid "It's too late to undo. Use /last to delete the record."
+msgstr "Bekor qilish vaqti o'tdi. Yozuvni o'chirish uchun /last dan foydalaning."
+
+#, python-brace-format
 msgid "Language: {language}"
 msgstr "Til: {language}"
+
+msgid "Last 10 records"
+msgstr "Oxirgi 10 ta yozuv"
 
 msgid "Main menu"
 msgstr "Asosiy menyu"
@@ -36,29 +58,101 @@ msgstr "Mening spacelarim"
 msgid "New records go to the active space ✅. Tap a space to make it active."
 msgstr "Yangi yozuvlar faol space'ga ✅ tushadi. Faol qilish uchun space'ni bosing."
 
+msgid "No category"
+msgstr "Kategoriyasiz"
+
+msgid "No records for this period yet."
+msgstr "Bu davrda hali yozuvlar yo'q."
+
+msgid "Not found. It may have been deleted."
+msgstr "Topilmadi. Ehtimol, o'chirilgan."
+
+msgid "Nothing to cancel."
+msgstr "Bekor qiladigan narsa yo'q."
+
+msgid "OK, editing stopped."
+msgstr "Mayli, tahrirlash to'xtatildi."
+
 msgid "Personal"
 msgstr "Shaxsiy"
 
 msgid "Please choose your language:"
 msgstr "Iltimos, tilni tanlang:"
 
+msgid "Please send /start first to set things up."
+msgstr "Avval sozlash uchun /start yuboring."
+
 msgid "Project"
 msgstr "Loyiha"
+
+msgid ""
+"Send it in a simple format: <i>what</i> + <i>amount</i>, for example:\n"
+"<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
+"oylik</i>"
+msgstr ""
+"Oddiy formatda yuboring: <i>nima</i> + <i>summa</i>, masalan:\n"
+"<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
+"oylik</i>"
 
 msgid "Settings"
 msgstr "Sozlamalar"
 
+msgid "Tap a number to edit or delete a record."
+msgstr "Yozuvni tahrirlash yoki o'chirish uchun raqamini bosing."
+
 msgid "Team"
 msgstr "Jamoa"
+
+msgid "This draft has already been handled."
+msgstr "Bu qoralama allaqachon ko'rib chiqilgan."
+
+msgid "This month"
+msgstr "Shu oy"
+
+msgid "This month's report"
+msgstr "Shu oylik hisobot"
+
+msgid "This record can no longer be edited."
+msgstr "Bu yozuvni endi tahrirlab bo'lmaydi."
 
 msgid "This space is already active."
 msgstr "Bu space allaqachon faol."
 
+msgid "This space is archived."
+msgstr "Bu space arxivlangan."
+
 msgid "This space is not available."
 msgstr "Bu space mavjud emas."
 
+msgid "This week"
+msgstr "Shu hafta"
+
+msgid "This week's report"
+msgstr "Shu haftalik hisobot"
+
+msgid "Today"
+msgstr "Bugun"
+
+#, python-brace-format
+msgid "Today {time}"
+msgstr "Bugun {time}"
+
+msgid "Today's report"
+msgstr "Bugungi hisobot"
+
 msgid "Trip"
 msgstr "Sayohat"
+
+#, python-brace-format
+msgid "Yesterday {time}"
+msgstr "Kecha {time}"
+
+msgid ""
+"You have only one space you can add records to. More spaces come with "
+"teams."
+msgstr ""
+"Sizda yozuv qo'shish mumkin bo'lgan faqat bitta space bor. Ko'proq "
+"space'lar jamoalar bilan keladi."
 
 msgid "admin"
 msgstr "admin"
@@ -75,8 +169,47 @@ msgstr "egasi"
 msgid "pong 🏓"
 msgstr "pong 🏓"
 
+msgid "so'm"
+msgstr "so'm"
+
 msgid "viewer"
 msgstr "kuzatuvchi"
+
+msgid "vs. the same days last month"
+msgstr "o'tgan oyning shu kunlariga nisbatan"
+
+msgid "vs. the same days last week"
+msgstr "o'tgan haftaning shu kunlariga nisbatan"
+
+msgid "vs. the same time yesterday"
+msgstr "kechagi shu vaqtga nisbatan"
+
+msgid "↩️ Undo"
+msgstr "↩️ Bekor qilish"
+
+msgid "↩️ Undone"
+msgstr "↩️ Bekor qilindi"
+
+msgid "↩️ Undone."
+msgstr "↩️ Bekor qilindi."
+
+msgid "⌛ This draft has expired. Please send it again."
+msgstr "⌛ Bu qoralamaning muddati tugagan. Iltimos, qaytadan yuboring."
+
+#, python-brace-format
+msgid "⏳ Rate pending — the amount will be converted to {currency} later."
+msgstr "⏳ Kurs kutilmoqda — summa keyinroq {currency}ga o'tkaziladi."
+
+#, python-brace-format
+msgid "⏳ Records waiting for an exchange rate (not included above): {count}"
+msgstr "⏳ Valyuta kursini kutayotgan yozuvlar (yuqoridagiga kirmagan): {count}"
+
+msgid ""
+"⏳ You're sending messages faster than my AI can keep up. Wait a minute, "
+"please."
+msgstr ""
+"⏳ Xabarlarni AI ulgurmaydigan tezlikda yuboryapsiz. Iltimos, bir daqiqa "
+"kuting."
 
 #, python-brace-format
 msgid ""
@@ -93,12 +226,51 @@ msgstr ""
 msgid "⚙️ Settings"
 msgstr "⚙️ Sozlamalar"
 
+msgid "⚠️ My AI helper is not available at the moment."
+msgstr "⚠️ AI yordamchim hozircha ishlamayapti."
+
+msgid "✅ <b>Saved</b>"
+msgstr "✅ <b>Saqlandi</b>"
+
 #, python-brace-format
 msgid "✅ Language changed: {language}"
 msgstr "✅ Til o'zgartirildi: {language}"
 
+msgid "✅ Save"
+msgstr "✅ Saqlash"
+
+msgid "✅ Saved"
+msgstr "✅ Saqlandi"
+
+msgid "✅ Updated."
+msgstr "✅ Yangilandi."
+
+msgid "✏️ Edit"
+msgstr "✏️ Tahrirlash"
+
+msgid "✏️ What do you want to change?"
+msgstr "✏️ Nimani o'zgartirmoqchisiz?"
+
+msgid "❌ <b>Cancelled</b>"
+msgstr "❌ <b>Bekor qilindi</b>"
+
+msgid "❌ Cancel"
+msgstr "❌ Bekor"
+
+msgid "❓ marks a field I'm not sure about — please check it."
+msgstr "❓ — ishonchim komil bo'lmagan maydon, iltimos, tekshiring."
+
+msgid "⬅️ Back"
+msgstr "⬅️ Orqaga"
+
 msgid "🌐 Change language"
 msgstr "🌐 Tilni o'zgartirish"
+
+msgid "🏷 Category"
+msgstr "🏷 Kategoriya"
+
+msgid "🏷 Choose a category:"
+msgstr "🏷 Kategoriyani tanlang:"
 
 #, python-brace-format
 msgid ""
@@ -130,9 +302,90 @@ msgstr ""
 "\n"
 "📂 Faol space: <b>{space}</b>"
 
+#, python-brace-format
+msgid "💰 Income: <b>{amount}</b>"
+msgstr "💰 Daromad: <b>{amount}</b>"
+
+msgid "💵 Amount"
+msgstr "💵 Summa"
+
+msgid "💵 Send the new amount, e.g. <i>45000</i>, <i>25k</i> or <i>3.5$</i>."
+msgstr ""
+"💵 Yangi summani yuboring, masalan: <i>45000</i>, <i>25k</i> yoki "
+"<i>3.5$</i>."
+
+#, python-brace-format
+msgid "💸 Expenses: <b>{amount}</b>"
+msgstr "💸 Xarajatlar: <b>{amount}</b>"
+
 msgid "📂 <b>Your spaces</b>"
 msgstr "📂 <b>Sizning spacelaringiz</b>"
 
+msgid "📂 Choose a space:"
+msgstr "📂 Space'ni tanlang:"
+
+msgid "📂 Space"
+msgstr "📂 Space"
+
+#, python-brace-format
+msgid "📂 Space: {name} ({type})"
+msgstr "📂 Space: {name} ({type})"
+
 msgid "📂 Spaces"
 msgstr "📂 Spacelar"
+
+msgid "📅 Date"
+msgstr "📅 Sana"
+
+msgid ""
+"📅 Send the date: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> or "
+"<i>05.12.2026</i>."
+msgstr ""
+"📅 Sanani yuboring: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> yoki "
+"<i>05.12.2026</i>."
+
+msgid "📝 Note"
+msgstr "📝 Izoh"
+
+msgid "📝 Send a note (or <b>-</b> to remove it)."
+msgstr "📝 Izoh yuboring (o'chirish uchun <b>-</b>)."
+
+msgid "🔒 You can only view your spaces — there is nowhere to add a record."
+msgstr "🔒 Siz space'larni faqat ko'ra olasiz — yozuv qo'shadigan joy yo'q."
+
+msgid "🔒 You don't have permission to do that."
+msgstr "🔒 Bunga ruxsatingiz yo'q."
+
+msgid "🗑 Delete"
+msgstr "🗑 O'chirish"
+
+msgid "🗑 Delete this record?"
+msgstr "🗑 Bu yozuv o'chirilsinmi?"
+
+msgid "🗑 Deleted"
+msgstr "🗑 O'chirildi"
+
+msgid "🗑 Yes, delete"
+msgstr "🗑 Ha, o'chirish"
+
+msgid "🤔 I can only read simple messages right now."
+msgstr "🤔 Hozircha faqat oddiy xabarlarni tushuna olaman."
+
+msgid "🤔 I didn't understand that."
+msgstr "🤔 Buni tushunmadim."
+
+msgid "🤷 I couldn't find an expense or income in that message."
+msgstr "🤷 Bu xabarda xarajat yoki daromad topa olmadim."
+
+#, python-brace-format
+msgid "🧾 <b>Last records</b> · {space}"
+msgstr "🧾 <b>Oxirgi yozuvlar</b> · {space}"
+
+#, python-brace-format
+msgid ""
+"🧾 No records in <b>{space}</b> yet. Send me something like <i>taksi "
+"25k</i>."
+msgstr ""
+"🧾 <b>{space}</b>da hali yozuvlar yo'q. Menga <i>taksi 25k</i> kabi xabar "
+"yuboring."
 

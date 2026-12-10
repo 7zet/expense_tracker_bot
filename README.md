@@ -3,7 +3,7 @@
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.
 
-**Status:** in development (Phase 1 — users, onboarding, spaces, categories, i18n).
+**Status:** in development (Phase 2 — text input → AI parser → confirmation card → save, reports).
 
 ## Stack
 
@@ -22,7 +22,13 @@ make up                       # builds images, runs migrations, starts the whole
 make logs s=bot               # follow bot logs
 ```
 
-- Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`
+- Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`,
+  send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
+  `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`)
+- AI parsing: set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-3.5-flash-lite`).
+  Without a key the bot still works: simple `<what> <amount>` messages are parsed locally, anything
+  else gets a hint to use that format. `AI_FEATURES_ENABLED=false` switches the LLM off.
+  **Note:** on the Gemini free tier Google may use submitted data to improve its products.
 - API: <http://localhost:8100/health> (direct) or <https://localhost:8543/health> (through Caddy)
 
 ## Development
@@ -51,6 +57,18 @@ make i18n-check               # catalogs in sync with the template?
 
 `tests/unit/test_i18n.py` fails if any string is missing, untranslated, fuzzy or obsolete in
 either locale, if placeholders/HTML tags differ, or if `messages.pot` is stale.
+
+## How text input works
+
+1. **Fast path** (`app/domain/amount_parser.py`) — a deterministic parser for `taksi 25k`,
+   `obed 45 ming`, `kofe 3$`, `1.5 mln oylik`, `45 000`… No API call; returns nothing when unsure.
+2. **LLM** (`app/ai`) — Gemini via the official `google-genai` SDK with a JSON response schema
+   (amounts as decimal strings, never floats), timeouts, retries with backoff and a per-user
+   Redis rate limit. The prompt is a versioned file (`app/ai/prompts/parse_text.v1.txt`).
+3. **Post-validation** — amount > 0, allowed currency, space/category ids must belong to the user;
+   anything else is dropped, never trusted. Several transactions → several cards.
+4. **Draft → card → save** — nothing is saved without a tap. Foreign-currency records are stored
+   with a pending FX rate (CBU rates arrive in Phase 3). Every save teaches `space_hints`.
 
 ## Architecture (so far)
 

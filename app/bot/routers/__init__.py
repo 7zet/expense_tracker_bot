@@ -1,11 +1,29 @@
 from aiogram import Router
 
-from app.bot.routers import ping, settings, spaces, start
+from app.bot.routers import (
+    drafts,
+    input_text,
+    ping,
+    reports,
+    settings,
+    spaces,
+    start,
+    transactions,
+)
 
 
 def build_root_router() -> Router:
     root = Router(name="root")
-    root.include_routers(start.router, settings.router, spaces.router, ping.router)
+    root.include_routers(
+        start.router,
+        settings.router,
+        spaces.router,
+        ping.router,
+        reports.router,
+        transactions.router,
+        drafts.router,
+        input_text.router,  # catch-all for free text: must stay last
+    )
     return root
 
 

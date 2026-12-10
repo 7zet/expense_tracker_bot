@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 20:55+0500\n"
+"POT-Creation-Date: 2026-12-10 21:31+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,12 +18,34 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "/cancel — stop editing"
+msgstr ""
+
+msgid "<b>Expenses by category</b>"
+msgstr ""
+
+msgid "<b>Income by category</b>"
+msgstr ""
+
+msgid "<b>Top places</b>"
+msgstr ""
+
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr ""
 
 #, python-brace-format
+msgid "I found {count} records — please confirm each one:"
+msgstr ""
+
+msgid "It's too late to undo. Use /last to delete the record."
+msgstr ""
+
+#, python-brace-format
 msgid "Language: {language}"
+msgstr ""
+
+msgid "Last 10 records"
 msgstr ""
 
 msgid "Main menu"
@@ -35,28 +57,95 @@ msgstr ""
 msgid "New records go to the active space ✅. Tap a space to make it active."
 msgstr ""
 
+msgid "No category"
+msgstr ""
+
+msgid "No records for this period yet."
+msgstr ""
+
+msgid "Not found. It may have been deleted."
+msgstr ""
+
+msgid "Nothing to cancel."
+msgstr ""
+
+msgid "OK, editing stopped."
+msgstr ""
+
 msgid "Personal"
 msgstr ""
 
 msgid "Please choose your language:"
 msgstr ""
 
+msgid "Please send /start first to set things up."
+msgstr ""
+
 msgid "Project"
+msgstr ""
+
+msgid ""
+"Send it in a simple format: <i>what</i> + <i>amount</i>, for example:\n"
+"<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
+"oylik</i>"
 msgstr ""
 
 msgid "Settings"
 msgstr ""
 
+msgid "Tap a number to edit or delete a record."
+msgstr ""
+
 msgid "Team"
+msgstr ""
+
+msgid "This draft has already been handled."
+msgstr ""
+
+msgid "This month"
+msgstr ""
+
+msgid "This month's report"
+msgstr ""
+
+msgid "This record can no longer be edited."
 msgstr ""
 
 msgid "This space is already active."
 msgstr ""
 
+msgid "This space is archived."
+msgstr ""
+
 msgid "This space is not available."
 msgstr ""
 
+msgid "This week"
+msgstr ""
+
+msgid "This week's report"
+msgstr ""
+
+msgid "Today"
+msgstr ""
+
+#, python-brace-format
+msgid "Today {time}"
+msgstr ""
+
+msgid "Today's report"
+msgstr ""
+
 msgid "Trip"
+msgstr ""
+
+#, python-brace-format
+msgid "Yesterday {time}"
+msgstr ""
+
+msgid ""
+"You have only one space you can add records to. More spaces come with "
+"teams."
 msgstr ""
 
 msgid "admin"
@@ -74,7 +163,44 @@ msgstr ""
 msgid "pong 🏓"
 msgstr ""
 
+msgid "so'm"
+msgstr ""
+
 msgid "viewer"
+msgstr ""
+
+msgid "vs. the same days last month"
+msgstr ""
+
+msgid "vs. the same days last week"
+msgstr ""
+
+msgid "vs. the same time yesterday"
+msgstr ""
+
+msgid "↩️ Undo"
+msgstr ""
+
+msgid "↩️ Undone"
+msgstr ""
+
+msgid "↩️ Undone."
+msgstr ""
+
+msgid "⌛ This draft has expired. Please send it again."
+msgstr ""
+
+#, python-brace-format
+msgid "⏳ Rate pending — the amount will be converted to {currency} later."
+msgstr ""
+
+#, python-brace-format
+msgid "⏳ Records waiting for an exchange rate (not included above): {count}"
+msgstr ""
+
+msgid ""
+"⏳ You're sending messages faster than my AI can keep up. Wait a minute, "
+"please."
 msgstr ""
 
 #, python-brace-format
@@ -88,11 +214,50 @@ msgstr ""
 msgid "⚙️ Settings"
 msgstr ""
 
+msgid "⚠️ My AI helper is not available at the moment."
+msgstr ""
+
+msgid "✅ <b>Saved</b>"
+msgstr ""
+
 #, python-brace-format
 msgid "✅ Language changed: {language}"
 msgstr ""
 
+msgid "✅ Save"
+msgstr ""
+
+msgid "✅ Saved"
+msgstr ""
+
+msgid "✅ Updated."
+msgstr ""
+
+msgid "✏️ Edit"
+msgstr ""
+
+msgid "✏️ What do you want to change?"
+msgstr ""
+
+msgid "❌ <b>Cancelled</b>"
+msgstr ""
+
+msgid "❌ Cancel"
+msgstr ""
+
+msgid "❓ marks a field I'm not sure about — please check it."
+msgstr ""
+
+msgid "⬅️ Back"
+msgstr ""
+
 msgid "🌐 Change language"
+msgstr ""
+
+msgid "🏷 Category"
+msgstr ""
+
+msgid "🏷 Choose a category:"
 msgstr ""
 
 #, python-brace-format
@@ -112,9 +277,84 @@ msgid ""
 "📂 Active space: <b>{space}</b>"
 msgstr ""
 
+#, python-brace-format
+msgid "💰 Income: <b>{amount}</b>"
+msgstr ""
+
+msgid "💵 Amount"
+msgstr ""
+
+msgid "💵 Send the new amount, e.g. <i>45000</i>, <i>25k</i> or <i>3.5$</i>."
+msgstr ""
+
+#, python-brace-format
+msgid "💸 Expenses: <b>{amount}</b>"
+msgstr ""
+
 msgid "📂 <b>Your spaces</b>"
 msgstr ""
 
+msgid "📂 Choose a space:"
+msgstr ""
+
+msgid "📂 Space"
+msgstr ""
+
+#, python-brace-format
+msgid "📂 Space: {name} ({type})"
+msgstr ""
+
 msgid "📂 Spaces"
+msgstr ""
+
+msgid "📅 Date"
+msgstr ""
+
+msgid ""
+"📅 Send the date: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> or "
+"<i>05.12.2026</i>."
+msgstr ""
+
+msgid "📝 Note"
+msgstr ""
+
+msgid "📝 Send a note (or <b>-</b> to remove it)."
+msgstr ""
+
+msgid "🔒 You can only view your spaces — there is nowhere to add a record."
+msgstr ""
+
+msgid "🔒 You don't have permission to do that."
+msgstr ""
+
+msgid "🗑 Delete"
+msgstr ""
+
+msgid "🗑 Delete this record?"
+msgstr ""
+
+msgid "🗑 Deleted"
+msgstr ""
+
+msgid "🗑 Yes, delete"
+msgstr ""
+
+msgid "🤔 I can only read simple messages right now."
+msgstr ""
+
+msgid "🤔 I didn't understand that."
+msgstr ""
+
+msgid "🤷 I couldn't find an expense or income in that message."
+msgstr ""
+
+#, python-brace-format
+msgid "🧾 <b>Last records</b> · {space}"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🧾 No records in <b>{space}</b> yet. Send me something like <i>taksi "
+"25k</i>."
 msgstr ""
 
