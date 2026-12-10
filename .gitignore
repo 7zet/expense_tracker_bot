@@ -9,7 +9,7 @@ __pycache__/
 coverage.xml
 htmlcov/
 *.mo
-models/
+/models/
 data/stt_eval/audio/
 webapp/node_modules/
 webapp/dist/
