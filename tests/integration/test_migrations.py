@@ -58,7 +58,16 @@ async def test_upgrade_matches_models_and_downgrade_is_clean() -> None:
         await asyncio.to_thread(command.upgrade, config, "head")
         async with engine.connect() as conn:
             assert await conn.run_sync(_diff) == [], "models and migrations differ"
-            assert {"users", "spaces", "memberships", "categories"} <= await conn.run_sync(_tables)
+            assert {
+                "users",
+                "spaces",
+                "memberships",
+                "categories",
+                "raw_inputs",
+                "drafts",
+                "transactions",
+                "space_hints",
+            } <= await conn.run_sync(_tables)
 
         await asyncio.to_thread(command.downgrade, config, "base")
         async with engine.connect() as conn:

@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Select, and_, delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+
+from app.domain.enums import DraftStatus, TransactionKind
+from app.models import Draft, RawInput, SpaceHint, Transaction
+from app.repositories.base import Repository
+
+
+class RawInputRepository(Repository):
+    async def add(self, raw: RawInput) -> RawInput:
+        self.session.add(raw)
+        await self.session.flush()
+        return raw
+
+
+class DraftRepository(Repository):
+    async def get(self, draft_id: int) -> Draft | None:
+        return await self.session.get(Draft, draft_id)
+
+    async def add(self, draft: Draft) -> Draft:
+        self.session.add(draft)
+        await self.session.flush()
+        return draft
+
+    async def get_by_transaction(self, transaction_id: int) -> Draft | None:
+        return (
+            await self.session.scalars(select(Draft).where(Draft.transaction_id == transaction_id))
+        ).first()
+
+    async def expire_pending(self, now: datetime) -> int:
+        result = await self.session.execute(
+            update(Draft)
+            .where(Draft.status == DraftStatus.PENDING, Draft.expires_at < now)
+            .values(status=DraftStatus.EXPIRED)
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryTotal:
+    category_id: int | None
+    kind: TransactionKind
+    total_minor: int
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class MerchantTotal:
+    merchant: str
+    total_minor: int
+    count: int
+
+
+class TransactionRepository(Repository):
+    async def get(self, transaction_id: int) -> Transaction | None:
+        return await self.session.get(Transaction, transaction_id)
+
+    async def add(self, transaction: Transaction) -> Transaction:
+        self.session.add(transaction)
+        await self.session.flush()
+        return transaction
+
+    async def list_recent(self, space_id: int, limit: int) -> Sequence[Transaction]:
+        stmt = (
+            select(Transaction)
+            .where(Transaction.space_id == space_id, Transaction.deleted_at.is_(None))
+            .order_by(Transaction.occurred_at.desc(), Transaction.id.desc())
+            .limit(limit)
+        )
+        return (await self.session.scalars(stmt)).all()
+
+    @staticmethod
+    def _in_range[S: Select[Any]](stmt: S, space_id: int, start: datetime, end: datetime) -> S:
+        return stmt.where(
+            Transaction.space_id == space_id,
+            Transaction.deleted_at.is_(None),
+            Transaction.occurred_at >= start,
+            Transaction.occurred_at < end,
+        )
+
+    async def totals_by_category(
+        self, space_id: int, start: datetime, end: datetime
+    ) -> list[CategoryTotal]:
+        """Sums in the space's base currency; rows with a pending FX rate are excluded."""
+        stmt = self._in_range(
+            select(
+                Transaction.category_id,
+                Transaction.kind,
+                func.sum(Transaction.base_amount_minor),
+                func.count(),
+            ),
+            space_id,
+            start,
+            end,
+        ).where(Transaction.base_amount_minor.is_not(None))
+        stmt = stmt.group_by(Transaction.category_id, Transaction.kind)
+        rows = (await self.session.execute(stmt)).all()
+        return [
+            CategoryTotal(category_id=r[0], kind=r[1], total_minor=int(r[2] or 0), count=int(r[3]))
+            for r in rows
+        ]
+
+    async def top_merchants(
+        self, space_id: int, start: datetime, end: datetime, limit: int
+    ) -> list[MerchantTotal]:
+        total = func.sum(Transaction.base_amount_minor)
+        stmt = self._in_range(
+            select(func.max(Transaction.merchant), total, func.count()),
+            space_id,
+            start,
+            end,
+        ).where(
+            Transaction.kind == TransactionKind.EXPENSE,
+            Transaction.base_amount_minor.is_not(None),
+            Transaction.merchant_normalized.is_not(None),
+        )
+        stmt = (
+            stmt.group_by(Transaction.merchant_normalized)
+            .order_by(total.desc(), func.max(Transaction.merchant))
+            .limit(limit)
+        )
+        rows = (await self.session.execute(stmt)).all()
+        return [MerchantTotal(str(r[0]), int(r[1] or 0), int(r[2])) for r in rows]
+
+    async def count_pending_fx(self, space_id: int, start: datetime, end: datetime) -> int:
+        stmt = self._in_range(select(func.count()), space_id, start, end).where(
+            Transaction.base_amount_minor.is_(None)
+        )
+        return int((await self.session.execute(stmt)).scalar_one())
+
+
+class SpaceHintRepository(Repository):
+    async def record(
+        self, user_id: int, merchant_normalized: str, space_id: int, category_id: int | None
+    ) -> None:
+        """Upsert: +1 hit for (user, merchant, space) and remember the category used."""
+        stmt = insert(SpaceHint).values(
+            user_id=user_id,
+            merchant_normalized=merchant_normalized,
+            space_id=space_id,
+            category_id=category_id,
+            hits=1,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[SpaceHint.user_id, SpaceHint.merchant_normalized, SpaceHint.space_id],
+            set_={
+                "hits": SpaceHint.hits + 1,
+                "category_id": func.coalesce(stmt.excluded.category_id, SpaceHint.category_id),
+                "updated_at": func.now(),
+            },
+        )
+        await self.session.execute(stmt)
+
+    async def forget(self, user_id: int, merchant_normalized: str, space_id: int) -> None:
+        """Undo one hit (an undone save must not teach anything)."""
+        key = and_(
+            SpaceHint.user_id == user_id,
+            SpaceHint.merchant_normalized == merchant_normalized,
+            SpaceHint.space_id == space_id,
+        )
+        await self.session.execute(
+            update(SpaceHint)
+            .where(key)
+            .values(hits=SpaceHint.hits - 1)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.execute(
+            delete(SpaceHint)
+            .where(key, SpaceHint.hits <= 0)
+            .execution_options(synchronize_session=False)
+        )
+
+    async def list_for_merchant(
+        self, user_id: int, merchant_normalized: str
+    ) -> Sequence[SpaceHint]:
+        stmt = (
+            select(SpaceHint)
+            .where(
+                SpaceHint.user_id == user_id,
+                SpaceHint.merchant_normalized == merchant_normalized,
+            )
+            .order_by(SpaceHint.hits.desc())
+            .execution_options(populate_existing=True)
+        )
+        return (await self.session.scalars(stmt)).all()
