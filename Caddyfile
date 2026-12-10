@@ -1,0 +1,18 @@
+# DOMAIN=localhost locally (self-signed), real domain in prod (automatic HTTPS).
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		uri strip_prefix /api
+		reverse_proxy api:8000
+	}
+
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	# Mini App static files arrive in Phase 8.
+	handle {
+		respond "expense_tracker" 200
+	}
+}

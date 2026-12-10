@@ -1,0 +1,106 @@
+[project]
+name = "expense_tracker"
+version = "0.0.1"
+description = "Telegram bot + Mini App for tracking expenses and income — every input becomes a draft you confirm with one tap."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "aiogram>=3.15,<4",
+    "babel>=2.16",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "redis>=5.2",
+    "arq>=0.26",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "structlog>=24.4",
+    "httpx>=0.28",
+    "google-genai>=1.0",
+    "groq>=0.13",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6.0",
+    "pre-commit>=4.0",
+]
+# Runtime deps for the STT worker only (installed into the worker-stt image).
+stt = [
+    "faster-whisper>=1.1",
+]
+# Heavy deps needed only by scripts/convert_stt_models.py (one-off model conversion).
+stt-convert = [
+    "ctranslate2>=4.5",
+    "transformers>=4.46",
+    "torch>=2.5",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions", "webapp"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "RUF", "C4", "PT", "RET", "S", "DTZ", "T20",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # uz/en texts legitimately contain unicode look-alikes
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+warn_unused_configs = true
+exclude = ["^alembic/versions/", "^webapp/"]
+
+[[tool.mypy.overrides]]
+module = ["app.domain.*", "app.services.*"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["arq", "arq.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs real Postgres/Redis (skipped when unavailable)",
+    "stt: runs real speech-to-text models (slow, not in CI)",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/bot/main.py"]

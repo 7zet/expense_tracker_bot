@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.mo
+models/
+data/stt_eval/audio/
+webapp/node_modules/
+webapp/dist/
+.DS_Store
+.idea/

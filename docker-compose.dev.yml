@@ -1,0 +1,41 @@
+# Local development overrides: source mounted, hot reload, DB/Redis exposed on the host
+# (on 55432/56379 so they don't clash with locally installed services).
+services:
+  migrate:
+    volumes: &src
+      - ./app:/app/app:ro
+      - ./alembic:/app/alembic:ro
+
+  bot:
+    environment: { APP_ENV: dev }
+    volumes: *src
+    command: ["watchfiles", "--filter", "python", "python -m app.bot.main", "app"]
+
+  api:
+    environment: { APP_ENV: dev }
+    volumes: *src
+    ports: ["8100:8000"]
+    command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+
+  worker-jobs:
+    environment: { APP_ENV: dev }
+    volumes: *src
+    command: ["arq", "--watch", "app", "app.workers.jobs.WorkerSettings"]
+
+  worker-stt:
+    environment: { APP_ENV: dev }
+    volumes:
+      - ./app:/app/app:ro
+      - stt_models:/models
+    command: ["arq", "--watch", "app", "app.workers.stt.WorkerSettings"]
+
+  postgres:
+    ports: ["55432:5432"]
+
+  redis:
+    ports: ["56379:6379"]
+
+  caddy:
+    ports: !override
+      - "8180:80"
+      - "8543:443"
