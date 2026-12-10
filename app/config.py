@@ -13,6 +13,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 APP_NAME = "Expense Tracker with AI"
 # Identifier-safe slug (queue prefixes, health payload, DB defaults).
 APP_SLUG = "expense_tracker"
+# Used when GEMINI_MODEL is empty. Stable, fastest/cheapest Gemini text model per Google's
+# model list (https://ai.google.dev/gemini-api/docs/models, checked 2026-12-10).
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class Environment(StrEnum):
@@ -54,7 +57,16 @@ class Settings(BaseSettings):
     # --- AI
     ai_features_enabled: bool = True
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = ""
+    gemini_model: str = DEFAULT_GEMINI_MODEL
+    gemini_timeout_sec: float = Field(default=20.0, gt=0)
+    gemini_max_attempts: int = Field(default=3, ge=1, le=10)
+    # Per-user LLM call limits (Redis fixed windows).
+    llm_rate_limit_per_minute: int = Field(default=6, ge=1)
+    llm_rate_limit_per_day: int = Field(default=200, ge=1)
+
+    # --- drafts / transactions
+    draft_ttl_hours: int = Field(default=24, ge=1)
+    undo_window_minutes: int = Field(default=10, ge=1)
 
     # --- speech-to-text
     groq_api_key: SecretStr = SecretStr("")
@@ -75,6 +87,12 @@ class Settings(BaseSettings):
         # `ADMIN_TG_ID=` (empty, as in .env.example) means "not set".
         return None if isinstance(value, str) and not value.strip() else value
 
+    @field_validator("gemini_model", mode="after")
+    @classmethod
+    def _default_model(cls, value: str) -> str:
+        # `GEMINI_MODEL=` (empty) falls back to the recommended default.
+        return value.strip() or DEFAULT_GEMINI_MODEL
+
     @field_validator("bot_username", mode="after")
     @classmethod
     def _normalize_username(cls, value: str) -> str:
@@ -87,6 +105,11 @@ class Settings(BaseSettings):
     @property
     def is_prod(self) -> bool:
         return self.app_env is Environment.PROD
+
+    @property
+    def llm_configured(self) -> bool:
+        """AI parsing is usable: features enabled and a Gemini API key present."""
+        return self.ai_features_enabled and bool(self.gemini_api_key.get_secret_value().strip())
 
 
 @lru_cache(maxsize=1)

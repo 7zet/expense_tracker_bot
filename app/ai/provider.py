@@ -1,0 +1,24 @@
+"""LLM provider interface. Gemini is the production implementation; tests use FakeProvider."""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from app.ai.schemas import LLMParseResult, ParseRequest
+
+
+class LLMError(Exception):
+    """The provider failed (network, quota, bad response) after its own retries."""
+
+
+class LLMBadResponseError(LLMError):
+    """The model answered, but not with JSON that matches the schema."""
+
+
+@runtime_checkable
+class LLMProvider(Protocol):
+    name: str
+
+    async def parse_text(self, request: ParseRequest) -> LLMParseResult:
+        """Extract transactions from free text. Raises :class:`LLMError` on failure."""
+        ...

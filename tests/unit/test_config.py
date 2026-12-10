@@ -75,3 +75,28 @@ def test_empty_admin_id_means_not_set(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_bot_username_is_normalized(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
     monkeypatch.setenv("BOT_USERNAME", raw)
     assert Settings(_env_file=None).bot_username == "expensespacebot"
+
+
+def test_ai_defaults_and_empty_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import DEFAULT_GEMINI_MODEL
+
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    settings = Settings(_env_file=None)
+    assert settings.gemini_model == DEFAULT_GEMINI_MODEL
+    assert settings.llm_configured is False
+    assert settings.draft_ttl_hours == 24
+    assert settings.undo_window_minutes == 10
+    monkeypatch.setenv("GEMINI_API_KEY", "  key  ")
+    assert Settings(_env_file=None).llm_configured is True
+
+
+def test_bot_starts_without_gemini_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+
+    from app.bot.main import create_ai_parser
+
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    parser = create_ai_parser(Settings(_env_file=None), MagicMock())
+    assert parser.provider is None
+    assert parser.rate_limiter is not None
