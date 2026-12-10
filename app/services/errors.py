@@ -22,11 +22,36 @@ class ConflictError(ServiceError):
     """The operation would violate a uniqueness rule (e.g. a second personal space)."""
 
 
+class DraftClosedError(ServiceError):
+    """The draft was already saved or cancelled."""
+
+
+class DraftExpiredError(ServiceError):
+    """The draft is older than its TTL (CLAUDE.md §2.3: 24h)."""
+
+
+class UndoExpiredError(ServiceError):
+    """The undo window (10 minutes) is over, or the record was already removed."""
+
+
+class InvalidInputError(ServiceError):
+    """A user-typed value (amount, date...) could not be understood."""
+
+
+class NoWritableSpaceError(ServiceError):
+    """The user has no space they may add records to (e.g. viewer everywhere)."""
+
+
 __all__ = [
     "ConflictError",
+    "DraftClosedError",
+    "DraftExpiredError",
+    "InvalidInputError",
     "InvalidSpaceNameError",
+    "NoWritableSpaceError",
     "NotFoundError",
     "PermissionDeniedError",
     "ServiceError",
     "SpaceArchivedError",
+    "UndoExpiredError",
 ]

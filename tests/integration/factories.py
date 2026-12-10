@@ -21,3 +21,14 @@ async def make_user(
         )
     )
     return user
+
+
+async def make_onboarded_user(
+    session: AsyncSession, *, language_code: str = "uz", first_name: str = "Ali"
+) -> User:
+    """A user with a personal space (active), like after /start."""
+    from app.services import SpaceService
+
+    user = await make_user(session, language_code=language_code, first_name=first_name)
+    await SpaceService(session).ensure_personal_space(user, name="Shaxsiy")
+    return user

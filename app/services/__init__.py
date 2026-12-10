@@ -2,7 +2,26 @@
 worker task) owns the transaction."""
 
 from app.services.categories import CategoryService
+from app.services.drafts import DraftPayload, DraftService, DraftView
+from app.services.reports import Report, ReportService
 from app.services.spaces import SpaceService, SpaceView
+from app.services.text_input import TextInputResult, TextInputService
+from app.services.transactions import TransactionService, TransactionView
 from app.services.users import TelegramProfile, UserService
 
-__all__ = ["CategoryService", "SpaceService", "SpaceView", "TelegramProfile", "UserService"]
+__all__ = [
+    "CategoryService",
+    "DraftPayload",
+    "DraftService",
+    "DraftView",
+    "Report",
+    "ReportService",
+    "SpaceService",
+    "SpaceView",
+    "TelegramProfile",
+    "TextInputResult",
+    "TextInputService",
+    "TransactionService",
+    "TransactionView",
+    "UserService",
+]
