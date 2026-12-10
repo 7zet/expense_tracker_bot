@@ -1,0 +1,138 @@
+# English translations for expense-tracker-ai.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the expense-tracker-ai
+# project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: expense-tracker-ai VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-10 20:55+0500\n"
+"PO-Revision-Date: 2026-12-10 20:55+0500\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: en <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-brace-format
+msgid "Active space: {name}"
+msgstr "Active space: {name}"
+
+#, python-brace-format
+msgid "Language: {language}"
+msgstr "Language: {language}"
+
+msgid "Main menu"
+msgstr "Main menu"
+
+msgid "My spaces"
+msgstr "My spaces"
+
+msgid "New records go to the active space ✅. Tap a space to make it active."
+msgstr "New records go to the active space ✅. Tap a space to make it active."
+
+msgid "Personal"
+msgstr "Personal"
+
+msgid "Please choose your language:"
+msgstr "Please choose your language:"
+
+msgid "Project"
+msgstr "Project"
+
+msgid "Settings"
+msgstr "Settings"
+
+msgid "Team"
+msgstr "Team"
+
+msgid "This space is already active."
+msgstr "This space is already active."
+
+msgid "This space is not available."
+msgstr "This space is not available."
+
+msgid "Trip"
+msgstr "Trip"
+
+msgid "admin"
+msgstr "admin"
+
+msgid "friend"
+msgstr "friend"
+
+msgid "member"
+msgstr "member"
+
+msgid "owner"
+msgstr "owner"
+
+msgid "pong 🏓"
+msgstr "pong 🏓"
+
+msgid "viewer"
+msgstr "viewer"
+
+#, python-brace-format
+msgid ""
+"⚙️ <b>Settings</b>\n"
+"\n"
+"🌐 Language: {language}\n"
+"🕐 Time zone: {timezone}"
+msgstr ""
+"⚙️ <b>Settings</b>\n"
+"\n"
+"🌐 Language: {language}\n"
+"🕐 Time zone: {timezone}"
+
+msgid "⚙️ Settings"
+msgstr "⚙️ Settings"
+
+#, python-brace-format
+msgid "✅ Language changed: {language}"
+msgstr "✅ Language changed: {language}"
+
+msgid "🌐 Change language"
+msgstr "🌐 Change language"
+
+#, python-brace-format
+msgid ""
+"👋 Hi, {name}! I'm <b>{app}</b> — I keep track of your expenses and "
+"income.\n"
+"\n"
+"You almost never have to type numbers by hand. Just send me:\n"
+"✍️ <b>Text</b> — e.g. <i>taksi 25k</i> or <i>coffee 3$</i>\n"
+"🎤 <b>Voice</b> — say what you spent\n"
+"📸 <b>Photo</b> — a screenshot of a payment or a receipt\n"
+"↪️ <b>Forward</b> — a message from your bank or card bot\n"
+"\n"
+"I prepare a draft and you confirm it with one tap. Nothing is saved "
+"without your OK.\n"
+"\n"
+"📂 Active space: <b>{space}</b>"
+msgstr ""
+"👋 Hi, {name}! I'm <b>{app}</b> — I keep track of your expenses and "
+"income.\n"
+"\n"
+"You almost never have to type numbers by hand. Just send me:\n"
+"✍️ <b>Text</b> — e.g. <i>taksi 25k</i> or <i>coffee 3$</i>\n"
+"🎤 <b>Voice</b> — say what you spent\n"
+"📸 <b>Photo</b> — a screenshot of a payment or a receipt\n"
+"↪️ <b>Forward</b> — a message from your bank or card bot\n"
+"\n"
+"I prepare a draft and you confirm it with one tap. Nothing is saved "
+"without your OK.\n"
+"\n"
+"📂 Active space: <b>{space}</b>"
+
+msgid "📂 <b>Your spaces</b>"
+msgstr "📂 <b>Your spaces</b>"
+
+msgid "📂 Spaces"
+msgstr "📂 Spaces"
+

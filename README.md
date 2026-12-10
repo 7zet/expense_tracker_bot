@@ -3,7 +3,7 @@
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.
 
-**Status:** in development (Phase 0 — project scaffold).
+**Status:** in development (Phase 1 — users, onboarding, spaces, categories, i18n).
 
 ## Stack
 
@@ -22,7 +22,7 @@ make up                       # builds images, runs migrations, starts the whole
 make logs s=bot               # follow bot logs
 ```
 
-- Bot: send `/ping` to your bot → `pong 🏓`
+- Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`
 - API: <http://localhost:8100/health> (direct) or <https://localhost:8543/health> (through Caddy)
 
 ## Development
@@ -36,6 +36,28 @@ make makemigration m="add users" && make migrate
 ```
 
 `make help` lists all targets.
+
+### Translations (uz / en)
+
+User-facing texts go through gettext (`aiogram.utils.i18n`); English source strings are msgids.
+Catalogs live in `app/bot/locales/{uz,en}/LC_MESSAGES/messages.po` and are compiled **in memory**
+when the bot starts, so there are no `.mo` build artefacts to keep in sync.
+
+```bash
+make i18n                     # extract strings from app/ and merge them into both .po files
+# ...translate the new (empty) entries in uz and en...
+make i18n-check               # catalogs in sync with the template?
+```
+
+`tests/unit/test_i18n.py` fails if any string is missing, untranslated, fuzzy or obsolete in
+either locale, if placeholders/HTML tags differ, or if `messages.pot` is stale.
+
+## Architecture (so far)
+
+Layered, dependencies point inward: `bot → services → repositories → models`, with pure rules in
+`app/domain` (money in minor units, role/permission matrix, enums). Handlers contain no SQL or
+business logic; services check permissions and flush, and the bot's DB middleware owns the
+transaction (commit on success, rollback on error).
 
 ## License
 

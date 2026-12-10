@@ -1,0 +1,138 @@
+# Uzbek translations for expense-tracker-ai.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the expense-tracker-ai
+# project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: expense-tracker-ai VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-12-10 20:55+0500\n"
+"PO-Revision-Date: 2026-12-10 20:55+0500\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: uz\n"
+"Language-Team: uz <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-brace-format
+msgid "Active space: {name}"
+msgstr "Faol space: {name}"
+
+#, python-brace-format
+msgid "Language: {language}"
+msgstr "Til: {language}"
+
+msgid "Main menu"
+msgstr "Asosiy menyu"
+
+msgid "My spaces"
+msgstr "Mening spacelarim"
+
+msgid "New records go to the active space ✅. Tap a space to make it active."
+msgstr "Yangi yozuvlar faol space'ga ✅ tushadi. Faol qilish uchun space'ni bosing."
+
+msgid "Personal"
+msgstr "Shaxsiy"
+
+msgid "Please choose your language:"
+msgstr "Iltimos, tilni tanlang:"
+
+msgid "Project"
+msgstr "Loyiha"
+
+msgid "Settings"
+msgstr "Sozlamalar"
+
+msgid "Team"
+msgstr "Jamoa"
+
+msgid "This space is already active."
+msgstr "Bu space allaqachon faol."
+
+msgid "This space is not available."
+msgstr "Bu space mavjud emas."
+
+msgid "Trip"
+msgstr "Sayohat"
+
+msgid "admin"
+msgstr "admin"
+
+msgid "friend"
+msgstr "do'stim"
+
+msgid "member"
+msgstr "a'zo"
+
+msgid "owner"
+msgstr "egasi"
+
+msgid "pong 🏓"
+msgstr "pong 🏓"
+
+msgid "viewer"
+msgstr "kuzatuvchi"
+
+#, python-brace-format
+msgid ""
+"⚙️ <b>Settings</b>\n"
+"\n"
+"🌐 Language: {language}\n"
+"🕐 Time zone: {timezone}"
+msgstr ""
+"⚙️ <b>Sozlamalar</b>\n"
+"\n"
+"🌐 Til: {language}\n"
+"🕐 Vaqt zonasi: {timezone}"
+
+msgid "⚙️ Settings"
+msgstr "⚙️ Sozlamalar"
+
+#, python-brace-format
+msgid "✅ Language changed: {language}"
+msgstr "✅ Til o'zgartirildi: {language}"
+
+msgid "🌐 Change language"
+msgstr "🌐 Tilni o'zgartirish"
+
+#, python-brace-format
+msgid ""
+"👋 Hi, {name}! I'm <b>{app}</b> — I keep track of your expenses and "
+"income.\n"
+"\n"
+"You almost never have to type numbers by hand. Just send me:\n"
+"✍️ <b>Text</b> — e.g. <i>taksi 25k</i> or <i>coffee 3$</i>\n"
+"🎤 <b>Voice</b> — say what you spent\n"
+"📸 <b>Photo</b> — a screenshot of a payment or a receipt\n"
+"↪️ <b>Forward</b> — a message from your bank or card bot\n"
+"\n"
+"I prepare a draft and you confirm it with one tap. Nothing is saved "
+"without your OK.\n"
+"\n"
+"📂 Active space: <b>{space}</b>"
+msgstr ""
+"👋 Salom, {name}! Men <b>{app}</b> — xarajat va daromadlaringizni hisoblab"
+" boraman.\n"
+"\n"
+"Raqamlarni qo'lda yozish shart emas. Menga shunchaki yuboring:\n"
+"✍️ <b>Matn</b> — masalan, <i>taksi 25k</i> yoki <i>kofe 3$</i>\n"
+"🎤 <b>Ovozli xabar</b> — nimaga pul sarflaganingizni ayting\n"
+"📸 <b>Rasm</b> — to'lov skrinshoti yoki chek\n"
+"↪️ <b>Forward</b> — bank yoki karta botidan kelgan xabar\n"
+"\n"
+"Men qoralama tayyorlayman, siz uni bir bosishda tasdiqlaysiz. "
+"Roziligingizsiz hech narsa saqlanmaydi.\n"
+"\n"
+"📂 Faol space: <b>{space}</b>"
+
+msgid "📂 <b>Your spaces</b>"
+msgstr "📂 <b>Sizning spacelaringiz</b>"
+
+msgid "📂 Spaces"
+msgstr "📂 Spacelar"
+

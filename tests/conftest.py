@@ -8,14 +8,16 @@ REQUIRE_SERVICES=1 (CI), so a broken CI setup never passes silently.
 from __future__ import annotations
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 
 import pytest
+from aiogram.utils.i18n import I18n
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, create_async_engine
 
+from app.bot.i18n import create_i18n
 from app.models import Base
 
 TEST_DATABASE_URL = os.getenv(
@@ -92,3 +94,23 @@ async def redis() -> AsyncIterator[Redis]:
     yield client
     await client.flushdb()
     await client.aclose()
+
+
+@pytest.fixture(scope="session")
+def i18n() -> I18n:
+    """Catalogs are compiled from .po in memory (app/bot/i18n.py) — no .mo build step needed."""
+    return create_i18n()
+
+
+@pytest.fixture(params=["uz", "en"])
+def locale(request: pytest.FixtureRequest, i18n: I18n) -> Iterator[str]:
+    """Run the test once per locale with an active i18n context."""
+    code: str = request.param
+    with i18n.context(), i18n.use_locale(code):
+        yield code
+
+
+@pytest.fixture
+def en(i18n: I18n) -> Iterator[I18n]:
+    with i18n.context(), i18n.use_locale("en"):
+        yield i18n

@@ -2,9 +2,13 @@
 COMPOSE ?= docker compose -f docker-compose.yml -f docker-compose.dev.yml
 UV ?= uv run
 m ?= change
+LOCALES := app/bot/locales
+POT := $(LOCALES)/messages.pot
+# `_` / `gettext` are default keywords; `__` = lazy_gettext, `N_` = mark-only (app/bot/i18n.py).
+BABEL_KEYWORDS := -k __ -k N_
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov shell psql
+.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov shell psql i18n-extract i18n-update i18n-compile i18n-check i18n
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -55,3 +59,18 @@ shell: ## Python shell inside the bot container
 
 psql: ## psql inside the postgres container
 	$(COMPOSE) exec postgres psql -U $${POSTGRES_USER:-expense_tracker} $${POSTGRES_DB:-expense_tracker}
+
+i18n-extract: ## Extract gettext messages from app/ into the .pot template
+	$(UV) pybabel extract -F babel.cfg $(BABEL_KEYWORDS) --no-location --sort-output \
+		--project="expense-tracker-ai" --copyright-holder="" --msgid-bugs-address="" -o $(POT) app
+
+i18n-update: ## Merge the .pot template into the uz/en .po catalogs
+	$(UV) pybabel update -i $(POT) -d $(LOCALES) -D messages --no-fuzzy-matching --ignore-obsolete
+
+i18n-compile: ## Compile .po -> .mo (optional: the bot compiles .po in memory at startup)
+	$(UV) pybabel compile -d $(LOCALES) -D messages --statistics
+
+i18n-check: ## Fail if the .po catalogs are out of date with the template
+	$(UV) pybabel update -i $(POT) -d $(LOCALES) -D messages --no-fuzzy-matching --ignore-obsolete --ignore-pot-creation-date --check
+
+i18n: i18n-extract i18n-update ## Extract + update catalogs (then translate the new entries)

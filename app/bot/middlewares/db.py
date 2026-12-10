@@ -1,4 +1,5 @@
-"""Opens one AsyncSession per update and passes it to handlers as `session`."""
+"""Opens one AsyncSession per update, passes it to handlers as `session` and owns the
+transaction: commit when the handler succeeds, rollback when it raises."""
 
 from __future__ import annotations
 
@@ -22,4 +23,10 @@ class DbSessionMiddleware(BaseMiddleware):
     ) -> Any:
         async with self._session_factory() as session:
             data["session"] = session
-            return await handler(event, data)
+            try:
+                result = await handler(event, data)
+            except BaseException:
+                await session.rollback()
+                raise
+            await session.commit()
+            return result
