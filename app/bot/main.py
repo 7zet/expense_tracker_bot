@@ -10,20 +10,23 @@ from aiogram.enums import ParseMode
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.utils.i18n import I18n
+from arq.connections import create_pool
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.ai.factory import create_llm_provider
+from app.ai.factory import create_ai_parser
 from app.ai.parser import AIParser
-from app.ai.rate_limit import Limit, RateLimiter
 from app.bot.commands import set_bot_commands
 from app.bot.i18n import create_i18n
 from app.bot.middlewares import DbSessionMiddleware, UserLocaleMiddleware, UserMiddleware
 from app.bot.routers import build_root_router
-from app.config import Settings, get_settings
+from app.bot.voice import VoiceInput, voice_rate_limiter
+from app.config import get_settings
 from app.db import create_engine, create_session_factory
 from app.logging import get_logger, setup_logging
 from app.services.fx import FxCache, FxContext, create_http_client, default_sources
+from app.stt.status import SttStatusStore
+from app.workers.common import STT_QUEUE, redis_settings
 
 log = get_logger(__name__)
 
@@ -34,27 +37,22 @@ def create_dispatcher(
     i18n: I18n | None = None,
     ai_parser: AIParser | None = None,
     fx: FxContext | None = None,
+    voice_input: VoiceInput | None = None,
 ) -> Dispatcher:
-    # `ai_parser` and `fx` are injected into handlers as keyword arguments (workflow data).
-    dp = Dispatcher(storage=storage, ai_parser=ai_parser or AIParser(None, None), fx=fx)
+    # `ai_parser`, `fx` and `voice_input` are injected into handlers as keyword arguments
+    # (workflow data).
+    dp = Dispatcher(
+        storage=storage,
+        ai_parser=ai_parser or AIParser(None, None),
+        fx=fx,
+        voice_input=voice_input,
+    )
     # Order matters: session → user (needs session) → locale (needs user).
     dp.update.outer_middleware(DbSessionMiddleware(session_factory))
     dp.update.outer_middleware(UserMiddleware())
     dp.update.outer_middleware(UserLocaleMiddleware(i18n or create_i18n()))
     dp.include_router(build_root_router())
     return dp
-
-
-def create_ai_parser(settings: Settings, redis: Redis) -> AIParser:
-    """LLM provider (None without a key / with AI disabled) + per-user Redis rate limit."""
-    limiter = RateLimiter(
-        redis,
-        [
-            Limit(settings.llm_rate_limit_per_minute, 60),
-            Limit(settings.llm_rate_limit_per_day, 24 * 3600),
-        ],
-    )
-    return AIParser(create_llm_provider(settings), limiter)
 
 
 async def main() -> None:
@@ -76,7 +74,17 @@ async def main() -> None:
         sources=default_sources(http, settings.cbu_rates_url, settings.frankfurter_rates_url),
         cache=FxCache(redis),
     )
-    dp = create_dispatcher(storage, create_session_factory(engine), i18n, ai_parser, fx)
+    # arq pool: enqueues voice jobs on the STT queue and reads the worker's status.
+    stt_pool = await create_pool(redis_settings(settings), default_queue_name=STT_QUEUE)
+    voice_input = VoiceInput(
+        queue=stt_pool,
+        status=SttStatusStore(stt_pool),
+        limiter=voice_rate_limiter(settings, redis),
+        redis=stt_pool,
+    )
+    dp = create_dispatcher(
+        storage, create_session_factory(engine), i18n, ai_parser, fx, voice_input
+    )
 
     log.info("bot.starting", env=settings.app_env.value, locales=list(i18n.available_locales))
     if ai_parser.provider is None:
@@ -96,6 +104,7 @@ async def main() -> None:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         await storage.close()
+        await stt_pool.aclose()
         await http.aclose()
         await redis.aclose()
         await bot.session.close()

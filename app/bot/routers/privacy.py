@@ -22,15 +22,15 @@ def privacy_text(ai_enabled: bool) -> str:
             "<b>What I store</b>\n"
             "• Your Telegram id, name, username, language and time zone.\n"
             "• Your spaces, their members, categories and records.\n"
-            "• What you sent to create a record: the message text, or for a photo only the data "
-            "read from it (amount, place, date, receipt items) and its caption. Unconfirmed "
-            "drafts expire after 24 hours."
+            "• What you sent to create a record: the message text, the text of a voice message "
+            "(its transcript), or for a photo only the data read from it (amount, place, date, "
+            "receipt items) and its caption. Unconfirmed drafts expire after 24 hours."
         ),
         _(
             "<b>Photos and voice</b>\n"
             "Photos are read in memory and discarded right after processing — the image itself "
-            "is never saved. Voice messages are not supported yet; when they are, audio files "
-            "will also be deleted right after transcription."
+            "is never saved. Voice messages and video notes are turned into text, and the audio "
+            "file is deleted right after that — only the transcript is kept."
         ),
         _(
             "<b>External services</b>\n"
@@ -42,8 +42,10 @@ def privacy_text(ai_enabled: bool) -> str:
             "AI service.\n"
             "• Exchange rates come from the Central Bank of Uzbekistan; no personal data is sent "
             "there.\n"
-            "• Voice input is planned: Uzbek voice will be transcribed on our own server, "
-            "English voice by Groq."
+            "• <b>Voice</b>: Uzbek voice messages are transcribed on our own server with "
+            "open-source speech models (only if those are not available, they go to Groq). "
+            "English voice messages are transcribed by <b>Groq</b>. The transcript is then read "
+            "like a text message."
         ),
         _("🤖 AI features on this bot are <b>on</b>.")
         if ai_enabled
@@ -51,7 +53,7 @@ def privacy_text(ai_enabled: bool) -> str:
         _(
             "<b>Your control</b>\n"
             "• To keep everything on our server, type records in the simple format and don't "
-            "send photos.\n"
+            "send photos or English voice messages.\n"
             "• Records you delete (/last → 🗑 Delete) disappear from lists and reports.\n"
             "• A command to delete all of your data is planned."
         ),

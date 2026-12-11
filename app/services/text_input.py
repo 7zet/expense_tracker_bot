@@ -44,6 +44,14 @@ class Suggestion:
 
 
 @dataclass(frozen=True, slots=True)
+class VoiceMeta:
+    """Where a voice transcript came from (stored in `raw_inputs`)."""
+
+    stt_model: str
+    avg_logprob: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class TextInputResult:
     status: ParseStatus
     drafts: list[DraftView] = field(default_factory=list)
@@ -117,6 +125,7 @@ class TextInputService:
         source: Source,
         raw_input_id: int | None,
         used_llm: bool,
+        transcript: str | None = None,
     ) -> list[DraftView]:
         """Suggest a space for every parsed transaction and store it as a pending draft."""
         drafts = []
@@ -142,6 +151,7 @@ class TextInputService:
                     space_id=suggestion.space_id,
                     source=source,
                     raw_input_id=raw_input_id,
+                    transcript=transcript,
                 )
             )
         return drafts
@@ -175,9 +185,16 @@ class TextInputService:
         )
 
     async def handle(
-        self, user: User, text: str, *, source: Source = Source.TEXT
+        self,
+        user: User,
+        text: str,
+        *,
+        source: Source = Source.TEXT,
+        voice: VoiceMeta | None = None,
     ) -> TextInputResult:
-        text = text.strip()[:MAX_INPUT_LENGTH]
+        """Parse `text` (a message, or a voice transcript when `voice` is given) into drafts."""
+        text = " ".join(text.split()) if voice is not None else text.strip()
+        text = text[:MAX_INPUT_LENGTH]
         writable = await self.drafts.writable_spaces(user)
         if not writable:
             raise NoWritableSpaceError(f"user {user.id} cannot add records anywhere")
@@ -194,7 +211,13 @@ class TextInputService:
         request = await self.build_request(
             user, text_for_parser, ordered_spaces(writable, default_space)
         )
-        raw = await self.drafts.record_raw_input(user, source, text)
+        raw = await self.drafts.record_raw_input(
+            user,
+            source,
+            text,
+            stt_model=voice.stt_model if voice is not None else None,
+            stt_avg_logprob=voice.avg_logprob if voice is not None else None,
+        )
         outcome = await self.parser.parse(request, user_id=user.id)
         if outcome.status is not ParseStatus.OK:
             return TextInputResult(outcome.status)
@@ -208,5 +231,6 @@ class TextInputService:
             source=source,
             raw_input_id=raw.id,
             used_llm=outcome.used_llm,
+            transcript=text if voice is not None else None,
         )
         return TextInputResult(ParseStatus.OK, drafts)

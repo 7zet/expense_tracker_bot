@@ -41,3 +41,12 @@ async def test_cleanup_task_commits(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert await jobs.cleanup_expired_drafts({"session_factory": factory}) == 3
     session.commit.assert_awaited_once()
+
+
+def test_stt_worker_settings() -> None:
+    from app.workers.common import TRANSCRIBE_JOB
+
+    assert stt.transcribe in stt.WorkerSettings.functions
+    assert stt.transcribe.__name__ == TRANSCRIBE_JOB
+    assert stt.WorkerSettings.max_jobs == 2
+    assert stt.WorkerSettings.job_timeout > stt.TRANSCRIBE_TIMEOUT_SEC

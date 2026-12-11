@@ -191,9 +191,26 @@ class DraftService:
         return draft, self._load(draft)
 
     # ------------------------------------------------------------------ create / read
-    async def record_raw_input(self, user: User, source: Source, text: str | None) -> RawInput:
-        """`text`: the message / transcript, or (photos) the JSON the vision model extracted."""
-        return await self.raw_inputs.add(RawInput(user_id=user.id, source=source, text=text))
+    async def record_raw_input(
+        self,
+        user: User,
+        source: Source,
+        text: str | None,
+        *,
+        stt_model: str | None = None,
+        stt_avg_logprob: float | None = None,
+    ) -> RawInput:
+        """`text`: the message / transcript, or (photos) the JSON the vision model extracted.
+        Voice also keeps which STT model produced the transcript and its avg log-probability."""
+        return await self.raw_inputs.add(
+            RawInput(
+                user_id=user.id,
+                source=source,
+                text=text,
+                stt_model=stt_model,
+                stt_avg_logprob=stt_avg_logprob,
+            )
+        )
 
     async def create(
         self,

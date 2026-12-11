@@ -1,9 +1,11 @@
 from aiogram import Router
 
 from app.bot.routers import (
+    admin,
     drafts,
     input_photo,
     input_text,
+    input_voice,
     invites,
     new_space,
     ping,
@@ -28,12 +30,14 @@ def build_root_router() -> Router:
         space_settings.router,
         invites.router,
         ping.router,
+        admin.router,
         privacy.router,
         reports.router,
         rates.router,
         transactions.router,
         drafts.router,
         input_photo.router,
+        input_voice.router,
         input_text.router,  # catch-all for free text: must stay last
     )
     return root

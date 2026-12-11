@@ -7,7 +7,7 @@ from app.services.image_input import ImageInputService
 from app.services.invites import InviteService, JoinResult
 from app.services.reports import Report, ReportService
 from app.services.spaces import MemberView, SpaceService, SpaceView
-from app.services.text_input import TextInputResult, TextInputService
+from app.services.text_input import TextInputResult, TextInputService, VoiceMeta
 from app.services.transactions import TransactionService, TransactionView
 from app.services.trips import TripService, TripSummary
 from app.services.users import TelegramProfile, UserService
@@ -33,4 +33,5 @@ __all__ = [
     "TripService",
     "TripSummary",
     "UserService",
+    "VoiceMeta",
 ]
