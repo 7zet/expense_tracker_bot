@@ -19,6 +19,10 @@ from zoneinfo import ZoneInfo
 
 from app.ai.schemas import (
     FieldConfidence,
+    LineItem,
+    LLMImageParseResult,
+    LLMImageTransaction,
+    LLMLineItem,
     LLMParseResult,
     LLMTransaction,
     ParsedTransaction,
@@ -33,6 +37,9 @@ log = get_logger(__name__)
 MAX_TRANSACTIONS_PER_MESSAGE: Final = 10
 MAX_TEXT_FIELD: Final = 128
 MAX_AMOUNT: Final = Decimal("1e15")
+MAX_LINE_ITEMS: Final = 50
+MAX_ITEM_NAME: Final = 64
+MAX_QUANTITY: Final = Decimal(100_000)
 
 
 def _clean_text(value: str | None) -> str | None:
@@ -152,4 +159,56 @@ def validate_llm_result(result: LLMParseResult, request: ParseRequest) -> list[P
         parsed
         for item in result.transactions[:MAX_TRANSACTIONS_PER_MESSAGE]
         if (parsed := validate_transaction(item, request)) is not None
+    ]
+
+
+# --------------------------------------------------------------------------- images
+def _parse_quantity(raw: str | None) -> Decimal | None:
+    if raw is None:
+        return None
+    try:
+        value = Decimal(raw.strip().replace(",", "."))
+    except InvalidOperation:
+        return None
+    if not value.is_finite() or value <= 0 or value > MAX_QUANTITY:
+        return None
+    return value.quantize(Decimal(1)) if value == value.to_integral() else value
+
+
+def validate_items(items: list[LLMLineItem], currency: str) -> tuple[LineItem, ...]:
+    """Receipt lines: a name is required; an unreadable quantity / amount becomes None."""
+    result = []
+    for item in items[:MAX_LINE_ITEMS]:
+        name = _clean_text(item.name)
+        if name is None:
+            continue
+        result.append(
+            LineItem(
+                name=name[:MAX_ITEM_NAME],
+                quantity=_parse_quantity(item.quantity),
+                amount=_parse_amount(item.amount, currency) if item.amount else None,
+            )
+        )
+    return tuple(result)
+
+
+def validate_image_transaction(
+    item: LLMImageTransaction, request: ParseRequest
+) -> ParsedTransaction | None:
+    parsed = validate_transaction(item, request)
+    if parsed is None or not item.items:
+        return parsed
+    return parsed.model_copy(update={"items": validate_items(item.items, parsed.currency)})
+
+
+def validate_image_result(
+    result: LLMImageParseResult, request: ParseRequest
+) -> list[ParsedTransaction]:
+    """Like :func:`validate_llm_result`; an image the model says is not a payment yields []."""
+    if not result.is_payment:
+        return []
+    return [
+        parsed
+        for item in result.transactions[:MAX_TRANSACTIONS_PER_MESSAGE]
+        if (parsed := validate_image_transaction(item, request)) is not None
     ]

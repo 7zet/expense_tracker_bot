@@ -1,7 +1,8 @@
-"""AIParser: text → list of ParsedTransaction.
+"""AIParser: text or image → list of ParsedTransaction.
 
-Order: deterministic fast path (no API call) → LLM (if configured, within the user's rate
-limit) → post-validation. The caller decides what to tell the user from `ParseOutcome.status`.
+Text: deterministic fast path (no API call) → LLM (if configured, within the user's rate
+limit) → post-validation. Images always need the LLM (vision) and share the same per-user rate
+limit. The caller decides what to tell the user from `ParseOutcome.status`.
 """
 
 from __future__ import annotations
@@ -12,8 +13,14 @@ from enum import StrEnum
 
 from app.ai.provider import LLMError, LLMProvider
 from app.ai.rate_limit import RateLimiter
-from app.ai.schemas import FieldConfidence, ParsedTransaction, ParseRequest
-from app.ai.validation import validate_llm_result
+from app.ai.schemas import (
+    FieldConfidence,
+    ImageInput,
+    LLMImageParseResult,
+    ParsedTransaction,
+    ParseRequest,
+)
+from app.ai.validation import validate_image_result, validate_llm_result
 from app.domain.amount_parser import parse_simple_message
 from app.domain.money import quantize
 from app.logging import get_logger
@@ -34,6 +41,8 @@ class ParseOutcome:
     status: ParseStatus
     transactions: list[ParsedTransaction] = field(default_factory=list)
     used_llm: bool = False
+    # What the vision model returned (images only) — stored as JSON in RawInput.
+    raw_image_result: LLMImageParseResult | None = None
 
 
 def fast_parse(request: ParseRequest) -> ParsedTransaction | None:
@@ -87,3 +96,34 @@ class AIParser:
         if not transactions:
             return ParseOutcome(ParseStatus.NOT_UNDERSTOOD, used_llm=True)
         return ParseOutcome(ParseStatus.OK, transactions, used_llm=True)
+
+    async def parse_image(
+        self, request: ParseRequest, image: ImageInput, *, user_id: int
+    ) -> ParseOutcome:
+        """Image (+ caption in `request.text`) → transactions. NOT_UNDERSTOOD = not a payment."""
+        if self.provider is None:
+            return ParseOutcome(ParseStatus.AI_UNAVAILABLE)
+        if self.rate_limiter is not None and not await self.rate_limiter.hit(user_id):
+            log.info("llm.rate_limited", user_id=user_id, input="image")
+            return ParseOutcome(ParseStatus.RATE_LIMITED)
+        started = time.monotonic()
+        try:
+            raw = await self.provider.parse_image(request, image)
+        except LLMError as exc:
+            log.warning("llm.failed", provider=self.provider.name, input="image", error=str(exc))
+            return ParseOutcome(ParseStatus.AI_ERROR, used_llm=True)
+        transactions = validate_image_result(raw, request)
+        log.info(
+            "llm.parsed_image",
+            provider=self.provider.name,
+            mime_type=image.mime_type,
+            size=len(image.data),
+            is_payment=raw.is_payment,
+            returned=len(raw.transactions),
+            valid=len(transactions),
+            items=sum(len(t.items) for t in transactions),
+            ms=round((time.monotonic() - started) * 1000),
+        )
+        if not transactions:
+            return ParseOutcome(ParseStatus.NOT_UNDERSTOOD, used_llm=True, raw_image_result=raw)
+        return ParseOutcome(ParseStatus.OK, transactions, used_llm=True, raw_image_result=raw)

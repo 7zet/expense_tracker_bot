@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # Per-user LLM call limits (Redis fixed windows).
     llm_rate_limit_per_minute: int = Field(default=6, ge=1)
     llm_rate_limit_per_day: int = Field(default=200, ge=1)
+    # Largest photo / image document sent to the vision model (Bot API downloads cap at 20 MB).
+    image_max_mb: int = Field(default=10, ge=1, le=20)
 
     # --- drafts / transactions
     draft_ttl_hours: int = Field(default=24, ge=1)
@@ -112,6 +114,10 @@ class Settings(BaseSettings):
     @property
     def is_prod(self) -> bool:
         return self.app_env is Environment.PROD
+
+    @property
+    def image_max_bytes(self) -> int:
+        return self.image_max_mb * 1024 * 1024
 
     @property
     def llm_configured(self) -> bool:

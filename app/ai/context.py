@@ -9,10 +9,11 @@ from app.ai.prompts import load_prompt
 from app.ai.schemas import ParseRequest
 
 PARSE_TEXT_PROMPT: Final = "parse_text.v2"
+PARSE_IMAGE_PROMPT: Final = "parse_image.v1"
 
 
-def render_parse_text_prompt(request: ParseRequest) -> str:
-    context = {
+def _context(request: ParseRequest) -> dict[str, object]:
+    return {
         "today": request.today.isoformat(),
         "timezone": request.timezone,
         "user_language": request.language.value,
@@ -32,10 +33,21 @@ def render_parse_text_prompt(request: ParseRequest) -> str:
             for c in request.categories
         ],
     }
-    return load_prompt(PARSE_TEXT_PROMPT).substitute(
+
+
+def _render(prompt: str, request: ParseRequest) -> str:
+    return load_prompt(prompt).substitute(
         default_currency=request.default_currency,
         allowed_currencies=", ".join(request.allowed_currencies),
         today=request.today.isoformat(),
         timezone=request.timezone,
-        context=json.dumps(context, ensure_ascii=False, indent=1),
+        context=json.dumps(_context(request), ensure_ascii=False, indent=1),
     )
+
+
+def render_parse_text_prompt(request: ParseRequest) -> str:
+    return _render(PARSE_TEXT_PROMPT, request)
+
+
+def render_parse_image_prompt(request: ParseRequest) -> str:
+    return _render(PARSE_IMAGE_PROMPT, request)

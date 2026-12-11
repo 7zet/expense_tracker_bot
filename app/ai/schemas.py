@@ -60,6 +60,36 @@ class LLMParseResult(BaseModel):
     )
 
 
+class LLMLineItem(BaseModel):
+    """One position of a receipt (untrusted)."""
+
+    name: str = Field(description="Item name as printed on the receipt")
+    quantity: str | None = Field(
+        default=None, description="Quantity as a plain decimal string ('2', '0.5'), or null"
+    )
+    amount: str | None = Field(
+        default=None, description="Line total as a plain decimal string, or null if unreadable"
+    )
+
+
+class LLMImageTransaction(LLMTransaction):
+    items: list[LLMLineItem] = Field(
+        default_factory=list,
+        description="Receipt line items, only for itemized receipts; otherwise empty",
+    )
+
+
+class LLMImageParseResult(BaseModel):
+    is_payment: bool = Field(
+        description="true if the image shows a payment, receipt, transfer or other money "
+        "movement; false for anything else"
+    )
+    transactions: list[LLMImageTransaction] = Field(
+        default_factory=list,
+        description="One item per separate payment shown; empty if is_payment is false",
+    )
+
+
 # --------------------------------------------------------------------------- request context
 @dataclass(frozen=True, slots=True)
 class SpaceContext:
@@ -92,7 +122,28 @@ class ParseRequest:
     allowed_currencies: tuple[str, ...] = field(default_factory=tuple)
 
 
+@dataclass(frozen=True, slots=True)
+class ImageInput:
+    """An image to parse: raw bytes (kept in memory only) + its sniffed MIME type."""
+
+    data: bytes
+    mime_type: str
+
+    def __repr__(self) -> str:  # never dump image bytes into logs / tracebacks
+        return f"ImageInput(mime_type={self.mime_type!r}, size={len(self.data)})"
+
+
 # --------------------------------------------------------------------------- validated
+class LineItem(BaseModel):
+    """A validated receipt line. Amount is in the transaction's currency."""
+
+    model_config = ConfigDict(frozen=True)
+
+    name: str = Field(min_length=1, max_length=64)
+    quantity: Decimal | None = Field(default=None, gt=0)
+    amount: Decimal | None = Field(default=None, gt=0)
+
+
 class FieldConfidence(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -123,3 +174,4 @@ class ParsedTransaction(BaseModel):
     space_id: int | None = None
     confidence: FieldConfidence = Field(default_factory=FieldConfidence)
     needs_clarification: bool = False
+    items: tuple[LineItem, ...] = ()  # receipt lines (photos only)

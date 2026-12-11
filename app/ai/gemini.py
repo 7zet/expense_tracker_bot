@@ -12,17 +12,17 @@ from __future__ import annotations
 import asyncio
 import random
 from collections.abc import Awaitable, Callable
-from typing import Any, Final
+from typing import Any, Final, TypeVar
 
 import httpx
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from app.ai.context import render_parse_text_prompt
+from app.ai.context import render_parse_image_prompt, render_parse_text_prompt
 from app.ai.provider import LLMBadResponseError, LLMError
-from app.ai.schemas import LLMParseResult, ParseRequest
+from app.ai.schemas import ImageInput, LLMImageParseResult, LLMParseResult, ParseRequest
 from app.logging import get_logger
 
 log = get_logger(__name__)
@@ -30,6 +30,7 @@ log = get_logger(__name__)
 RETRYABLE_STATUS: Final = frozenset({408, 429, 500, 502, 503, 504})
 
 Sleep = Callable[[float], Awaitable[None]]
+Model = TypeVar("Model", bound=BaseModel)
 
 
 def _is_retryable(exc: BaseException) -> bool:
@@ -69,11 +70,12 @@ class GeminiProvider:
             ),
         )
 
-    def _config(self, request: ParseRequest) -> types.GenerateContentConfig:
+    @staticmethod
+    def _config(system_instruction: str, schema: type[BaseModel]) -> types.GenerateContentConfig:
         return types.GenerateContentConfig(
-            system_instruction=render_parse_text_prompt(request),
+            system_instruction=system_instruction,
             response_mime_type="application/json",
-            response_json_schema=LLMParseResult.model_json_schema(),
+            response_json_schema=schema.model_json_schema(),
             temperature=0,
         )
 
@@ -82,13 +84,28 @@ class GeminiProvider:
         return delay * (0.5 + random.random() / 2)  # noqa: S311 - jitter, not crypto
 
     async def parse_text(self, request: ParseRequest) -> LLMParseResult:
-        config = self._config(request)
+        config = self._config(render_parse_text_prompt(request), LLMParseResult)
+        return await self._generate(request.text, config, LLMParseResult)
+
+    async def parse_image(self, request: ParseRequest, image: ImageInput) -> LLMImageParseResult:
+        # Inline image bytes (`Part.from_bytes`, google-genai 3.9) + the caption as a text part.
+        caption = request.text.strip()
+        contents: list[Any] = [types.Part.from_bytes(data=image.data, mime_type=image.mime_type)]
+        contents.append(
+            types.Part.from_text(text=f"User caption: {caption}" if caption else "No caption.")
+        )
+        config = self._config(render_parse_image_prompt(request), LLMImageParseResult)
+        return await self._generate(contents, config, LLMImageParseResult)
+
+    async def _generate(
+        self, contents: Any, config: types.GenerateContentConfig, schema: type[Model]
+    ) -> Model:
         last_error: BaseException | None = None
         for attempt in range(1, self.max_attempts + 1):
             try:
                 response = await asyncio.wait_for(
                     self._client.aio.models.generate_content(
-                        model=self.model, contents=request.text, config=config
+                        model=self.model, contents=contents, config=config
                     ),
                     timeout=self.timeout_sec + 1,
                 )
@@ -106,15 +123,15 @@ class GeminiProvider:
                     break
                 await self._sleep(self._backoff(attempt))
                 continue
-            return self._parse_response(response)
+            return self._parse_response(response, schema)
         raise LLMError(f"gemini request failed: {type(last_error).__name__}") from last_error
 
     @staticmethod
-    def _parse_response(response: Any) -> LLMParseResult:
+    def _parse_response(response: Any, schema: type[Model]) -> Model:
         text = getattr(response, "text", None)
         if not text:
             raise LLMBadResponseError("empty response")
         try:
-            return LLMParseResult.model_validate_json(text)
+            return schema.model_validate_json(text)
         except ValidationError as exc:
             raise LLMBadResponseError("response does not match the schema") from exc

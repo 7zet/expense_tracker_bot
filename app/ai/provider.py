@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from app.ai.schemas import LLMParseResult, ParseRequest
+from app.ai.schemas import ImageInput, LLMImageParseResult, LLMParseResult, ParseRequest
 
 
 class LLMError(Exception):
@@ -21,4 +21,8 @@ class LLMProvider(Protocol):
 
     async def parse_text(self, request: ParseRequest) -> LLMParseResult:
         """Extract transactions from free text. Raises :class:`LLMError` on failure."""
+        ...
+
+    async def parse_image(self, request: ParseRequest, image: ImageInput) -> LLMImageParseResult:
+        """Extract transactions from an image; `request.text` is the caption (may be empty)."""
         ...
