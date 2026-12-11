@@ -34,6 +34,19 @@ def format_money(amount: Decimal, currency: str) -> str:
     return f"{format_number(quantize(amount, currency))} {currency_label(currency)}"
 
 
+def format_rate(rate: Decimal) -> str:
+    """Exchange rate for display: 12147.71 → '12 147.71'; 26 → '26.00'; 0.92070000 → '0.9207'."""
+    if abs(rate) >= 1:
+        value = rate.quantize(Decimal("0.01"))
+    else:
+        value = rate.quantize(Decimal("0.000001")).normalize()
+    text = f"{value:f}"
+    sign = "-" if text.startswith("-") else ""
+    integer, _, fraction = text.lstrip("-").partition(".")
+    grouped = f"{int(integer):,}".replace(",", " ")
+    return f"{sign}{grouped}.{fraction}" if fraction else f"{sign}{grouped}"
+
+
 def format_minor(amount_minor: int, currency: str) -> str:
     return format_money(from_minor(amount_minor, currency), currency)
 

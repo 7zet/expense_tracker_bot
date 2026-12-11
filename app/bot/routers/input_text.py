@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.parser import AIParser, ParseStatus
 from app.bot.cards import draft_card
 from app.bot.keyboards.drafts import draft_keyboard
-from app.bot.routers.common import card_context
+from app.bot.routers.common import card_context, fx_service
 from app.models import User
 from app.services import DraftService, TextInputService
 from app.services.errors import NoWritableSpaceError
+from app.services.fx import FxContext
 
 router = Router(name="input_text")
 
@@ -42,13 +43,21 @@ def status_message(status: ParseStatus) -> str:
 
 
 @router.message(F.text, ~F.text.startswith("/"))
-async def on_text(message: Message, user: User, session: AsyncSession, ai_parser: AIParser) -> None:
+async def on_text(
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    ai_parser: AIParser,
+    fx: FxContext | None = None,
+) -> None:
     if user.active_space_id is None:
         await message.answer(_("Please send /start first to set things up."))
         return
     text = message.text or ""
     try:
-        result = await TextInputService(session, ai_parser).handle(user, text)
+        result = await TextInputService(session, ai_parser, fx=fx_service(session, fx)).handle(
+            user, text
+        )
     except NoWritableSpaceError:
         await message.answer(
             _("🔒 You can only view your spaces — there is nowhere to add a record.")
@@ -63,7 +72,7 @@ async def on_text(message: Message, user: User, session: AsyncSession, ai_parser
             _("I found {count} records — please confirm each one:").format(count=len(result.drafts))
         )
     language, tz, now = card_context(user)
-    drafts = DraftService(session)
+    drafts = DraftService(session, fx=fx_service(session, fx))
     for view in result.drafts:
         sent = await message.answer(
             draft_card(view, language, tz, now), reply_markup=draft_keyboard(view.id)

@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 21:31+0500\n"
+"POT-Creation-Date: 2026-12-11 16:06+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,6 +32,15 @@ msgstr ""
 
 #, python-brace-format
 msgid "Active space: {name}"
+msgstr ""
+
+msgid "Central Bank of Uzbekistan (cbu.uz)"
+msgstr ""
+
+msgid "Exchange rates (CBU)"
+msgstr ""
+
+msgid "Frankfurter (a mirror of the CBU rates)"
 msgstr ""
 
 #, python-brace-format
@@ -91,6 +100,10 @@ msgid ""
 msgstr ""
 
 msgid "Settings"
+msgstr ""
+
+#, python-brace-format
+msgid "Source: {source}"
 msgstr ""
 
 msgid "Tap a number to edit or delete a record."
@@ -157,6 +170,9 @@ msgstr ""
 msgid "member"
 msgstr ""
 
+msgid "no data"
+msgstr ""
+
 msgid "owner"
 msgstr ""
 
@@ -204,6 +220,10 @@ msgid ""
 msgstr ""
 
 #, python-brace-format
+msgid "▲/▼ — change since {date}"
+msgstr ""
+
+#, python-brace-format
 msgid ""
 "⚙️ <b>Settings</b>\n"
 "\n"
@@ -215,6 +235,15 @@ msgid "⚙️ Settings"
 msgstr ""
 
 msgid "⚠️ My AI helper is not available at the moment."
+msgstr ""
+
+#, python-brace-format
+msgid "⚠️ Rate sources are unavailable — the last known rate ({date}) was used."
+msgstr ""
+
+msgid ""
+"⚠️ The rate sources are unavailable right now — these are the last known "
+"rates."
 msgstr ""
 
 msgid "✅ <b>Saved</b>"
@@ -281,6 +310,25 @@ msgstr ""
 msgid "💰 Income: <b>{amount}</b>"
 msgstr ""
 
+#, python-brace-format
+msgid "💱 <b>Exchange rates</b> · {date}"
+msgstr ""
+
+#, python-brace-format
+msgid "💱 Base currency of {space}: {currency}"
+msgstr ""
+
+#, python-brace-format
+msgid "💱 Base currency: {currency}"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"💱 Choose the base currency of <b>{space}</b>.\n"
+"Reports and budgets of this space are kept in it; records in other "
+"currencies are converted at the CBU rate of their day."
+msgstr ""
+
 msgid "💵 Amount"
 msgstr ""
 
@@ -321,6 +369,18 @@ msgstr ""
 msgid "📝 Send a note (or <b>-</b> to remove it)."
 msgstr ""
 
+msgid "🔒 Only the owner or an admin can change the base currency."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🔒 The base currency of <b>{space}</b> can't be changed any more: it "
+"already has {count} record(s). Their amounts are stored in {currency}, "
+"and switching the currency would make the totals wrong.\n"
+"\n"
+"The base currency can only be changed while a space has no records."
+msgstr ""
+
 msgid "🔒 You can only view your spaces — there is nowhere to add a record."
 msgstr ""
 
@@ -337,6 +397,9 @@ msgid "🗑 Deleted"
 msgstr ""
 
 msgid "🗑 Yes, delete"
+msgstr ""
+
+msgid "😕 Exchange rates are not available right now. Please try again later."
 msgstr ""
 
 msgid "🤔 I can only read simple messages right now."

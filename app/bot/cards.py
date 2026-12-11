@@ -16,14 +16,17 @@ from app.bot.formatting import (
     format_minor,
     format_money,
     format_percent,
+    format_rate,
     format_when,
 )
 from app.bot.i18n import N_
 from app.bot.texts import space_type_label
 from app.domain.enums import Language, TransactionKind
+from app.domain.fx import FxSource
 from app.domain.periods import Period
 from app.models import Category, Space
 from app.services import DraftView, Report, TransactionView
+from app.services.fx import Conversion, RateRow
 
 LOW_CONFIDENCE: Final = 0.6
 UNSURE: Final = " ❓"
@@ -65,6 +68,26 @@ def _rate_pending_line(currency: str, space: Space) -> str | None:
     )
 
 
+def conversion_line(conversion: Conversion, currency: str) -> str:
+    """'≈ 375 000 so'm · 1 USD = 12 500.00 so'm' (+ a warning when the rate is stale)."""
+    quote = conversion.quote
+    line = (
+        f"≈ <b>{format_minor(conversion.amount_minor, conversion.currency)}</b>"
+        f" · 1 {currency} = {format_rate(quote.rate)} {currency_label(conversion.currency)}"
+    )
+    if quote.stale:
+        line += "\n" + _(
+            "⚠️ Rate sources are unavailable — the last known rate ({date}) was used."
+        ).format(date=f"{quote.rate_date:%d.%m.%Y}")
+    return line
+
+
+def _fx_line(conversion: Conversion | None, currency: str, space: Space) -> str | None:
+    if conversion is not None:
+        return conversion_line(conversion, currency)
+    return _rate_pending_line(currency, space)
+
+
 # --------------------------------------------------------------------------- drafts
 def draft_card(view: DraftView, language: Language, tz: ZoneInfo, now: datetime) -> str:
     p = view.payload
@@ -87,8 +110,8 @@ def draft_card(view: DraftView, language: Language, tz: ZoneInfo, now: datetime)
         lines.append(f"📝 {escape(p.note)}")
     if p.transcript:
         lines.append(f'🎤 "{escape(p.transcript)}"')
-    if pending := _rate_pending_line(p.currency, view.space):
-        lines.append(pending)
+    if fx_line := _fx_line(view.conversion, p.currency, view.space):
+        lines.append(fx_line)
     if p.needs_clarification or UNSURE in "\n".join(lines):
         lines += ["", _("❓ marks a field I'm not sure about — please check it.")]
     return "\n".join(lines)
@@ -127,8 +150,8 @@ def transaction_card(view: TransactionView, language: Language, tz: ZoneInfo, no
     lines.append(space_line(view.space))
     if t.note:
         lines.append(f"📝 {escape(t.note)}")
-    if view.rate_pending and (pending := _rate_pending_line(t.currency, view.space)):
-        lines.append(pending)
+    if fx_line := _fx_line(view.conversion, t.currency, view.space):
+        lines.append(fx_line)
     return "\n".join(lines)
 
 
@@ -221,4 +244,67 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
                 count=report.pending_fx
             ),
         ]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- /kurs
+FLAGS: Final = {
+    "USD": "🇺🇸",
+    "EUR": "🇪🇺",
+    "RUB": "🇷🇺",
+    "KZT": "🇰🇿",
+    "CNY": "🇨🇳",
+    "GBP": "🇬🇧",
+}
+
+
+def source_label(source: str) -> str:
+    if source == FxSource.CBU:
+        return _("Central Bank of Uzbekistan (cbu.uz)")
+    if source == FxSource.FRANKFURTER:
+        return _("Frankfurter (a mirror of the CBU rates)")
+    return escape(source)
+
+
+def _change(row: RateRow) -> str:
+    change = row.change
+    if change is None:
+        return ""
+    if change > 0:
+        return f" ▲ +{format_rate(change)}"
+    if change < 0:
+        return f" ▼ −{format_rate(-change)}"
+    return " = 0"
+
+
+def rates_text(rows: list[RateRow]) -> str:
+    known = [row for row in rows if row.current is not None]
+    if not known:
+        return _("😕 Exchange rates are not available right now. Please try again later.")
+    latest = max(row.current.rate_date for row in known if row.current)
+    lines = [_("💱 <b>Exchange rates</b> · {date}").format(date=f"{latest:%d.%m.%Y}"), ""]
+    for row in rows:
+        flag = FLAGS.get(row.currency, "💱")
+        if row.current is None:
+            lines.append(f"{flag} <b>{row.currency}</b> — " + _("no data"))
+            continue
+        line = (
+            f"{flag} <b>1 {row.currency}</b> = {format_rate(row.current.rate)} "
+            f"{currency_label('UZS')}{_change(row)}"
+        )
+        if row.current.rate_date != latest:
+            line += f" <i>({row.current.rate_date:%d.%m.%Y})</i>"
+        if row.current.stale:
+            line += " ⚠️"
+        lines.append(line)
+    previous = [row.previous.rate_date for row in known if row.previous]
+    lines.append("")
+    if previous:
+        lines.append(_("▲/▼ — change since {date}").format(date=f"{max(previous):%d.%m.%Y}"))
+    sources = list(dict.fromkeys(row.current.source for row in known if row.current))
+    lines.append(_("Source: {source}").format(source=", ".join(source_label(s) for s in sources)))
+    if any(row.current.stale for row in known if row.current):
+        lines.append(
+            _("⚠️ The rate sources are unavailable right now — these are the last known rates.")
+        )
     return "\n".join(lines)

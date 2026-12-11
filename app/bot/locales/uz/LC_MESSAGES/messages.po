@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 21:31+0500\n"
+"POT-Creation-Date: 2026-12-11 16:06+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uz\n"
@@ -34,6 +34,15 @@ msgstr "<b>Eng ko'p xarajat joylari</b>"
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr "Faol space: {name}"
+
+msgid "Central Bank of Uzbekistan (cbu.uz)"
+msgstr "O'zbekiston Markaziy banki (cbu.uz)"
+
+msgid "Exchange rates (CBU)"
+msgstr "Valyuta kurslari (MB)"
+
+msgid "Frankfurter (a mirror of the CBU rates)"
+msgstr "Frankfurter (MB kurslarining nusxasi)"
 
 #, python-brace-format
 msgid "I found {count} records — please confirm each one:"
@@ -96,6 +105,10 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Sozlamalar"
+
+#, python-brace-format
+msgid "Source: {source}"
+msgstr "Manba: {source}"
 
 msgid "Tap a number to edit or delete a record."
 msgstr "Yozuvni tahrirlash yoki o'chirish uchun raqamini bosing."
@@ -163,6 +176,9 @@ msgstr "do'stim"
 msgid "member"
 msgstr "a'zo"
 
+msgid "no data"
+msgstr "ma'lumot yo'q"
+
 msgid "owner"
 msgstr "egasi"
 
@@ -212,6 +228,10 @@ msgstr ""
 "kuting."
 
 #, python-brace-format
+msgid "▲/▼ — change since {date}"
+msgstr "▲/▼ — {date} ga nisbatan o'zgarish"
+
+#, python-brace-format
 msgid ""
 "⚙️ <b>Settings</b>\n"
 "\n"
@@ -228,6 +248,15 @@ msgstr "⚙️ Sozlamalar"
 
 msgid "⚠️ My AI helper is not available at the moment."
 msgstr "⚠️ AI yordamchim hozircha ishlamayapti."
+
+#, python-brace-format
+msgid "⚠️ Rate sources are unavailable — the last known rate ({date}) was used."
+msgstr "⚠️ Kurs manbalari ishlamayapti — oxirgi ma'lum kurs ({date}) ishlatildi."
+
+msgid ""
+"⚠️ The rate sources are unavailable right now — these are the last known "
+"rates."
+msgstr "⚠️ Kurs manbalari hozir ishlamayapti — bu oxirgi ma'lum kurslar."
 
 msgid "✅ <b>Saved</b>"
 msgstr "✅ <b>Saqlandi</b>"
@@ -306,6 +335,28 @@ msgstr ""
 msgid "💰 Income: <b>{amount}</b>"
 msgstr "💰 Daromad: <b>{amount}</b>"
 
+#, python-brace-format
+msgid "💱 <b>Exchange rates</b> · {date}"
+msgstr "💱 <b>Valyuta kurslari</b> · {date}"
+
+#, python-brace-format
+msgid "💱 Base currency of {space}: {currency}"
+msgstr "💱 {space} asosiy valyutasi: {currency}"
+
+#, python-brace-format
+msgid "💱 Base currency: {currency}"
+msgstr "💱 Asosiy valyuta: {currency}"
+
+#, python-brace-format
+msgid ""
+"💱 Choose the base currency of <b>{space}</b>.\n"
+"Reports and budgets of this space are kept in it; records in other "
+"currencies are converted at the CBU rate of their day."
+msgstr ""
+"💱 <b>{space}</b> uchun asosiy valyutani tanlang.\n"
+"Shu space hisobotlari va byudjetlari shu valyutada yuritiladi; boshqa "
+"valyutadagi yozuvlar o'sha kungi MB kursi bo'yicha aylantiriladi."
+
 msgid "💵 Amount"
 msgstr "💵 Summa"
 
@@ -350,6 +401,23 @@ msgstr "📝 Izoh"
 msgid "📝 Send a note (or <b>-</b> to remove it)."
 msgstr "📝 Izoh yuboring (o'chirish uchun <b>-</b>)."
 
+msgid "🔒 Only the owner or an admin can change the base currency."
+msgstr "🔒 Asosiy valyutani faqat egasi yoki admin o'zgartira oladi."
+
+#, python-brace-format
+msgid ""
+"🔒 The base currency of <b>{space}</b> can't be changed any more: it "
+"already has {count} record(s). Their amounts are stored in {currency}, "
+"and switching the currency would make the totals wrong.\n"
+"\n"
+"The base currency can only be changed while a space has no records."
+msgstr ""
+"🔒 <b>{space}</b> asosiy valyutasini endi o'zgartirib bo'lmaydi: unda "
+"allaqachon {count} ta yozuv bor. Ularning summalari {currency} da "
+"saqlangan, valyutani almashtirish jami summalarni buzadi.\n"
+"\n"
+"Asosiy valyutani faqat space'da yozuvlar bo'lmaganda o'zgartirish mumkin."
+
 msgid "🔒 You can only view your spaces — there is nowhere to add a record."
 msgstr "🔒 Siz space'larni faqat ko'ra olasiz — yozuv qo'shadigan joy yo'q."
 
@@ -367,6 +435,11 @@ msgstr "🗑 O'chirildi"
 
 msgid "🗑 Yes, delete"
 msgstr "🗑 Ha, o'chirish"
+
+msgid "😕 Exchange rates are not available right now. Please try again later."
+msgstr ""
+"😕 Valyuta kurslari hozircha mavjud emas. Birozdan keyin qayta urinib "
+"ko'ring."
 
 msgid "🤔 I can only read simple messages right now."
 msgstr "🤔 Hozircha faqat oddiy xabarlarni tushuna olaman."

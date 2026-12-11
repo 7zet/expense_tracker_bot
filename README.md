@@ -3,7 +3,8 @@
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.
 
-**Status:** in development (Phase 2 — text input → AI parser → confirmation card → save, reports).
+**Status:** in development (Phase 3 — text input → AI parser → confirmation card → save, reports,
+CBU exchange rates with automatic conversion).
 
 ## Stack
 
@@ -24,7 +25,7 @@ make logs s=bot               # follow bot logs
 
 - Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`,
   send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
-  `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`)
+  `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`)
 - AI parsing: set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-3.5-flash-lite`).
   Without a key the bot still works: simple `<what> <amount>` messages are parsed locally, anything
   else gets a hint to use that format. `AI_FEATURES_ENABLED=false` switches the LLM off.
@@ -67,8 +68,26 @@ either locale, if placeholders/HTML tags differ, or if `messages.pot` is stale.
    Redis rate limit. The prompt is a versioned file (`app/ai/prompts/parse_text.v1.txt`).
 3. **Post-validation** — amount > 0, allowed currency, space/category ids must belong to the user;
    anything else is dropped, never trusted. Several transactions → several cards.
-4. **Draft → card → save** — nothing is saved without a tap. Foreign-currency records are stored
-   with a pending FX rate (CBU rates arrive in Phase 3). Every save teaches `space_hints`.
+4. **Draft → card → save** — nothing is saved without a tap. Foreign-currency records show
+   `≈ 375 000 so'm` on the card and are converted on save (see below). Every save teaches
+   `space_hints`.
+
+## Exchange rates
+
+- **Source of truth:** the Central Bank of Uzbekistan JSON API (`cbu.uz/uz/arkhiv-kursov-valyut/json/`,
+  free, no key). Some currencies are quoted per 10 units (`Nominal`); rates are stored per 1 unit.
+- **Fallback:** Frankfurter's mirror of the CBU rates
+  (`api.frankfurter.dev/v2/providers/cbu/rates?base=USD&quotes=UZS`).
+- **Lookup** of "rate of C on day D" (`app/services/fx`): Redis cache → `fx_rates` table → live
+  sources (both answer with the last rate published on or before D, which covers weekends and
+  holidays). If both sources are down the last known rate is used and flagged **stale** (⚠️ on
+  cards and in `/kurs`); with no rate at all the record stays "rate pending".
+- **Snapshot:** every record stores the original amount, the converted amount in the space's base
+  currency, and the rate, rate date and source used. Cross rates (e.g. a EUR space) go through UZS.
+- **Schedule:** `worker-jobs` fetches all rates at 00:05, 09:05, 13:05 and 18:05 Asia/Tashkent
+  (and at startup), then backfills "rate pending" and stale records. After 3 failed runs in a row
+  `ADMIN_TG_ID` gets one alert (and one "recovered" message later).
+- A space's base currency can be changed in `/spaces` (owner/admin) while it has no records.
 
 ## Architecture (so far)
 

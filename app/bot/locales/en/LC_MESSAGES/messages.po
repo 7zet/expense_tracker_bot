@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 21:31+0500\n"
+"POT-Creation-Date: 2026-12-11 16:06+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -34,6 +34,15 @@ msgstr "<b>Top places</b>"
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr "Active space: {name}"
+
+msgid "Central Bank of Uzbekistan (cbu.uz)"
+msgstr "Central Bank of Uzbekistan (cbu.uz)"
+
+msgid "Exchange rates (CBU)"
+msgstr "Exchange rates (CBU)"
+
+msgid "Frankfurter (a mirror of the CBU rates)"
+msgstr "Frankfurter (a mirror of the CBU rates)"
 
 #, python-brace-format
 msgid "I found {count} records — please confirm each one:"
@@ -96,6 +105,10 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Settings"
+
+#, python-brace-format
+msgid "Source: {source}"
+msgstr "Source: {source}"
 
 msgid "Tap a number to edit or delete a record."
 msgstr "Tap a number to edit or delete a record."
@@ -163,6 +176,9 @@ msgstr "friend"
 msgid "member"
 msgstr "member"
 
+msgid "no data"
+msgstr "no data"
+
 msgid "owner"
 msgstr "owner"
 
@@ -212,6 +228,10 @@ msgstr ""
 "please."
 
 #, python-brace-format
+msgid "▲/▼ — change since {date}"
+msgstr "▲/▼ — change since {date}"
+
+#, python-brace-format
 msgid ""
 "⚙️ <b>Settings</b>\n"
 "\n"
@@ -228,6 +248,17 @@ msgstr "⚙️ Settings"
 
 msgid "⚠️ My AI helper is not available at the moment."
 msgstr "⚠️ My AI helper is not available at the moment."
+
+#, python-brace-format
+msgid "⚠️ Rate sources are unavailable — the last known rate ({date}) was used."
+msgstr "⚠️ Rate sources are unavailable — the last known rate ({date}) was used."
+
+msgid ""
+"⚠️ The rate sources are unavailable right now — these are the last known "
+"rates."
+msgstr ""
+"⚠️ The rate sources are unavailable right now — these are the last known "
+"rates."
 
 msgid "✅ <b>Saved</b>"
 msgstr "✅ <b>Saved</b>"
@@ -306,6 +337,28 @@ msgstr ""
 msgid "💰 Income: <b>{amount}</b>"
 msgstr "💰 Income: <b>{amount}</b>"
 
+#, python-brace-format
+msgid "💱 <b>Exchange rates</b> · {date}"
+msgstr "💱 <b>Exchange rates</b> · {date}"
+
+#, python-brace-format
+msgid "💱 Base currency of {space}: {currency}"
+msgstr "💱 Base currency of {space}: {currency}"
+
+#, python-brace-format
+msgid "💱 Base currency: {currency}"
+msgstr "💱 Base currency: {currency}"
+
+#, python-brace-format
+msgid ""
+"💱 Choose the base currency of <b>{space}</b>.\n"
+"Reports and budgets of this space are kept in it; records in other "
+"currencies are converted at the CBU rate of their day."
+msgstr ""
+"💱 Choose the base currency of <b>{space}</b>.\n"
+"Reports and budgets of this space are kept in it; records in other "
+"currencies are converted at the CBU rate of their day."
+
 msgid "💵 Amount"
 msgstr "💵 Amount"
 
@@ -348,6 +401,23 @@ msgstr "📝 Note"
 msgid "📝 Send a note (or <b>-</b> to remove it)."
 msgstr "📝 Send a note (or <b>-</b> to remove it)."
 
+msgid "🔒 Only the owner or an admin can change the base currency."
+msgstr "🔒 Only the owner or an admin can change the base currency."
+
+#, python-brace-format
+msgid ""
+"🔒 The base currency of <b>{space}</b> can't be changed any more: it "
+"already has {count} record(s). Their amounts are stored in {currency}, "
+"and switching the currency would make the totals wrong.\n"
+"\n"
+"The base currency can only be changed while a space has no records."
+msgstr ""
+"🔒 The base currency of <b>{space}</b> can't be changed any more: it "
+"already has {count} record(s). Their amounts are stored in {currency}, "
+"and switching the currency would make the totals wrong.\n"
+"\n"
+"The base currency can only be changed while a space has no records."
+
 msgid "🔒 You can only view your spaces — there is nowhere to add a record."
 msgstr "🔒 You can only view your spaces — there is nowhere to add a record."
 
@@ -365,6 +435,9 @@ msgstr "🗑 Deleted"
 
 msgid "🗑 Yes, delete"
 msgstr "🗑 Yes, delete"
+
+msgid "😕 Exchange rates are not available right now. Please try again later."
+msgstr "😕 Exchange rates are not available right now. Please try again later."
 
 msgid "🤔 I can only read simple messages right now."
 msgstr "🤔 I can only read simple messages right now."

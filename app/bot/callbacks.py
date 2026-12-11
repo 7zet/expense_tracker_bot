@@ -29,11 +29,18 @@ class SettingsCallback(CallbackData, prefix="set"):
 
 class SpaceAction(StrEnum):
     ACTIVATE = "act"
+    CURRENCY = "cur"  # open the base-currency picker
+    LIST = "list"  # back to /spaces
 
 
 class SpaceCallback(CallbackData, prefix="sp"):
     action: SpaceAction
     space_id: int
+
+
+class SpaceCurrencyCallback(CallbackData, prefix="spc"):
+    space_id: int
+    currency: str
 
 
 class DraftAction(StrEnum):

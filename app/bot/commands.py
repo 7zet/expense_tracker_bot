@@ -1,7 +1,7 @@
 """Bot menu commands, registered once per supported language.
 
-Report commands have an English name and an Uzbek alias (CLAUDE.md §2.6). Both always work;
-the menu shows the alias of the menu's language.
+Report and rate commands have an English name and an Uzbek alias (CLAUDE.md §2.5, §2.6). Both
+always work; the menu shows the alias of the menu's language.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("week", N_("This week's report")),
     ("month", N_("This month's report")),
     ("last", N_("Last 10 records")),
+    ("rates", N_("Exchange rates (CBU)")),
     ("spaces", N_("My spaces")),
     ("settings", N_("Settings")),
 )
@@ -30,7 +31,9 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
 # Per-language command names shown in the menu (English name → localized alias).
 ALIASES: Final = MappingProxyType(
     {
-        Language.UZ: MappingProxyType({"today": "bugun", "week": "hafta", "month": "oy"}),
+        Language.UZ: MappingProxyType(
+            {"today": "bugun", "week": "hafta", "month": "oy", "rates": "kurs"}
+        ),
         Language.EN: MappingProxyType({}),
     }
 )
@@ -43,6 +46,10 @@ REPORT_COMMANDS: Final = MappingProxyType(
         Period.MONTH: ("month", "oy"),
     }
 )
+
+
+# Every name the exchange-rate command answers to.
+RATES_COMMANDS: Final = ("rates", "kurs")
 
 
 def command_name(command: str, language: Language) -> str:

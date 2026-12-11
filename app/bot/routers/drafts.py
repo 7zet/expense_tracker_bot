@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, StateFilter
@@ -27,7 +29,7 @@ from app.bot.keyboards.drafts import (
     space_picker,
     transaction_keyboard,
 )
-from app.bot.routers.common import card_context, edit_callback_message
+from app.bot.routers.common import card_context, edit_callback_message, fx_service
 from app.bot.states import EditField, EditStates, EditTarget
 from app.domain.permissions import can_modify_record
 from app.models import User
@@ -41,6 +43,7 @@ from app.services.errors import (
     SpaceArchivedError,
     UndoExpiredError,
 )
+from app.services.fx import FxContext
 
 router = Router(name="drafts")
 
@@ -83,12 +86,20 @@ EXPECTED = (ServiceError, PermissionDeniedError)
 # ------------------------------------------------------------------------------ draft card
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.SAVE))
 async def on_save(
-    callback: CallbackQuery, callback_data: DraftCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
-    service = TransactionService(session)
+    service = TransactionService(session, fx=fx_service(session, fx))
     try:
         saved = await service.create_from_draft(user, callback_data.draft_id)
-        view = await service.drafts.get_view(user, callback_data.draft_id)
+        # The saved card shows the stored FX snapshot, not a fresh preview.
+        view = replace(
+            await service.drafts.get_view(user, callback_data.draft_id),
+            conversion=saved.conversion,
+        )
     except EXPECTED as exc:
         await explain_error(callback, exc)
         return
@@ -100,10 +111,16 @@ async def on_save(
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.CANCEL))
 async def on_cancel(
-    callback: CallbackQuery, callback_data: DraftCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
     try:
-        view = await DraftService(session).cancel(user, callback_data.draft_id)
+        view = await DraftService(session, fx=fx_service(session, fx)).cancel(
+            user, callback_data.draft_id
+        )
     except EXPECTED as exc:
         await explain_error(callback, exc)
         return
@@ -118,10 +135,13 @@ async def on_back(
     user: User,
     session: AsyncSession,
     state: FSMContext,
+    fx: FxContext | None = None,
 ) -> None:
     await state.clear()
     try:
-        view = await DraftService(session).get_pending_view(user, callback_data.draft_id)
+        view = await DraftService(session, fx=fx_service(session, fx)).get_pending_view(
+            user, callback_data.draft_id
+        )
     except EXPECTED as exc:
         await explain_error(callback, exc)
         return
@@ -131,9 +151,13 @@ async def on_back(
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.SPACE))
 async def on_space(
-    callback: CallbackQuery, callback_data: DraftCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
-    service = DraftService(session)
+    service = DraftService(session, fx=fx_service(session, fx))
     try:
         view = await service.get_pending_view(user, callback_data.draft_id)
     except EXPECTED as exc:
@@ -156,9 +180,13 @@ async def on_space(
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.CATEGORY))
 async def on_category(
-    callback: CallbackQuery, callback_data: DraftCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
-    service = DraftService(session)
+    service = DraftService(session, fx=fx_service(session, fx))
     try:
         view = await service.get_pending_view(user, callback_data.draft_id)
         categories = await service.categories_for(user, view.id)
@@ -175,9 +203,13 @@ async def on_category(
 
 @router.callback_query(DraftPickCallback.filter())
 async def on_pick(
-    callback: CallbackQuery, callback_data: DraftPickCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftPickCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
-    service = DraftService(session)
+    service = DraftService(session, fx=fx_service(session, fx))
     try:
         if callback_data.kind is PickKind.SPACE:
             view = await service.set_space(user, callback_data.draft_id, callback_data.value)
@@ -192,10 +224,16 @@ async def on_pick(
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.EDIT))
 async def on_edit(
-    callback: CallbackQuery, callback_data: DraftCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: DraftCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
     try:
-        view = await DraftService(session).get_pending_view(user, callback_data.draft_id)
+        view = await DraftService(session, fx=fx_service(session, fx)).get_pending_view(
+            user, callback_data.draft_id
+        )
     except EXPECTED as exc:
         await explain_error(callback, exc)
         return
@@ -256,9 +294,12 @@ async def on_draft_field(
     user: User,
     session: AsyncSession,
     state: FSMContext,
+    fx: FxContext | None = None,
 ) -> None:
     try:
-        await DraftService(session).get_pending_view(user, callback_data.draft_id)
+        await DraftService(session, fx=fx_service(session, fx)).get_pending_view(
+            user, callback_data.draft_id
+        )
     except EXPECTED as exc:
         await explain_error(callback, exc)
         return
@@ -285,10 +326,11 @@ async def _apply_edit(
     target_id: int,
     field: EditField,
     text: str,
+    fx: FxContext | None = None,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Apply the value; returns (card text, keyboard) for the edited card."""
     if target is EditTarget.DRAFT:
-        drafts = DraftService(session)
+        drafts = DraftService(session, fx=fx_service(session, fx))
         setter = {
             EditField.AMOUNT: drafts.set_amount,
             EditField.NOTE: drafts.set_note,
@@ -296,7 +338,7 @@ async def _apply_edit(
         }[field]
         view = await setter(user, target_id, text)
         return render_draft(view, user), draft_keyboard(view.id)
-    transactions = TransactionService(session)
+    transactions = TransactionService(session, fx=fx_service(session, fx))
     tx_setter = {
         EditField.AMOUNT: transactions.set_amount,
         EditField.NOTE: transactions.set_note,
@@ -308,14 +350,19 @@ async def _apply_edit(
 
 @router.message(StateFilter(EditStates.value), F.text, ~F.text.startswith("/"))
 async def on_edit_value(
-    message: Message, user: User, session: AsyncSession, state: FSMContext, bot: Bot
+    message: Message,
+    user: User,
+    session: AsyncSession,
+    state: FSMContext,
+    bot: Bot,
+    fx: FxContext | None = None,
 ) -> None:
     data = await state.get_data()
     target = EditTarget(data["target"])
     field = EditField(data["field"])
     try:
         text, markup = await _apply_edit(
-            session, user, target, int(data["id"]), field, message.text or ""
+            session, user, target, int(data["id"]), field, message.text or "", fx
         )
     except InvalidInputError:
         await message.answer(_("🤔 I didn't understand that.") + "\n" + edit_prompt(field))
@@ -342,11 +389,21 @@ async def on_edit_value(
 # ------------------------------------------------------------------------------ undo
 @router.callback_query(TxCallback.filter(F.action == TxAction.UNDO))
 async def on_undo(
-    callback: CallbackQuery, callback_data: TxCallback, user: User, session: AsyncSession
+    callback: CallbackQuery,
+    callback_data: TxCallback,
+    user: User,
+    session: AsyncSession,
+    fx: FxContext | None = None,
 ) -> None:
     try:
-        draft = await TransactionService(session).undo(user, callback_data.tx_id)
-        view = await DraftService(session).get_view(user, draft.id) if draft else None
+        draft = await TransactionService(session, fx=fx_service(session, fx)).undo(
+            user, callback_data.tx_id
+        )
+        view = (
+            await DraftService(session, fx=fx_service(session, fx)).get_view(user, draft.id)
+            if draft
+            else None
+        )
     except EXPECTED as exc:
         if isinstance(exc, UndoExpiredError) and isinstance(callback.message, Message):
             await callback.message.edit_reply_markup(reply_markup=None)

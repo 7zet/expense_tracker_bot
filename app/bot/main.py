@@ -23,6 +23,7 @@ from app.bot.routers import build_root_router
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.logging import get_logger, setup_logging
+from app.services.fx import FxCache, FxContext, create_http_client, default_sources
 
 log = get_logger(__name__)
 
@@ -32,9 +33,10 @@ def create_dispatcher(
     session_factory: async_sessionmaker[AsyncSession],
     i18n: I18n | None = None,
     ai_parser: AIParser | None = None,
+    fx: FxContext | None = None,
 ) -> Dispatcher:
-    # `ai_parser` is injected into handlers as a keyword argument (workflow data).
-    dp = Dispatcher(storage=storage, ai_parser=ai_parser or AIParser(None, None))
+    # `ai_parser` and `fx` are injected into handlers as keyword arguments (workflow data).
+    dp = Dispatcher(storage=storage, ai_parser=ai_parser or AIParser(None, None), fx=fx)
     # Order matters: session → user (needs session) → locale (needs user).
     dp.update.outer_middleware(DbSessionMiddleware(session_factory))
     dp.update.outer_middleware(UserMiddleware())
@@ -69,7 +71,12 @@ async def main() -> None:
     redis = Redis.from_url(settings.redis_url)
     i18n = create_i18n()
     ai_parser = create_ai_parser(settings, redis)
-    dp = create_dispatcher(storage, create_session_factory(engine), i18n, ai_parser)
+    http = create_http_client(settings.fx_http_timeout_sec)
+    fx = FxContext(
+        sources=default_sources(http, settings.cbu_rates_url, settings.frankfurter_rates_url),
+        cache=FxCache(redis),
+    )
+    dp = create_dispatcher(storage, create_session_factory(engine), i18n, ai_parser, fx)
 
     log.info("bot.starting", env=settings.app_env.value, locales=list(i18n.available_locales))
     if ai_parser.provider is None:
@@ -89,6 +96,7 @@ async def main() -> None:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         await storage.close()
+        await http.aclose()
         await redis.aclose()
         await bot.session.close()
         await engine.dispose()
