@@ -18,22 +18,15 @@ from arq import cron
 from app.bot.cards import trip_summary_text
 from app.bot.i18n import create_i18n
 from app.bot.notify import send_localized
-from app.config import Settings, get_settings
+from app.config import get_settings
 from app.db import create_engine, create_session_factory
 from app.domain.fx import CBU_TIMEZONE
 from app.logging import get_logger, setup_logging
 from app.models import User
 from app.services import DraftService, TransactionService, TripService, TripSummary
 from app.services.drafts import user_tz
-from app.services.fx import (
-    FetchFailureTracker,
-    FxCache,
-    FxContext,
-    FxFetchError,
-    create_http_client,
-    default_sources,
-)
-from app.workers.common import JOBS_QUEUE, redis_settings
+from app.services.fx import FetchFailureTracker, FxFetchError
+from app.workers.common import JOBS_QUEUE, create_fx_context, redis_settings
 
 log = get_logger(__name__)
 
@@ -155,13 +148,6 @@ async def fetch_fx_rates(ctx: dict[str, Any]) -> dict[str, Any]:
         "count": result.count,
         **backfill,
     }
-
-
-def create_fx_context(settings: Settings, redis: Any) -> tuple[FxContext, Any]:
-    """(FX context, its HTTP client — close it on shutdown)."""
-    http = create_http_client(settings.fx_http_timeout_sec)
-    sources = default_sources(http, settings.cbu_rates_url, settings.frankfurter_rates_url)
-    return FxContext(sources=sources, cache=FxCache(redis)), http
 
 
 async def on_startup(ctx: dict[str, Any]) -> None:

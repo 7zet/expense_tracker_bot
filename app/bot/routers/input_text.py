@@ -8,11 +8,10 @@ from aiogram.utils.i18n import gettext as _
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.parser import AIParser, ParseStatus
-from app.bot.cards import draft_card
-from app.bot.keyboards.drafts import draft_keyboard
-from app.bot.routers.common import card_context, fx_service
+from app.bot.delivery import MessageTarget, deliver_draft_cards
+from app.bot.routers.common import fx_service
 from app.models import User
-from app.services import DraftService, DraftView, TextInputService
+from app.services import DraftView, TextInputService
 from app.services.errors import NoWritableSpaceError
 from app.services.fx import FxContext
 
@@ -80,26 +79,4 @@ async def send_draft_cards(
     placeholder: Message | None = None,
 ) -> None:
     """One confirmation card per draft. A `placeholder` ("reading…") becomes the first message."""
-    language, tz, now = card_context(user)
-    drafts = DraftService(session, fx=fx_service(session, fx))
-    pending = list(views)
-    if len(pending) > 1:
-        header = _("I found {count} records — please confirm each one:").format(count=len(pending))
-        if placeholder is not None:
-            await placeholder.edit_text(header)
-            placeholder = None
-        else:
-            await message.answer(header)
-    if placeholder is not None and pending:
-        view = pending.pop(0)
-        await placeholder.edit_text(
-            draft_card(view, language, tz, now), reply_markup=draft_keyboard(view.id)
-        )
-        await drafts.attach_message(
-            view.draft, chat_id=placeholder.chat.id, message_id=placeholder.message_id
-        )
-    for view in pending:
-        sent = await message.answer(
-            draft_card(view, language, tz, now), reply_markup=draft_keyboard(view.id)
-        )
-        await drafts.attach_message(view.draft, chat_id=sent.chat.id, message_id=sent.message_id)
+    await deliver_draft_cards(MessageTarget(message, placeholder), views, user, session, fx)

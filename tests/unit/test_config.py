@@ -94,7 +94,7 @@ def test_ai_defaults_and_empty_model(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_bot_starts_without_gemini_key(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import MagicMock
 
-    from app.bot.main import create_ai_parser
+    from app.ai.factory import create_ai_parser
 
     monkeypatch.setenv("GEMINI_API_KEY", "")
     parser = create_ai_parser(Settings(_env_file=None), MagicMock())
