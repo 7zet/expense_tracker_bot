@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -89,11 +90,13 @@ class Transaction(Base):
     kind: Mapped[TransactionKind] = mapped_column(str_enum(TransactionKind, "transaction_kind"))
     amount_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3))
-    # FX snapshot in the space's base currency. NULL = "rate pending" (Phase 3 backfills).
+    # FX snapshot in the space's base currency. NULL = "rate pending" (filled by the FX backfill).
     base_amount_minor: Mapped[int | None] = mapped_column(BigInteger)
     fx_rate: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
     fx_date: Mapped[date | None] = mapped_column(Date)
     fx_source: Mapped[str | None] = mapped_column(String(32))
+    # True when both rate sources were down and the last known rate was used (re-checked later).
+    fx_stale: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     category_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("categories.id", ondelete="SET NULL"), index=True
     )

@@ -50,14 +50,24 @@ async def _ensure_database(url: str) -> None:
         await admin.dispose()
 
 
+_schema_fresh = False
+
+
 @pytest.fixture
 async def db_engine() -> AsyncIterator[AsyncEngine]:
+    global _schema_fresh
     try:
         await _ensure_database(TEST_DATABASE_URL)
     except Exception as exc:  # any connect/auth failure means "not available"
         _unavailable("Postgres", exc)
     engine = create_async_engine(TEST_DATABASE_URL)
     async with engine.begin() as conn:
+        if not _schema_fresh:
+            # Once per test run: rebuild the schema, so new columns of a long-lived local test
+            # DB are never missing (`create_all` does not alter existing tables).
+            await conn.execute(text("DROP SCHEMA public CASCADE"))
+            await conn.execute(text("CREATE SCHEMA public"))
+            _schema_fresh = True
         await conn.run_sync(Base.metadata.create_all)
     yield engine
     await engine.dispose()
