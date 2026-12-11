@@ -3,8 +3,9 @@
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.
 
-**Status:** in development (Phase 5 — text and photo input → AI parser → confirmation card → save,
-shared spaces with invites, reports, CBU exchange rates with automatic conversion).
+**Status:** in development (Phase 6 — text, photo and voice input → AI parser → confirmation card
+→ save, shared spaces with invites, reports, CBU exchange rates with automatic conversion; local
+Uzbek speech-to-text cascade + Groq for English).
 
 ## Stack
 
@@ -26,12 +27,15 @@ make logs s=bot               # follow bot logs
 - Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`,
   send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
   `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`), `/privacy`;
-  send a payment screenshot or a receipt photo (needs `GEMINI_API_KEY`)
+  send a payment screenshot or a receipt photo (needs `GEMINI_API_KEY`); send a voice message or
+  a video note (Uzbek: `make stt-models` once; English: `GROQ_API_KEY`)
 - AI parsing: set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-3.5-flash-lite`).
   Without a key the bot still works: simple `<what> <amount>` messages are parsed locally, anything
   else (and every photo) gets a hint to use that format. `AI_FEATURES_ENABLED=false` switches the
   LLM off. **Note:** on the Gemini free tier Google may use submitted data to improve its products
   (see [Privacy](#privacy)).
+- Voice: see [How voice works](#how-voice-works). Without models and without a Groq key the
+  STT worker still starts and the bot answers voice messages with a polite "type it instead".
 - API: <http://localhost:8100/health> (direct) or <https://localhost:8543/health> (through Caddy)
 
 ## Development
@@ -94,20 +98,68 @@ Without a Gemini key nothing is downloaded and the bot suggests typing the recor
 `scripts/eval_vision.py` measures accuracy on your own anonymized samples
 (see `data/vision_eval/README.md`).
 
+## How voice works
+
+Voice messages and round video notes (up to `STT_MAX_DURATION_SEC`, default 60 s):
+
+1. **Bot** (`app/bot/routers/input_voice.py`) checks Telegram's duration, the user's writable
+   spaces, whether the STT worker is up and can serve the user's language (it publishes its status
+   to Redis), and a per-user limit (`STT_RATE_LIMIT_PER_MINUTE/DAY`). Then it answers
+   "🎧 Listening…" and queues `transcribe` on `expense_tracker:stt` — no inference in the bot.
+2. **worker-stt** (`app/workers/stt.py`, own container) downloads the file into a private temp
+   dir, converts it with ffmpeg to 16 kHz mono WAV and transcribes it. The temp dir is removed
+   in `finally` — audio never outlives the job.
+3. **Routing** by the user's language: Uzbek → local cascade (`STT_UZ_PROVIDER=local`), English →
+   Groq `whisper-large-v3` (`STT_EN_PROVIDER=groq`). Missing local models → Uzbek falls back to
+   Groq if a key is set; English never goes to the Uzbek models unless configured.
+4. **Uzbek cascade** (`app/stt/cascade.py`), both models CTranslate2 int8 on CPU via
+   faster-whisper, loaded once at worker start:
+   [`islomov/rubaistt_v2_medium`](https://huggingface.co/islomov/rubaistt_v2_medium)
+   (Whisper medium, Apache-2.0) first; if its `avg_logprob` is below `STT_CASCADE_THRESHOLD`
+   (−0.6), its `no_speech_prob` above `STT_NO_SPEECH_THRESHOLD` or the text is empty, the heavier
+   [`BuzzASR/uzbek`](https://huggingface.co/BuzzASR/uzbek) (Whisper large-v3, MIT) runs too and
+   the better result is kept. Decoding follows the model cards (`language="uz"`, greedy,
+   temperature 0; BuzzASR with `repetition_penalty=1.2`, `no_repeat_ngram_size=3`).
+5. The transcript goes through **the same pipeline as text** (fast path → Gemini, space
+   suggestion, drafts); the card shows a `🎤 "…"` line, and `raw_inputs` keeps the transcript,
+   the model used and its `avg_logprob`. Errors edit the placeholder into a friendly message
+   with a "type it instead" hint.
+
+```bash
+make stt-models        # download + convert both models into the stt_models volume, restart worker-stt
+make stt-benchmark     # WER / CER + latency p50/p95 table (data/stt_eval/README.md)
+make test-stt          # real-model tests (marked `stt`, never run in CI)
+```
+
+`make stt-models` downloads ≈ 6.2 GB from Hugging Face and keeps ≈ 2.4 GB of converted models
+(the downloads are deleted after conversion; needs ≈ 6 GB free disk plus ≈ 2–3 GB for the
+`stt-tools` image with CPU-only PyTorch, and ≈ 4–7 GB RAM while converting). If a conversion
+fails, the original checkpoint is kept and the worker can use it
+through the transformers fallback (`STT_IMAGE_TARGET=stt-tools make up`). The admin
+(`ADMIN_TG_ID`) can check the worker with `/stt_status`: loaded models, memory, routes, queue
+length, job counters and the last error.
+
+### Benchmark
+
+Results on the project's own recordings will be added here (`make stt-benchmark`).
+
 ## Privacy
 
 `/privacy` (uz + en) tells users the same:
 
 - **Stored:** Telegram id, name, username, language, time zone; spaces, members, categories,
-  records; the text of messages sent to create records, and for photos only the caption and the
-  data extracted from the image. Images are processed in memory and never saved.
+  records; the text of messages sent to create records, the transcript of voice messages (with
+  the STT model name), and for photos only the caption and the data extracted from the image.
+  Images are processed in memory and never saved; audio files are deleted right after
+  transcription.
 - **Sent to Google Gemini** (only when `GEMINI_API_KEY` is set and `AI_FEATURES_ENABLED=true`):
   photos with captions and messages that the local fast path can't parse, together with the
   names of the user's spaces and categories. **On the Gemini free tier Google may use submitted
   data to improve its products.** Simple `<what> <amount>` messages never leave the server.
 - **Exchange rates** are fetched from the CBU (and Frankfurter); no personal data is sent.
-- **Voice** (coming): Uzbek is transcribed locally, English by Groq; audio files will be deleted
-  right after transcription.
+- **Voice:** Uzbek is transcribed on our own server with open-source models (sent to Groq only
+  when the local models are unavailable and `GROQ_API_KEY` is set); English is transcribed by
+  **Groq**. The transcript then follows the text path (fast path, else Gemini).
 - `AI_FEATURES_ENABLED=false` turns off every AI call (text LLM and photos). A command to delete
   all of a user's data is planned.
 
