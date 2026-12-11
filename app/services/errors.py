@@ -38,11 +38,21 @@ class InvalidInputError(ServiceError):
     """A user-typed value (amount, date...) could not be understood."""
 
 
+class BaseCurrencyLockedError(ServiceError):
+    """The space already has records, so its base currency can no longer change."""
+
+    def __init__(self, space_id: int, records: int) -> None:
+        self.space_id = space_id
+        self.records = records
+        super().__init__(f"space {space_id} has {records} records")
+
+
 class NoWritableSpaceError(ServiceError):
     """The user has no space they may add records to (e.g. viewer everywhere)."""
 
 
 __all__ = [
+    "BaseCurrencyLockedError",
     "ConflictError",
     "DraftClosedError",
     "DraftExpiredError",

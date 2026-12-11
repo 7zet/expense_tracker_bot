@@ -22,8 +22,9 @@ def test_workers_use_separate_queues() -> None:
 
 def test_jobs_worker_has_draft_cleanup_cron() -> None:
     assert jobs.cleanup_expired_drafts in jobs.WorkerSettings.functions
-    [cron] = jobs.WorkerSettings.cron_jobs
-    assert cron.coroutine is jobs.cleanup_expired_drafts
+    [cron] = [
+        c for c in jobs.WorkerSettings.cron_jobs if c.coroutine is jobs.cleanup_expired_drafts
+    ]
     assert cron.minute == 7
     assert cron.run_at_startup
 

@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, delete, func, select, update
+from sqlalchemy import Select, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.domain.enums import DraftStatus, TransactionKind
-from app.models import Draft, RawInput, SpaceHint, Transaction
+from app.models import Draft, RawInput, Space, SpaceHint, Transaction
 from app.repositories.base import Repository
 
 
@@ -76,6 +76,27 @@ class TransactionRepository(Repository):
             .limit(limit)
         )
         return (await self.session.scalars(stmt)).all()
+
+    async def count_for_space(self, space_id: int) -> int:
+        """Live (not soft-deleted) records of a space."""
+        stmt = select(func.count()).where(
+            Transaction.space_id == space_id, Transaction.deleted_at.is_(None)
+        )
+        return int((await self.session.execute(stmt)).scalar_one())
+
+    async def list_needing_fx(self, limit: int) -> list[tuple[Transaction, str]]:
+        """Live records with a pending or stale FX snapshot, with their space's base currency."""
+        stmt = (
+            select(Transaction, Space.base_currency)
+            .join(Space, Space.id == Transaction.space_id)
+            .where(
+                Transaction.deleted_at.is_(None),
+                or_(Transaction.base_amount_minor.is_(None), Transaction.fx_stale.is_(True)),
+            )
+            .order_by(Transaction.id)
+            .limit(limit)
+        )
+        return [(row[0], row[1]) for row in (await self.session.execute(stmt)).all()]
 
     @staticmethod
     def _in_range[S: Select[Any]](stmt: S, space_id: int, start: datetime, end: datetime) -> S:

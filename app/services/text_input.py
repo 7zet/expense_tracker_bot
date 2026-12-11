@@ -24,6 +24,7 @@ from app.models import User
 from app.repositories import CategoryRepository
 from app.services.drafts import DraftService, DraftView, user_tz, utcnow
 from app.services.errors import NoWritableSpaceError
+from app.services.fx import FxService
 from app.services.spaces import SpaceView
 
 MAX_INPUT_LENGTH: Final = 1000
@@ -40,10 +41,12 @@ def _ordered(views: list[SpaceView], first_id: int | None) -> list[SpaceView]:
 
 
 class TextInputService:
-    def __init__(self, session: AsyncSession, parser: AIParser) -> None:
+    def __init__(
+        self, session: AsyncSession, parser: AIParser, *, fx: FxService | None = None
+    ) -> None:
         self.session = session
         self.parser = parser
-        self.drafts = DraftService(session)
+        self.drafts = DraftService(session, fx=fx)
         self.categories = CategoryRepository(session)
 
     async def build_request(self, user: User, text: str, spaces: list[SpaceView]) -> ParseRequest:

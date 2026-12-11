@@ -29,6 +29,7 @@ EXPECTED: dict[Action, set[Role]] = {
     A.REMOVE_MEMBERS: {Role.OWNER, Role.ADMIN},
     A.CHANGE_ROLES: {Role.OWNER, Role.ADMIN},
     A.RENAME_SPACE: {Role.OWNER, Role.ADMIN},
+    A.CHANGE_BASE_CURRENCY: {Role.OWNER, Role.ADMIN},
     A.ARCHIVE_SPACE: {Role.OWNER},
     A.DELETE_SPACE: {Role.OWNER},
     A.TRANSFER_OWNERSHIP: {Role.OWNER},

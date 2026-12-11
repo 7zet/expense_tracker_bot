@@ -20,7 +20,8 @@ from app.ai.schemas import FieldConfidence, ParsedTransaction
 from app.config import get_settings
 from app.domain.amount_parser import parse_amount
 from app.domain.enums import DraftStatus, Role, Source, TransactionKind
-from app.domain.money import quantize
+from app.domain.fx import fx_day
+from app.domain.money import quantize, to_minor
 from app.domain.periods import parse_user_date
 from app.domain.permissions import Action, ensure_allowed, is_allowed
 from app.models import Category, Draft, RawInput, Space, User
@@ -32,6 +33,7 @@ from app.services.errors import (
     NotFoundError,
     SpaceArchivedError,
 )
+from app.services.fx import Conversion, FxRateUnavailableError, FxService
 from app.services.spaces import SpaceService, SpaceView
 
 NOTE_MAX_LENGTH: Final = 256
@@ -75,6 +77,8 @@ class DraftView:
     payload: DraftPayload
     space: Space
     category: Category | None
+    # Preview in the space's base currency (None: same currency, or no rate known yet).
+    conversion: Conversion | None = None
 
     @property
     def id(self) -> int:
@@ -96,8 +100,10 @@ class DraftService:
         *,
         ttl: timedelta | None = None,
         clock: Clock = utcnow,
+        fx: FxService | None = None,
     ) -> None:
         self.session = session
+        self.fx = fx
         self.drafts = DraftRepository(session)
         self.raw_inputs = RawInputRepository(session)
         self.categories = CategoryRepository(session)
@@ -140,12 +146,31 @@ class DraftService:
     def _store(self, draft: Draft, payload: DraftPayload) -> None:
         draft.payload = payload.model_dump(mode="json")
 
+    async def _conversion(self, payload: DraftPayload, space: Space) -> Conversion | None:
+        if self.fx is None or payload.currency == space.base_currency:
+            return None
+        try:
+            return await self.fx.convert(
+                to_minor(payload.amount, payload.currency),
+                payload.currency,
+                space.base_currency,
+                fx_day(payload.occurred_at),
+            )
+        except FxRateUnavailableError:
+            return None
+
     async def _view(self, draft: Draft, payload: DraftPayload) -> DraftView:
         space = await self.spaces.spaces.get(payload.space_id)
         if space is None:  # pragma: no cover - FK cascade deletes drafts' spaces only with data
             raise NotFoundError(f"space {payload.space_id} vanished")
         category = await self.categories.get(payload.category_id) if payload.category_id else None
-        return DraftView(draft=draft, payload=payload, space=space, category=category)
+        return DraftView(
+            draft=draft,
+            payload=payload,
+            space=space,
+            category=category,
+            conversion=await self._conversion(payload, space),
+        )
 
     async def _get_own(self, user: User, draft_id: int) -> Draft:
         draft = await self.drafts.get(draft_id)
@@ -205,8 +230,13 @@ class DraftService:
             expires_at=self.clock() + self.ttl,
         )
         await self.drafts.add(draft)
+        space = await self._space(space_id)
         return DraftView(
-            draft=draft, payload=payload, space=await self._space(space_id), category=category
+            draft=draft,
+            payload=payload,
+            space=space,
+            category=category,
+            conversion=await self._conversion(payload, space),
         )
 
     async def _space(self, space_id: int) -> Space:

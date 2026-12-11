@@ -1,23 +1,26 @@
-"""Transaction use-cases: save a draft, undo, soft delete, edit, list recent.
+"""Transaction use-cases: save a draft, undo, soft delete, edit, list recent, FX backfill.
 
-FX (Phase 2): a transaction in the space's base currency gets `base_amount_minor = amount_minor`
-and rate 1; any other currency is stored with NULL FX fields ("rate pending") — Phase 3 fills
-them from CBU rates.
+FX snapshot (CLAUDE.md §2.5): on save (and when amount/currency/date change) the amount is
+converted into the space's base currency with the rate of the CBU day of `occurred_at`; rate,
+rate date and source are stored and never recomputed. Exceptions:
+- no rate known at all (or no FX service) → FX fields stay NULL ("rate pending");
+- both sources down → last known rate, `fx_stale = true`.
+:meth:`TransactionService.backfill_fx` later fills pending rows and re-snapshots stale ones.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, timedelta
-from decimal import Decimal
+from datetime import timedelta
 from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.domain.enums import DraftStatus, Role
+from app.domain.fx import fx_day
 from app.domain.merchant import merchant_normalize
-from app.domain.money import to_minor
+from app.domain.money import Money, to_minor
 from app.domain.permissions import (
     Action,
     PermissionDeniedError,
@@ -41,10 +44,17 @@ from app.services.drafts import (
     utcnow,
 )
 from app.services.errors import NotFoundError, SpaceArchivedError, UndoExpiredError
+from app.services.fx import (
+    Conversion,
+    FxQuote,
+    FxRateUnavailableError,
+    FxService,
+    same_currency_quote,
+)
 from app.services.spaces import SpaceService
 
-FX_SOURCE_SAME_CURRENCY: Final = "same_currency"
 RECENT_LIMIT: Final = 10
+BACKFILL_BATCH: Final = 500
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,19 +72,52 @@ class TransactionView:
     def rate_pending(self) -> bool:
         return self.transaction.base_amount_minor is None
 
+    @property
+    def conversion(self) -> Conversion | None:
+        """The stored FX snapshot (None: same currency or rate pending)."""
+        t = self.transaction
+        if (
+            t.currency == self.space.base_currency
+            or t.base_amount_minor is None
+            or t.fx_rate is None
+            or t.fx_date is None
+        ):
+            return None
+        quote = FxQuote(
+            currency=t.currency,
+            base=self.space.base_currency,
+            rate=t.fx_rate,
+            rate_date=t.fx_date,
+            source=t.fx_source or "",
+            stale=t.fx_stale,
+        )
+        return Conversion(t.base_amount_minor, self.space.base_currency, quote)
 
-def apply_fx(transaction: Transaction, base_currency: str) -> None:
-    """Snapshot the base-currency amount; NULL fields mean "rate pending" (Phase 3)."""
-    if transaction.currency == base_currency:
-        transaction.base_amount_minor = transaction.amount_minor
-        transaction.fx_rate = Decimal(1)
-        transaction.fx_date = transaction.occurred_at.astimezone(UTC).date()
-        transaction.fx_source = FX_SOURCE_SAME_CURRENCY
-    else:
+
+@dataclass(frozen=True, slots=True)
+class BackfillResult:
+    filled: int  # "rate pending" rows that got a rate
+    refreshed: int  # stale snapshots replaced by a fresh rate
+    remaining: int  # still pending or still stale
+
+
+def snapshot_fx(transaction: Transaction, quote: FxQuote | None, base_currency: str) -> None:
+    """Write the base-currency amount and the rate used; `None` = "rate pending"."""
+    if quote is None:
         transaction.base_amount_minor = None
         transaction.fx_rate = None
         transaction.fx_date = None
         transaction.fx_source = None
+        transaction.fx_stale = False
+        return
+    converted = Money(transaction.amount_minor, transaction.currency).convert(
+        quote.rate, base_currency
+    )
+    transaction.base_amount_minor = converted.amount_minor
+    transaction.fx_rate = quote.rate
+    transaction.fx_date = quote.rate_date
+    transaction.fx_source = quote.source
+    transaction.fx_stale = quote.stale
 
 
 class TransactionService:
@@ -84,16 +127,52 @@ class TransactionService:
         *,
         undo_window: timedelta | None = None,
         clock: Clock = utcnow,
+        fx: FxService | None = None,
     ) -> None:
         self.session = session
+        self.fx = fx
         self.transactions = TransactionRepository(session)
         self.drafts_repo = DraftRepository(session)
         self.hints = SpaceHintRepository(session)
         self.categories = CategoryRepository(session)
         self.spaces = SpaceService(session)
-        self.drafts = DraftService(session, clock=clock)
+        self.drafts = DraftService(session, clock=clock, fx=fx)
         self.undo_window = undo_window or timedelta(minutes=get_settings().undo_window_minutes)
         self.clock = clock
+
+    # ------------------------------------------------------------------ FX
+    async def _quote_for(self, transaction: Transaction, base_currency: str) -> FxQuote | None:
+        day = fx_day(transaction.occurred_at)
+        if transaction.currency == base_currency:
+            return same_currency_quote(base_currency, day)
+        if self.fx is None:
+            return None
+        try:
+            return await self.fx.quote(transaction.currency, base_currency, day)
+        except FxRateUnavailableError:
+            return None
+
+    async def apply_fx(self, transaction: Transaction, base_currency: str) -> None:
+        snapshot_fx(transaction, await self._quote_for(transaction, base_currency), base_currency)
+
+    async def backfill_fx(self, limit: int = BACKFILL_BATCH) -> BackfillResult:
+        """Fill "rate pending" rows and re-snapshot stale ones (arq job, after each FX fetch)."""
+        filled = refreshed = remaining = 0
+        for transaction, base_currency in await self.transactions.list_needing_fx(limit):
+            was_pending = transaction.base_amount_minor is None
+            quote = await self._quote_for(transaction, base_currency)
+            if quote is None or (quote.stale and not was_pending):
+                remaining += 1  # nothing better than what is stored
+                continue
+            snapshot_fx(transaction, quote, base_currency)
+            if quote.stale:
+                remaining += 1
+            if was_pending:
+                filled += 1
+            else:
+                refreshed += 1
+        await self.session.flush()
+        return BackfillResult(filled=filled, refreshed=refreshed, remaining=remaining)
 
     # ------------------------------------------------------------------ create
     async def create_from_draft(self, user: User, draft_id: int) -> TransactionView:
@@ -121,7 +200,7 @@ class TransactionService:
             ai_confidence=payload.confidence.overall(),
             raw_input_id=view.draft.raw_input_id,
         )
-        apply_fx(transaction, space.base_currency)
+        await self.apply_fx(transaction, space.base_currency)
         await self.transactions.add(transaction)
 
         view.draft.status = DraftStatus.SAVED
@@ -203,7 +282,7 @@ class TransactionService:
         amount, currency = parse_amount_input(text, view.transaction.currency)
         view.transaction.amount_minor = to_minor(amount, currency)
         view.transaction.currency = currency
-        apply_fx(view.transaction, view.space.base_currency)
+        await self.apply_fx(view.transaction, view.space.base_currency)
         return await self._refresh(view)
 
     async def set_note(self, user: User, transaction_id: int, text: str) -> TransactionView:
@@ -216,7 +295,7 @@ class TransactionService:
         view.transaction.occurred_at = move_to_date(
             view.transaction.occurred_at, text, user_tz(user), self.clock()
         )
-        apply_fx(view.transaction, view.space.base_currency)
+        await self.apply_fx(view.transaction, view.space.base_currency)
         return await self._refresh(view)
 
     async def set_category(

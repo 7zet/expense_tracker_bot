@@ -13,9 +13,20 @@ from app.domain.money import normalize_currency
 from app.domain.permissions import Action, ensure_allowed
 from app.domain.spaces import normalize_space_name
 from app.models import Membership, Space, User
-from app.repositories import MembershipRepository, SpaceRepository, UserRepository
+from app.repositories import (
+    MembershipRepository,
+    SpaceRepository,
+    TransactionRepository,
+    UserRepository,
+)
 from app.services.categories import CategoryService
-from app.services.errors import ConflictError, NotFoundError, ServiceError, SpaceArchivedError
+from app.services.errors import (
+    BaseCurrencyLockedError,
+    ConflictError,
+    NotFoundError,
+    ServiceError,
+    SpaceArchivedError,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +131,28 @@ class SpaceService:
         if space.is_archived:
             raise SpaceArchivedError(f"space {space_id} is archived")
         space.name = normalize_space_name(new_name)
+        await self.session.flush()
+        return space
+
+    async def _currency_change_target(self, user: User, space_id: int) -> Space:
+        space, role = await self.get_for_member(user, space_id)
+        ensure_allowed(role, Action.CHANGE_BASE_CURRENCY, space.type)
+        if space.is_archived:
+            raise SpaceArchivedError(f"space {space_id} is archived")
+        records = await TransactionRepository(self.session).count_for_space(space.id)
+        if records:
+            # Stored base amounts are snapshots in the old currency (never recomputed).
+            raise BaseCurrencyLockedError(space.id, records)
+        return space
+
+    async def check_base_currency_change(self, user: User, space_id: int) -> Space:
+        """Raise if the user may not change the base currency of the space right now."""
+        return await self._currency_change_target(user, space_id)
+
+    async def set_base_currency(self, user: User, space_id: int, currency: str) -> Space:
+        """Owner/admin only, and only while the space has no (live) records."""
+        space = await self._currency_change_target(user, space_id)
+        space.base_currency = normalize_currency(currency)
         await self.session.flush()
         return space
 

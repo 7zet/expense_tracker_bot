@@ -1,21 +1,39 @@
 """General background jobs worker (FX, recurring, cleanup...).
 
 Run: `arq app.workers.jobs.WorkerSettings`
+
+Cron schedules are evaluated in Asia/Tashkent (`WorkerSettings.timezone`), the CBU's time zone:
+containers run in UTC, and arq would otherwise use the system time zone.
 """
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Final
 
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from arq import cron
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
+from app.domain.fx import CBU_TIMEZONE
 from app.logging import get_logger, setup_logging
-from app.services import DraftService
+from app.services import DraftService, TransactionService
+from app.services.fx import (
+    FetchFailureTracker,
+    FxCache,
+    FxContext,
+    FxFetchError,
+    create_http_client,
+    default_sources,
+)
 from app.workers.common import JOBS_QUEUE, redis_settings
 
 log = get_logger(__name__)
+
+# 00:05, 09:05, 13:05, 18:05 Asia/Tashkent (CLAUDE.md §2.5).
+FX_FETCH_HOURS: Final = frozenset({0, 9, 13, 18})
+FX_FETCH_MINUTE: Final = 5
 
 
 async def heartbeat(ctx: dict[str, Any], note: str = "ping") -> str:
@@ -33,15 +51,107 @@ async def cleanup_expired_drafts(ctx: dict[str, Any]) -> int:
     return expired
 
 
+async def notify_admin(ctx: dict[str, Any], text: str) -> bool:
+    """Plain-text operational message to ADMIN_TG_ID (English, not user-facing UI)."""
+    bot: Bot | None = ctx.get("bot")
+    admin_id: int | None = ctx.get("admin_tg_id")
+    if bot is None or admin_id is None:
+        log.warning("jobs.admin_alert_skipped", reason="no BOT_TOKEN or ADMIN_TG_ID", text=text)
+        return False
+    try:
+        await bot.send_message(admin_id, text, parse_mode=None)
+    except TelegramAPIError as exc:
+        log.error("jobs.admin_alert_failed", error=str(exc))
+        return False
+    return True
+
+
+async def backfill_fx_rates(ctx: dict[str, Any]) -> dict[str, int]:
+    """Convert records saved while their rate was pending (or stale). Idempotent."""
+    async with ctx["session_factory"]() as session:
+        fx = ctx["fx"].service(session)
+        result = await TransactionService(session, fx=fx).backfill_fx()
+        await session.commit()
+    log.info(
+        "jobs.fx_backfill",
+        filled=result.filled,
+        refreshed=result.refreshed,
+        remaining=result.remaining,
+    )
+    return {"filled": result.filled, "refreshed": result.refreshed, "remaining": result.remaining}
+
+
+async def fetch_fx_rates(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Fetch the latest rates (CBU, Frankfurter fallback), upsert them, then backfill.
+
+    Alerting: after FX_ALERT_AFTER_FAILURES consecutive failed runs the admin gets one message
+    (not one per run); the next successful run sends a single "recovered" note.
+    """
+    tracker: FetchFailureTracker = ctx["fx_failures"]
+    async with ctx["session_factory"]() as session:
+        try:
+            result = await ctx["fx"].service(session).fetch_and_store()
+        except FxFetchError as exc:
+            await session.rollback()
+            failures, alert = await tracker.record_failure()
+            log.error("jobs.fx_fetch_failed", failures=failures, error=str(exc))
+            if alert:
+                await notify_admin(
+                    ctx,
+                    f"⚠️ FX rates: {failures} scheduled fetches in a row failed "
+                    f"(CBU and Frankfurter). Records keep the last known rate, marked stale.\n"
+                    f"Last error: {exc}",
+                )
+            return {"ok": False, "failures": failures}
+        await session.commit()
+    if await tracker.record_success():
+        await notify_admin(ctx, f"✅ FX rates are fetched again (source: {result.source}).")
+    log.info(
+        "jobs.fx_fetched",
+        source=result.source,
+        rate_date=result.rate_date.isoformat(),
+        count=result.count,
+        fallback_errors=list(result.errors),
+    )
+    backfill = await backfill_fx_rates(ctx)
+    return {
+        "ok": True,
+        "source": result.source.value,
+        "rate_date": result.rate_date.isoformat(),
+        "count": result.count,
+        **backfill,
+    }
+
+
+def create_fx_context(settings: Settings, redis: Any) -> tuple[FxContext, Any]:
+    """(FX context, its HTTP client — close it on shutdown)."""
+    http = create_http_client(settings.fx_http_timeout_sec)
+    sources = default_sources(http, settings.cbu_rates_url, settings.frankfurter_rates_url)
+    return FxContext(sources=sources, cache=FxCache(redis)), http
+
+
 async def on_startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     setup_logging(settings.log_level, json=settings.is_prod)
     ctx["engine"] = create_engine(settings)
     ctx["session_factory"] = create_session_factory(ctx["engine"])
-    log.info("worker_jobs.started", crons=[c.name for c in WorkerSettings.cron_jobs])
+    ctx["fx"], ctx["http"] = create_fx_context(settings, ctx["redis"])
+    ctx["fx_failures"] = FetchFailureTracker(ctx["redis"], settings.fx_alert_after_failures)
+    token = settings.bot_token.get_secret_value()
+    ctx["bot"] = Bot(token=token) if token else None
+    ctx["admin_tg_id"] = settings.admin_tg_id
+    log.info(
+        "worker_jobs.started",
+        crons=[c.name for c in WorkerSettings.cron_jobs],
+        timezone=str(WorkerSettings.timezone),
+    )
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:
+    if (http := ctx.get("http")) is not None:
+        await http.aclose()
+    if (bot := ctx.get("bot")) is not None:
+        await bot.session.close()
     engine = ctx.get("engine")
     if engine is not None:
         await engine.dispose()
@@ -49,11 +159,25 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [heartbeat, cleanup_expired_drafts]
+    functions: ClassVar[list[Any]] = [
+        heartbeat,
+        cleanup_expired_drafts,
+        fetch_fx_rates,
+        backfill_fx_rates,
+    ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(cleanup_expired_drafts, minute=7, run_at_startup=True, unique=True),
+        # Also at startup, so a fresh deploy has today's rates and backfills right away.
+        cron(
+            fetch_fx_rates,
+            hour=set(FX_FETCH_HOURS),
+            minute=FX_FETCH_MINUTE,
+            run_at_startup=True,
+            unique=True,
+        ),
     ]
     queue_name = JOBS_QUEUE
     redis_settings = redis_settings(get_settings())
+    timezone = CBU_TIMEZONE
     on_startup = on_startup
     on_shutdown = on_shutdown

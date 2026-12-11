@@ -27,6 +27,7 @@ class Action(StrEnum):
     REMOVE_MEMBERS = "remove_members"
     CHANGE_ROLES = "change_roles"
     RENAME_SPACE = "rename_space"
+    CHANGE_BASE_CURRENCY = "change_base_currency"
     ARCHIVE_SPACE = "archive_space"
     DELETE_SPACE = "delete_space"
     TRANSFER_OWNERSHIP = "transfer_ownership"
@@ -48,6 +49,7 @@ _ADMIN: Final = _MEMBER | {
     Action.REMOVE_MEMBERS,
     Action.CHANGE_ROLES,
     Action.RENAME_SPACE,
+    Action.CHANGE_BASE_CURRENCY,
 }
 _OWNER: Final = frozenset(Action)
 
