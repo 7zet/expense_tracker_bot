@@ -3,9 +3,9 @@
 > Telegram bot + Mini App for tracking expenses and income — you almost never type an expense,
 > the bot catches it from text, voice, screenshots and forwarded bank notifications, and you confirm with one tap.
 
-**Status:** in development (Phase 6 — text, photo and voice input → AI parser → confirmation card
-→ save, shared spaces with invites, reports, CBU exchange rates with automatic conversion; local
-Uzbek speech-to-text cascade + Groq for English).
+**Status:** in development (Phase 7 — text, photo, voice and forwarded bank notification input →
+AI parser → confirmation card → save, shared spaces with invites, reports, CBU exchange rates with
+automatic conversion; local Uzbek speech-to-text cascade + Groq for English).
 
 ## Stack
 
@@ -28,7 +28,8 @@ make logs s=bot               # follow bot logs
   send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
   `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`), `/privacy`;
   send a payment screenshot or a receipt photo (needs `GEMINI_API_KEY`); send a voice message or
-  a video note (Uzbek: `make stt-models` once; English: `GROQ_API_KEY`)
+  a video note (Uzbek: `make stt-models` once; English: `GROQ_API_KEY`); forward card
+  notifications from a bank bot (`/howto_forward`)
 - AI parsing: set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-3.5-flash-lite`).
   Without a key the bot still works: simple `<what> <amount>` messages are parsed locally, anything
   else (and every photo) gets a hint to use that format. `AI_FEATURES_ENABLED=false` switches the
@@ -98,6 +99,33 @@ Without a Gemini key nothing is downloaded and the bot suggests typing the recor
 `scripts/eval_vision.py` measures accuracy on your own anonymized samples
 (see `data/vision_eval/README.md`).
 
+## How forwarded bank notifications work
+
+Forward a card / bank notification (from a bank bot, a channel or an SMS-forwarding app) — or
+several at once. `/howto_forward` explains it to users (uz + en).
+
+1. **Sanitize** (`app/bank_parsers/sanitize.py`): card numbers (full or already masked) become
+   `****1234`, balance fragments (*balans / balance / qoldiq / остаток / доступно…*) are cut out.
+   Only this text is stored (`raw_inputs`), hashed, given to a parser or sent to Gemini.
+2. **Duplicate guard**: sha256(user id + normalized sanitized text) is stored on the drafts. If an
+   earlier forward is still pending (also after ↩️ Undo, which re-opens it) or saved and not
+   deleted, the user gets "already forwarded / already saved" instead of a second draft — no
+   LLM call. Cancelled / expired drafts and deleted records don't block a new forward.
+3. **Registered parsers** (`app/bank_parsers/registry.py`, first match wins, a crashing parser is
+   skipped) → otherwise the **LLM fallback** (`app/ai/prompts/parse_bank_message.v1.txt`:
+   debit vs credit, OTP / declined / promotional messages → no transaction). Without a Gemini key
+   unknown formats get a friendly hint. Same per-user LLM rate limit as text and photos.
+4. Same space suggestion, draft and card as text (`source = bank_forward`). A record without a
+   date in the text gets the date the original notification was sent (forward origin).
+5. **Bursts**: forwards arriving within `FORWARD_BATCH_WINDOW_SEC` (default 3 s) of each other
+   are collected in Redis and shown as one summary card with **✅ Save all** / **👀 Review one by
+   one**; a single forward gets the normal card.
+
+**Per-bank parsers are written only from real anonymized samples** in
+`tests/fixtures/bank_messages/<source>/` — none are shipped yet, so every notification currently
+goes to the LLM fallback. Every sample (`.txt` + expected `.json`) automatically becomes a test;
+the format and anonymization rules are in `tests/fixtures/bank_messages/README.md`.
+
 ## How voice works
 
 Voice messages and round video notes (up to `STT_MAX_DURATION_SEC`, default 60 s):
@@ -149,19 +177,22 @@ Results on the project's own recordings will be added here (`make stt-benchmark`
 
 - **Stored:** Telegram id, name, username, language, time zone; spaces, members, categories,
   records; the text of messages sent to create records, the transcript of voice messages (with
-  the STT model name), and for photos only the caption and the data extracted from the image.
-  Images are processed in memory and never saved; audio files are deleted right after
-  transcription.
+  the STT model name), for photos only the caption and the data extracted from the image, and
+  for forwarded bank notifications the sanitized text. Images are processed in memory and never
+  saved; audio files are deleted right after transcription.
+- **Forwarded bank notifications:** card numbers are masked to the last 4 digits and balances
+  removed before anything is stored, hashed or sent anywhere.
 - **Sent to Google Gemini** (only when `GEMINI_API_KEY` is set and `AI_FEATURES_ENABLED=true`):
-  photos with captions and messages that the local fast path can't parse, together with the
-  names of the user's spaces and categories. **On the Gemini free tier Google may use submitted
+  photos with captions, forwarded notifications in formats no local parser knows, and messages
+  that the local fast path can't parse, together with the names of the user's spaces and
+  categories. **On the Gemini free tier Google may use submitted
   data to improve its products.** Simple `<what> <amount>` messages never leave the server.
 - **Exchange rates** are fetched from the CBU (and Frankfurter); no personal data is sent.
 - **Voice:** Uzbek is transcribed on our own server with open-source models (sent to Groq only
   when the local models are unavailable and `GROQ_API_KEY` is set); English is transcribed by
   **Groq**. The transcript then follows the text path (fast path, else Gemini).
-- `AI_FEATURES_ENABLED=false` turns off every AI call (text LLM and photos). A command to delete
-  all of a user's data is planned.
+- `AI_FEATURES_ENABLED=false` turns off every AI call (text LLM, photos, unknown notification
+  formats). A command to delete all of a user's data is planned.
 
 ## Exchange rates
 
