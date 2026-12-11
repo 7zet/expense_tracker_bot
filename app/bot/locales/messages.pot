@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 21:39+0500\n"
+"POT-Creation-Date: 2026-12-11 22:12+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -112,6 +112,12 @@ msgid "Active space: {name}"
 msgstr ""
 
 msgid "Central Bank of Uzbekistan (cbu.uz)"
+msgstr ""
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Dashboard: charts and history"
 msgstr ""
 
 msgid ""
@@ -752,6 +758,17 @@ msgid "📅 What is the last day of the trip?"
 msgstr ""
 
 msgid "📅 When does the trip start?"
+msgstr ""
+
+msgid "📊 Charts, categories and the full history of your spaces:"
+msgstr ""
+
+msgid "📊 Open the dashboard"
+msgstr ""
+
+msgid ""
+"📊 The dashboard is not set up on this server yet. Reports are still here:"
+" /today, /week, /month."
 msgstr ""
 
 msgid ""

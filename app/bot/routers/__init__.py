@@ -2,6 +2,7 @@ from aiogram import Router
 
 from app.bot.routers import (
     admin,
+    dashboard,
     drafts,
     input_forward,
     input_photo,
@@ -35,6 +36,7 @@ def build_root_router() -> Router:
         privacy.router,
         reports.router,
         rates.router,
+        dashboard.router,
         transactions.router,
         drafts.router,
         input_forward.router,  # forwarded notifications: before photo/voice/text

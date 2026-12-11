@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 21:39+0500\n"
+"POT-Creation-Date: 2026-12-11 22:12+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uz\n"
@@ -163,6 +163,12 @@ msgstr "Faol space: {name}"
 
 msgid "Central Bank of Uzbekistan (cbu.uz)"
 msgstr "O'zbekiston Markaziy banki (cbu.uz)"
+
+msgid "Dashboard"
+msgstr "Panel"
+
+msgid "Dashboard: charts and history"
+msgstr "Panel: grafiklar va tarix"
 
 msgid ""
 "Every notification becomes a draft card — nothing is saved until you "
@@ -882,6 +888,19 @@ msgstr "📅 Sayohatning oxirgi kuni qachon?"
 
 msgid "📅 When does the trip start?"
 msgstr "📅 Sayohat qachon boshlanadi?"
+
+msgid "📊 Charts, categories and the full history of your spaces:"
+msgstr "📊 Spacelaringiz bo'yicha grafiklar, kategoriyalar va to'liq tarix:"
+
+msgid "📊 Open the dashboard"
+msgstr "📊 Panelni ochish"
+
+msgid ""
+"📊 The dashboard is not set up on this server yet. Reports are still here:"
+" /today, /week, /month."
+msgstr ""
+"📊 Panel bu serverda hali sozlanmagan. Hisobotlar shu yerda: /bugun, "
+"/hafta, /oy."
 
 msgid ""
 "📝 Describe the space in a few words (optional), e.g. <i>Family budget: "

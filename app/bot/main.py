@@ -7,6 +7,7 @@ import asyncio
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.utils.i18n import I18n
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.ai.factory import create_ai_parser
 from app.ai.parser import AIParser
 from app.bank_parsers import BankParserRegistry, default_registry
-from app.bot.commands import set_bot_commands
+from app.bot.commands import set_bot_commands, set_menu_button
 from app.bot.forward_batch import ForwardBatcher, ForwardDelivery
 from app.bot.i18n import create_i18n
 from app.bot.middlewares import DbSessionMiddleware, UserLocaleMiddleware, UserMiddleware
@@ -59,6 +60,21 @@ def create_dispatcher(
     dp.update.outer_middleware(UserLocaleMiddleware(i18n or create_i18n()))
     dp.include_router(build_root_router())
     return dp
+
+
+async def setup_menu_button(bot: Bot, i18n: I18n, webapp_url: str) -> None:
+    """Mini App menu button; never fatal (the bot works without the dashboard)."""
+    try:
+        if await set_menu_button(bot, i18n, webapp_url):
+            log.info("bot.menu_button_set", url=webapp_url)
+        else:
+            log.warning(
+                "bot.webapp_not_configured",
+                reason="WEBAPP_URL must be a public https:// URL (not localhost / a LAN address)",
+                hint="see README 'Mini App' for a tunnel or a domain with Caddy auto-HTTPS",
+            )
+    except TelegramAPIError as exc:
+        log.warning("bot.menu_button_failed", error=str(exc), url=webapp_url)
 
 
 async def main() -> None:
@@ -118,6 +134,7 @@ async def main() -> None:
         await bot.delete_webhook(drop_pending_updates=False)
         languages = await set_bot_commands(bot, i18n)
         log.info("bot.commands_registered", languages=[code or "default" for code in languages])
+        await setup_menu_button(bot, i18n, settings.webapp_url)
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         if forward_batcher is not None:

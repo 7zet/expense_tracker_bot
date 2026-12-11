@@ -10,12 +10,19 @@ from types import MappingProxyType
 from typing import Final
 
 from aiogram import Bot
-from aiogram.types import BotCommand, BotCommandScopeDefault
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeDefault,
+    MenuButtonDefault,
+    MenuButtonWebApp,
+    WebAppInfo,
+)
 from aiogram.utils.i18n import I18n
 
 from app.bot.i18n import N_
 from app.domain.enums import DEFAULT_LANGUAGE, Language
 from app.domain.periods import Period
+from app.domain.webapp import is_public_https_url
 
 COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("start", N_("Main menu")),
@@ -23,6 +30,7 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("week", N_("This week's report")),
     ("month", N_("This month's report")),
     ("last", N_("Last 10 records")),
+    ("dashboard", N_("Dashboard: charts and history")),
     ("rates", N_("Exchange rates (CBU)")),
     ("spaces", N_("My spaces")),
     ("newspace", N_("New shared space")),
@@ -35,7 +43,13 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
 ALIASES: Final = MappingProxyType(
     {
         Language.UZ: MappingProxyType(
-            {"today": "bugun", "week": "hafta", "month": "oy", "rates": "kurs"}
+            {
+                "today": "bugun",
+                "week": "hafta",
+                "month": "oy",
+                "rates": "kurs",
+                "dashboard": "panel",
+            }
         ),
         Language.EN: MappingProxyType({}),
     }
@@ -53,6 +67,12 @@ REPORT_COMMANDS: Final = MappingProxyType(
 
 # Every name the exchange-rate command answers to.
 RATES_COMMANDS: Final = ("rates", "kurs")
+
+# Every name the Mini App command answers to.
+DASHBOARD_COMMANDS: Final = ("dashboard", "panel")
+
+# Label of the chat menu button that opens the Mini App (one global button: default language).
+MENU_BUTTON_TEXT: Final = N_("Dashboard")
 
 
 def command_name(command: str, language: Language) -> str:
@@ -86,3 +106,18 @@ async def set_bot_commands(bot: Bot, i18n: I18n) -> list[str]:
     await bot.set_my_commands(default, scope=BotCommandScopeDefault())
     registered.append("")
     return registered
+
+
+async def set_menu_button(bot: Bot, i18n: I18n, webapp_url: str) -> bool:
+    """Point the chat menu button at the Mini App; reset it when the URL can't be opened.
+
+    Telegram opens Mini Apps only from a public HTTPS URL. Returns True when the button was set.
+    """
+    if not is_public_https_url(webapp_url):
+        await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
+        return False
+    text = i18n.gettext(MENU_BUTTON_TEXT, locale=DEFAULT_LANGUAGE.value)
+    await bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(text=text, web_app=WebAppInfo(url=webapp_url))
+    )
+    return True

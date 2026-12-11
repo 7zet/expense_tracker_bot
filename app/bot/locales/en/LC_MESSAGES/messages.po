@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 21:39+0500\n"
+"POT-Creation-Date: 2026-12-11 22:12+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -161,6 +161,12 @@ msgstr "Active space: {name}"
 
 msgid "Central Bank of Uzbekistan (cbu.uz)"
 msgstr "Central Bank of Uzbekistan (cbu.uz)"
+
+msgid "Dashboard"
+msgstr "Dashboard"
+
+msgid "Dashboard: charts and history"
+msgstr "Dashboard: charts and history"
 
 msgid ""
 "Every notification becomes a draft card — nothing is saved until you "
@@ -873,6 +879,19 @@ msgstr "📅 What is the last day of the trip?"
 
 msgid "📅 When does the trip start?"
 msgstr "📅 When does the trip start?"
+
+msgid "📊 Charts, categories and the full history of your spaces:"
+msgstr "📊 Charts, categories and the full history of your spaces:"
+
+msgid "📊 Open the dashboard"
+msgstr "📊 Open the dashboard"
+
+msgid ""
+"📊 The dashboard is not set up on this server yet. Reports are still here:"
+" /today, /week, /month."
+msgstr ""
+"📊 The dashboard is not set up on this server yet. Reports are still here:"
+" /today, /week, /month."
 
 msgid ""
 "📝 Describe the space in a few words (optional), e.g. <i>Family budget: "
