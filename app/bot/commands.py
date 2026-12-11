@@ -27,6 +27,7 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("spaces", N_("My spaces")),
     ("newspace", N_("New shared space")),
     ("settings", N_("Settings")),
+    ("privacy", N_("Privacy: what is stored and shared")),
 )
 
 # Per-language command names shown in the menu (English name → localized alias).

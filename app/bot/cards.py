@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram.utils.i18n import gettext as _
 
+from app.ai.schemas import LineItem
 from app.bot.formatting import (
     currency_label,
     format_date,
@@ -26,6 +27,7 @@ from app.domain.fx import FxSource
 from app.domain.periods import Period
 from app.models import Category, Space
 from app.services import DraftView, Report, TransactionView
+from app.services.drafts import DraftPayload
 from app.services.fx import Conversion, RateRow
 from app.services.reports import CategoryLine, MemberLine
 from app.services.trips import TripSummary
@@ -33,6 +35,8 @@ from app.services.trips import TripSummary
 LOW_CONFIDENCE: Final = 0.6
 UNSURE: Final = " ❓"
 KIND_ICON: Final = {TransactionKind.EXPENSE: "💸", TransactionKind.INCOME: "💰"}
+# Receipt lines shown on a card (the rest is summarised) — keeps the card far below 4096 chars.
+MAX_CARD_ITEMS: Final = 30
 
 _PERIOD_TITLES: Final = {
     Period.TODAY: N_("Today"),
@@ -91,6 +95,27 @@ def _fx_line(conversion: Conversion | None, currency: str, space: Space) -> str 
 
 
 # --------------------------------------------------------------------------- drafts
+def _item_line(item: LineItem, currency: str) -> str:
+    line = escape(item.name)
+    if item.quantity is not None and item.quantity != 1:
+        line += f" ×{item.quantity}"
+    if item.amount is not None:
+        line += f" — {format_money(item.amount, currency)}"
+    return line
+
+
+def items_block(payload: DraftPayload) -> str | None:
+    """'🧾 Items on the receipt: 5' + the lines in a collapsed (expandable) quote."""
+    if not payload.items:
+        return None
+    shown = payload.items[:MAX_CARD_ITEMS]
+    lines = [_item_line(item, payload.currency) for item in shown]
+    if hidden := len(payload.items) - len(shown):
+        lines.append(_("… and {count} more").format(count=hidden))
+    header = _("🧾 Items on the receipt: {count}").format(count=len(payload.items))
+    return header + "\n<blockquote expandable>" + "\n".join(lines) + "</blockquote>"
+
+
 def draft_card(view: DraftView, language: Language, tz: ZoneInfo, now: datetime) -> str:
     p = view.payload
     conf = p.confidence
@@ -112,6 +137,8 @@ def draft_card(view: DraftView, language: Language, tz: ZoneInfo, now: datetime)
         lines.append(f"📝 {escape(p.note)}")
     if p.transcript:
         lines.append(f'🎤 "{escape(p.transcript)}"')
+    if items := items_block(p):
+        lines.append(items)
     if fx_line := _fx_line(view.conversion, p.currency, view.space):
         lines.append(fx_line)
     if p.needs_clarification or UNSURE in "\n".join(lines):

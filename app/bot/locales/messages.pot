@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 16:39+0500\n"
+"POT-Creation-Date: 2026-12-11 17:10+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -33,10 +33,49 @@ msgstr ""
 msgid "<b>Expenses by member</b>"
 msgstr ""
 
+msgid ""
+"<b>External services</b>\n"
+"• <b>Google Gemini</b> reads photos (with captions) and messages that are"
+" not in the simple <i>what</i> + <i>amount</i> format, together with the "
+"names of your spaces and categories. On the Gemini free tier Google may "
+"use submitted data to improve its products.\n"
+"• Simple messages like <i>taksi 25k</i> are understood on our server, "
+"without any AI service.\n"
+"• Exchange rates come from the Central Bank of Uzbekistan; no personal "
+"data is sent there.\n"
+"• Voice input is planned: Uzbek voice will be transcribed on our own "
+"server, English voice by Groq."
+msgstr ""
+
 msgid "<b>Income by category</b>"
 msgstr ""
 
+msgid ""
+"<b>Photos and voice</b>\n"
+"Photos are read in memory and discarded right after processing — the "
+"image itself is never saved. Voice messages are not supported yet; when "
+"they are, audio files will also be deleted right after transcription."
+msgstr ""
+
 msgid "<b>Top places</b>"
+msgstr ""
+
+msgid ""
+"<b>What I store</b>\n"
+"• Your Telegram id, name, username, language and time zone.\n"
+"• Your spaces, their members, categories and records.\n"
+"• What you sent to create a record: the message text, or for a photo only"
+" the data read from it (amount, place, date, receipt items) and its "
+"caption. Unconfirmed drafts expire after 24 hours."
+msgstr ""
+
+msgid ""
+"<b>Your control</b>\n"
+"• To keep everything on our server, type records in the simple format and"
+" don't send photos.\n"
+"• Records you delete (/last → 🗑 Delete) disappear from lists and reports."
+"\n"
+"• A command to delete all of your data is planned."
 msgstr ""
 
 #, python-brace-format
@@ -129,6 +168,9 @@ msgid "Please choose your language:"
 msgstr ""
 
 msgid "Please send /start first to set things up."
+msgstr ""
+
+msgid "Privacy: what is stored and shared"
 msgstr ""
 
 msgid "Project"
@@ -298,6 +340,10 @@ msgstr ""
 msgid ""
 "{icon} {role} · used {uses}/{max} · until {date}\n"
 "<code>{link}</code>"
+msgstr ""
+
+#, python-brace-format
+msgid "… and {count} more"
 msgstr ""
 
 msgid "↩️ Undo"
@@ -655,6 +701,17 @@ msgstr ""
 msgid "📤 Share the link"
 msgstr ""
 
+msgid ""
+"📷 Reading photos and screenshots needs the AI features, and they are "
+"switched off on this bot right now. You can type the record instead."
+msgstr ""
+
+msgid "🔎 Reading the image…"
+msgstr ""
+
+msgid "🔐 <b>Privacy</b>"
+msgstr ""
+
 #, python-brace-format
 msgid "🔑 Your role in <b>{space}</b> is now: {role}."
 msgstr ""
@@ -715,6 +772,13 @@ msgid ""
 "🔗 New invite to <b>{space}</b>\n"
 "\n"
 "Which role will people get?"
+msgstr ""
+
+msgid "🖼 I can read photos and images only (JPEG, PNG or WebP)."
+msgstr ""
+
+#, python-brace-format
+msgid "🖼 This image is too large. Please send one up to {size} MB."
 msgstr ""
 
 msgid "🗄 <b>Archived spaces</b>"
@@ -833,6 +897,20 @@ msgstr ""
 msgid "🤔 That name doesn't fit. Send 1–64 characters."
 msgstr ""
 
+msgid ""
+"🤖 AI features on this bot are <b>off</b> — nothing is sent to Google "
+"Gemini."
+msgstr ""
+
+msgid "🤖 AI features on this bot are <b>on</b>."
+msgstr ""
+
+msgid ""
+"🤷 I couldn't find a payment in this image. Send a payment screenshot "
+"(Click, Payme, Uzum, a bank app), a card transfer or a receipt — or just "
+"type it."
+msgstr ""
+
 msgid "🤷 I couldn't find an expense or income in that message."
 msgstr ""
 
@@ -841,6 +919,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "🧾 <b>Last records</b> · {space}"
+msgstr ""
+
+#, python-brace-format
+msgid "🧾 Items on the receipt: {count}"
 msgstr ""
 
 #, python-brace-format

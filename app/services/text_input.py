@@ -49,7 +49,7 @@ class TextInputResult:
     drafts: list[DraftView] = field(default_factory=list)
 
 
-def _ordered(views: list[SpaceView], first_id: int | None) -> list[SpaceView]:
+def ordered_spaces(views: list[SpaceView], first_id: int | None) -> list[SpaceView]:
     return sorted(views, key=lambda v: v.space.id != first_id)
 
 
@@ -106,6 +106,46 @@ class TextInputService:
             update["confidence"] = confidence
         return parsed.model_copy(update=update) if update else parsed
 
+    async def create_drafts(
+        self,
+        user: User,
+        transactions: list[ParsedTransaction],
+        *,
+        explicit_space: int | None,
+        writable_ids: list[int],
+        active: int | None,
+        source: Source,
+        raw_input_id: int | None,
+        used_llm: bool,
+    ) -> list[DraftView]:
+        """Suggest a space for every parsed transaction and store it as a pending draft."""
+        drafts = []
+        for parsed in transactions:
+            suggestion = await self.suggest_space(
+                user,
+                parsed,
+                explicit_space=explicit_space,
+                writable_ids=writable_ids,
+                active=active,
+            )
+            log.debug(
+                "space.suggested",
+                user_id=user.id,
+                space_id=suggestion.space_id,
+                source=suggestion.source.value,
+                llm=used_llm,
+            )
+            drafts.append(
+                await self.drafts.create(
+                    user,
+                    self._apply(parsed, suggestion),
+                    space_id=suggestion.space_id,
+                    source=source,
+                    raw_input_id=raw_input_id,
+                )
+            )
+        return drafts
+
     async def build_request(self, user: User, text: str, spaces: list[SpaceView]) -> ParseRequest:
         primary = spaces[0].space
         categories = await self.categories.list_for_spaces(v.space.id for v in spaces)
@@ -151,35 +191,22 @@ class TextInputService:
         active = user.active_space_id if user.active_space_id in writable_ids else None
         default_space = explicit_space or active or writable[0].space.id
 
-        request = await self.build_request(user, text_for_parser, _ordered(writable, default_space))
+        request = await self.build_request(
+            user, text_for_parser, ordered_spaces(writable, default_space)
+        )
         raw = await self.drafts.record_raw_input(user, source, text)
         outcome = await self.parser.parse(request, user_id=user.id)
         if outcome.status is not ParseStatus.OK:
             return TextInputResult(outcome.status)
 
-        drafts = []
-        for parsed in outcome.transactions:
-            suggestion = await self.suggest_space(
-                user,
-                parsed,
-                explicit_space=explicit_space,
-                writable_ids=writable_ids,
-                active=active,
-            )
-            log.debug(
-                "space.suggested",
-                user_id=user.id,
-                space_id=suggestion.space_id,
-                source=suggestion.source.value,
-                llm=outcome.used_llm,
-            )
-            drafts.append(
-                await self.drafts.create(
-                    user,
-                    self._apply(parsed, suggestion),
-                    space_id=suggestion.space_id,
-                    source=source,
-                    raw_input_id=raw.id,
-                )
-            )
+        drafts = await self.create_drafts(
+            user,
+            outcome.transactions,
+            explicit_space=explicit_space,
+            writable_ids=writable_ids,
+            active=active,
+            source=source,
+            raw_input_id=raw.id,
+            used_llm=outcome.used_llm,
+        )
         return TextInputResult(ParseStatus.OK, drafts)

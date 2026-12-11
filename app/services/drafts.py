@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.schemas import FieldConfidence, ParsedTransaction
+from app.ai.schemas import FieldConfidence, LineItem, ParsedTransaction
 from app.config import get_settings
 from app.domain.amount_parser import parse_amount
 from app.domain.enums import DraftStatus, Role, Source, TransactionKind
@@ -67,6 +67,7 @@ class DraftPayload(BaseModel):
     confidence: FieldConfidence = Field(default_factory=FieldConfidence)
     needs_clarification: bool = False
     transcript: str | None = None  # voice only (Phase 6)
+    items: list[LineItem] = Field(default_factory=list)  # receipt lines (photos only)
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +192,7 @@ class DraftService:
 
     # ------------------------------------------------------------------ create / read
     async def record_raw_input(self, user: User, source: Source, text: str | None) -> RawInput:
+        """`text`: the message / transcript, or (photos) the JSON the vision model extracted."""
         return await self.raw_inputs.add(RawInput(user_id=user.id, source=source, text=text))
 
     async def create(
@@ -220,6 +222,7 @@ class DraftService:
             confidence=confidence,
             needs_clarification=parsed.needs_clarification,
             transcript=transcript,
+            items=list(parsed.items),
         )
         draft = Draft(
             user_id=user.id,

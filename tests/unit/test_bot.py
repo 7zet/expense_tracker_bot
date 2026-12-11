@@ -144,9 +144,12 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
         "spaces",
         "newspace",
         "settings",
+        "privacy",
     ]
-    assert calls["uz"][-1].description == "Sozlamalar"
-    assert calls["en"][-1].description == "Settings"
+    assert calls["uz"][-2].description == "Sozlamalar"
+    assert calls["en"][-2].description == "Settings"
+    assert calls["uz"][-1].description == "Maxfiylik: nima saqlanadi va kimga yuboriladi"
+    assert calls["en"][-1].description == "Privacy: what is stored and shared"
     assert calls["en"][1].description == "Today's report"
     assert calls["uz"][1].description == "Bugungi hisobot"
     assert calls[None] == calls["uz"]

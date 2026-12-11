@@ -3,6 +3,7 @@ worker task) owns the transaction."""
 
 from app.services.categories import CategoryService
 from app.services.drafts import DraftPayload, DraftService, DraftView
+from app.services.image_input import ImageInputService
 from app.services.invites import InviteService, JoinResult
 from app.services.reports import Report, ReportService
 from app.services.spaces import MemberView, SpaceService, SpaceView
@@ -16,6 +17,7 @@ __all__ = [
     "DraftPayload",
     "DraftService",
     "DraftView",
+    "ImageInputService",
     "InviteService",
     "JoinResult",
     "MemberView",
