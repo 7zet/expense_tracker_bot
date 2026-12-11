@@ -1,11 +1,12 @@
-"""Text message → drafts. Orchestrates space resolution, parsing and draft creation.
+"""Text message → drafts. Orchestrates space suggestion, parsing and draft creation.
 
-Space resolution (CLAUDE.md §2.4, Phase 2 subset):
-1. explicit mention in the text ("uy uchun", "for the trip");
+Space suggestion (CLAUDE.md §2.4), per parsed transaction:
+1. explicit mention in the text ("uy uchun", "for the trip") — applies to the whole message;
+2. learned rule: the merchant went to one space ≥ 3 times with ≥ 80 % share (`SpaceHint`);
 3. the LLM's suggestion (already validated against the user's spaces);
-4. the active space.
-(Step 2 — learned SpaceHint rules — arrives in Phase 4; hints are already being recorded.)
-Only spaces where the user may add records are considered.
+4. the active space (or the first writable space if the active one is not writable).
+Only spaces where the user may add records (not archived, role ≥ member) are candidates.
+The source of every suggestion is logged at debug level.
 """
 
 from __future__ import annotations
@@ -16,18 +17,30 @@ from typing import Final
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.parser import AIParser, ParseStatus
-from app.ai.schemas import CategoryContext, ParseRequest, SpaceContext
+from app.ai.schemas import CategoryContext, ParsedTransaction, ParseRequest, SpaceContext
 from app.domain.enums import Source
+from app.domain.merchant import merchant_normalize
 from app.domain.money import SUPPORTED_CURRENCIES
-from app.domain.suggestion import find_space_mention
+from app.domain.suggestion import HintCount, SuggestionSource, find_space_mention, hint_rule
+from app.logging import get_logger
 from app.models import User
-from app.repositories import CategoryRepository
+from app.repositories import CategoryRepository, SpaceHintRepository
 from app.services.drafts import DraftService, DraftView, user_tz, utcnow
 from app.services.errors import NoWritableSpaceError
 from app.services.fx import FxService
 from app.services.spaces import SpaceView
 
 MAX_INPUT_LENGTH: Final = 1000
+HINT_SPACE_CONFIDENCE: Final = 0.9
+
+log = get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class Suggestion:
+    space_id: int
+    source: SuggestionSource
+    category_id: int | None = None  # the category last used for this merchant there (hint)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +61,50 @@ class TextInputService:
         self.parser = parser
         self.drafts = DraftService(session, fx=fx)
         self.categories = CategoryRepository(session)
+        self.hints = SpaceHintRepository(session)
+
+    async def suggest_space(
+        self,
+        user: User,
+        parsed: ParsedTransaction,
+        *,
+        explicit_space: int | None,
+        writable_ids: list[int],
+        active: int | None,
+    ) -> Suggestion:
+        """CLAUDE.md §2.4 order; `writable_ids` are the only candidates (in display order)."""
+        if explicit_space is not None:
+            return Suggestion(explicit_space, SuggestionSource.EXPLICIT)
+        if key := merchant_normalize(parsed.merchant):
+            hints = [
+                HintCount(h.space_id, h.hits, h.category_id)
+                for h in await self.hints.list_for_merchant(user.id, key)
+            ]
+            if (best := hint_rule(hints, writable_ids)) is not None:
+                return Suggestion(best.space_id, SuggestionSource.HINT, best.category_id)
+        if parsed.space_id is not None and parsed.space_id in writable_ids:
+            return Suggestion(parsed.space_id, SuggestionSource.LLM)
+        if active is not None:
+            return Suggestion(active, SuggestionSource.ACTIVE)
+        return Suggestion(writable_ids[0], SuggestionSource.FALLBACK)
+
+    @staticmethod
+    def _apply(parsed: ParsedTransaction, suggestion: Suggestion) -> ParsedTransaction:
+        confidence = parsed.confidence
+        update: dict[str, object] = {}
+        if suggestion.source is SuggestionSource.EXPLICIT:
+            update["confidence"] = confidence.model_copy(update={"space": 1.0})
+        elif suggestion.source is SuggestionSource.HINT:
+            confidence = confidence.model_copy(
+                update={"space": max(confidence.space, HINT_SPACE_CONFIDENCE)}
+            )
+            if parsed.category_id is None and suggestion.category_id is not None:
+                update["category_id"] = suggestion.category_id
+                confidence = confidence.model_copy(
+                    update={"category": max(confidence.category, HINT_SPACE_CONFIDENCE)}
+                )
+            update["confidence"] = confidence
+        return parsed.model_copy(update=update) if update else parsed
 
     async def build_request(self, user: User, text: str, spaces: list[SpaceView]) -> ParseRequest:
         primary = spaces[0].space
@@ -84,7 +141,7 @@ class TextInputService:
         writable = await self.drafts.writable_spaces(user)
         if not writable:
             raise NoWritableSpaceError(f"user {user.id} cannot add records anywhere")
-        writable_ids = {v.space.id for v in writable}
+        writable_ids = [v.space.id for v in writable]
 
         mention = find_space_mention(text, ((v.space.id, v.space.name) for v in writable))
         if mention is not None and mention.remaining_text:
@@ -102,18 +159,27 @@ class TextInputService:
 
         drafts = []
         for parsed in outcome.transactions:
-            space_id = (
-                explicit_space
-                or (parsed.space_id if parsed.space_id in writable_ids else None)
-                or default_space
+            suggestion = await self.suggest_space(
+                user,
+                parsed,
+                explicit_space=explicit_space,
+                writable_ids=writable_ids,
+                active=active,
             )
-            if explicit_space is not None:
-                parsed = parsed.model_copy(
-                    update={"confidence": parsed.confidence.model_copy(update={"space": 1.0})}
-                )
+            log.debug(
+                "space.suggested",
+                user_id=user.id,
+                space_id=suggestion.space_id,
+                source=suggestion.source.value,
+                llm=outcome.used_llm,
+            )
             drafts.append(
                 await self.drafts.create(
-                    user, parsed, space_id=space_id, source=source, raw_input_id=raw.id
+                    user,
+                    self._apply(parsed, suggestion),
+                    space_id=suggestion.space_id,
+                    source=source,
+                    raw_input_id=raw.id,
                 )
             )
         return TextInputResult(ParseStatus.OK, drafts)

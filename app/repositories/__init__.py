@@ -2,10 +2,11 @@
 
 from app.repositories.categories import CategoryRepository
 from app.repositories.fx import FxRateRepository
-from app.repositories.spaces import MembershipRepository, SpaceRepository
+from app.repositories.spaces import InviteRepository, MembershipRepository, SpaceRepository
 from app.repositories.transactions import (
     CategoryTotal,
     DraftRepository,
+    MemberTotal,
     MerchantTotal,
     RawInputRepository,
     SpaceHintRepository,
@@ -18,6 +19,8 @@ __all__ = [
     "CategoryTotal",
     "DraftRepository",
     "FxRateRepository",
+    "InviteRepository",
+    "MemberTotal",
     "MembershipRepository",
     "MerchantTotal",
     "RawInputRepository",

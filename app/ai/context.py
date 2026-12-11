@@ -8,7 +8,7 @@ from typing import Final
 from app.ai.prompts import load_prompt
 from app.ai.schemas import ParseRequest
 
-PARSE_TEXT_PROMPT: Final = "parse_text.v1"
+PARSE_TEXT_PROMPT: Final = "parse_text.v2"
 
 
 def render_parse_text_prompt(request: ParseRequest) -> str:

@@ -4,10 +4,13 @@ import pytest
 
 from app.domain.enums import Role, SpaceType
 from app.domain.permissions import (
+    ASSIGNABLE_ROLES,
     FORBIDDEN_FOR_SPACE_TYPE,
     PERMISSIONS,
     Action,
     PermissionDeniedError,
+    can_grant_role,
+    can_manage_member,
     can_modify_record,
     ensure_allowed,
     is_allowed,
@@ -33,6 +36,10 @@ EXPECTED: dict[Action, set[Role]] = {
     A.ARCHIVE_SPACE: {Role.OWNER},
     A.DELETE_SPACE: {Role.OWNER},
     A.TRANSFER_OWNERSHIP: {Role.OWNER},
+    A.EDIT_DESCRIPTION: {Role.OWNER, Role.ADMIN},
+    # The owner "may" leave per the matrix; SpaceService refuses until ownership is transferred.
+    A.LEAVE_SPACE: {Role.OWNER, Role.ADMIN, Role.MEMBER, Role.VIEWER},
+    A.MUTE_NOTIFICATIONS: {Role.OWNER, Role.ADMIN, Role.MEMBER, Role.VIEWER},
 }
 
 
@@ -75,7 +82,17 @@ def test_non_member_can_do_nothing(action: Action) -> None:
 
 @pytest.mark.parametrize(
     "action",
-    [A.ARCHIVE_SPACE, A.DELETE_SPACE, A.TRANSFER_OWNERSHIP, A.INVITE_MEMBERS, A.REMOVE_MEMBERS],
+    [
+        A.ARCHIVE_SPACE,
+        A.DELETE_SPACE,
+        A.TRANSFER_OWNERSHIP,
+        A.INVITE_MEMBERS,
+        A.MANAGE_INVITES,
+        A.REMOVE_MEMBERS,
+        A.CHANGE_ROLES,
+        A.LEAVE_SPACE,
+        A.MUTE_NOTIFICATIONS,
+    ],
 )
 def test_personal_space_restrictions_apply_even_to_owner(action: Action) -> None:
     assert is_allowed(Role.OWNER, action, SpaceType.TEAM)
@@ -85,7 +102,9 @@ def test_personal_space_restrictions_apply_even_to_owner(action: Action) -> None
     assert info.value.space_type is SpaceType.PERSONAL
 
 
-@pytest.mark.parametrize("action", [A.ADD_RECORD, A.RENAME_SPACE, A.MANAGE_CATEGORIES])
+@pytest.mark.parametrize(
+    "action", [A.ADD_RECORD, A.RENAME_SPACE, A.EDIT_DESCRIPTION, A.MANAGE_CATEGORIES]
+)
 def test_personal_space_allows_normal_work(action: Action) -> None:
     assert is_allowed(Role.OWNER, action, SpaceType.PERSONAL)
 
@@ -112,3 +131,52 @@ def test_shared_space_types_have_no_extra_restrictions(space_type: SpaceType) ->
 )
 def test_can_modify_record(role: Role | None, is_own: bool, delete: bool, expected: bool) -> None:
     assert can_modify_record(role, is_own=is_own, delete=delete) is expected
+
+
+OW, AD, M, V = Role.OWNER, Role.ADMIN, Role.MEMBER, Role.VIEWER
+
+
+@pytest.mark.parametrize(
+    ("actor", "target", "expected"),
+    [
+        (OW, AD, True),
+        (OW, M, True),
+        (OW, V, True),
+        (OW, OW, False),  # nobody manages the owner (ownership moves only by transfer)
+        (AD, AD, False),  # an admin can't touch another admin
+        (AD, M, True),
+        (AD, V, True),
+        (AD, OW, False),
+        (M, V, False),
+        (M, M, False),
+        (V, V, False),
+        (None, V, False),
+    ],
+)
+def test_can_manage_member(actor: Role | None, target: Role, expected: bool) -> None:
+    assert can_manage_member(actor, target) is expected
+
+
+@pytest.mark.parametrize(
+    ("actor", "role", "expected"),
+    [
+        (OW, AD, True),
+        (OW, M, True),
+        (OW, V, True),
+        (OW, OW, False),
+        (AD, AD, True),
+        (AD, M, True),
+        (AD, V, True),
+        (AD, OW, False),
+        (M, M, False),
+        (M, V, False),
+        (V, V, False),
+        (None, M, False),
+    ],
+)
+def test_can_grant_role(actor: Role | None, role: Role, expected: bool) -> None:
+    assert can_grant_role(actor, role) is expected
+
+
+def test_owner_is_never_assignable() -> None:
+    assert Role.OWNER not in ASSIGNABLE_ROLES

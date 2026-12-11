@@ -7,16 +7,23 @@ out of the sums and counted separately, so the totals never mix currencies.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import TransactionKind
+from app.domain.enums import SpaceType, TransactionKind
 from app.domain.periods import Period, PeriodRange, current_and_previous, percent_change
 from app.domain.permissions import Action, ensure_allowed
 from app.models import Category, Space, User
-from app.repositories import CategoryRepository, CategoryTotal, MerchantTotal, TransactionRepository
+from app.repositories import (
+    CategoryRepository,
+    CategoryTotal,
+    MerchantTotal,
+    TransactionRepository,
+    UserRepository,
+)
 from app.services.drafts import Clock, user_tz, utcnow
 from app.services.errors import NotFoundError
 from app.services.spaces import SpaceService
@@ -27,6 +34,13 @@ TOP_MERCHANTS: Final = 5
 @dataclass(frozen=True, slots=True)
 class CategoryLine:
     category: Category | None
+    total_minor: int
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class MemberLine:
+    user: User | None  # None: the user no longer exists
     total_minor: int
     count: int
 
@@ -46,6 +60,8 @@ class Report:
     top_merchants: list[MerchantTotal] = field(default_factory=list)
     pending_fx: int = 0
     count: int = 0
+    # Expenses per member who added them — shared spaces only.
+    by_member: list[MemberLine] = field(default_factory=list)
 
     @property
     def currency(self) -> str:
@@ -85,8 +101,17 @@ class ReportService:
     def __init__(self, session: AsyncSession, *, clock: Clock = utcnow) -> None:
         self.transactions = TransactionRepository(session)
         self.categories = CategoryRepository(session)
+        self.users = UserRepository(session)
         self.spaces = SpaceService(session)
         self.clock = clock
+
+    async def member_lines(self, space: Space, start: datetime, end: datetime) -> list[MemberLine]:
+        """Expenses per member who added them; empty for personal spaces."""
+        if space.type is SpaceType.PERSONAL:
+            return []
+        totals = await self.transactions.totals_by_member(space.id, start, end)
+        users = {u.id: u for u in await self.users.list_by_ids([t.user_id for t in totals])}
+        return [MemberLine(users.get(t.user_id), t.total_minor, t.count) for t in totals]
 
     async def build(self, user: User, period: Period, *, space_id: int | None = None) -> Report:
         """Report for `space_id` (default: the active space), in the user's time zone."""
@@ -123,4 +148,5 @@ class ReportService:
                 space.id, current.start, current.end
             ),
             count=sum(t.count for t in totals),
+            by_member=await self.member_lines(space, current.start, current.end),
         )

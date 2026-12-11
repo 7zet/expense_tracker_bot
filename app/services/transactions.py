@@ -17,7 +17,7 @@ from typing import Final
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.domain.enums import DraftStatus, Role
+from app.domain.enums import DraftStatus, Role, SpaceType
 from app.domain.fx import fx_day
 from app.domain.merchant import merchant_normalize
 from app.domain.money import Money, to_minor
@@ -33,6 +33,7 @@ from app.repositories import (
     DraftRepository,
     SpaceHintRepository,
     TransactionRepository,
+    UserRepository,
 )
 from app.services.drafts import (
     Clock,
@@ -63,6 +64,8 @@ class TransactionView:
     space: Space
     category: Category | None
     role: Role
+    # Who added the record — filled for shared spaces only (CLAUDE.md §2.1).
+    author: User | None = None
 
     @property
     def id(self) -> int:
@@ -136,6 +139,7 @@ class TransactionService:
         self.hints = SpaceHintRepository(session)
         self.categories = CategoryRepository(session)
         self.spaces = SpaceService(session)
+        self.users = UserRepository(session)
         self.drafts = DraftService(session, clock=clock, fx=fx)
         self.undo_window = undo_window or timedelta(minutes=get_settings().undo_window_minutes)
         self.clock = clock
@@ -208,7 +212,16 @@ class TransactionService:
         if merchant_key:  # learn from the user's choice (CLAUDE.md §2.4)
             await self.hints.record(user.id, merchant_key, space.id, transaction.category_id)
         await self.session.flush()
-        return TransactionView(transaction, space, category, role)
+        return TransactionView(transaction, space, category, role, self._author(space, user))
+
+    @staticmethod
+    def _author(space: Space, user: User | None) -> User | None:
+        return None if space.type is SpaceType.PERSONAL else user
+
+    async def _authors(self, space: Space, user_ids: set[int]) -> dict[int, User]:
+        if space.type is SpaceType.PERSONAL:
+            return {}
+        return {u.id: u for u in await self.users.list_by_ids(sorted(user_ids))}
 
     # ------------------------------------------------------------------ undo / delete
     async def undo(self, user: User, transaction_id: int) -> Draft | None:
@@ -236,7 +249,10 @@ class TransactionService:
         category = (
             await self.categories.get(transaction.category_id) if transaction.category_id else None
         )
-        return TransactionView(transaction, space, category, role)
+        authors = await self._authors(space, {transaction.created_by})
+        return TransactionView(
+            transaction, space, category, role, authors.get(transaction.created_by)
+        )
 
     async def get(self, user: User, transaction_id: int) -> TransactionView:
         view = await self._get_member_view(user, transaction_id)
@@ -275,7 +291,7 @@ class TransactionService:
             if view.transaction.category_id
             else None
         )
-        return TransactionView(view.transaction, view.space, category, view.role)
+        return TransactionView(view.transaction, view.space, category, view.role, view.author)
 
     async def set_amount(self, user: User, transaction_id: int, text: str) -> TransactionView:
         view = await self._get_modifiable(user, transaction_id)
@@ -327,4 +343,10 @@ class TransactionService:
             if category_ids
             else {}
         )
-        return [TransactionView(t, space, categories.get(t.category_id or 0), role) for t in rows]
+        authors = await self._authors(space, {t.created_by for t in rows})
+        return [
+            TransactionView(
+                t, space, categories.get(t.category_id or 0), role, authors.get(t.created_by)
+            )
+            for t in rows
+        ]

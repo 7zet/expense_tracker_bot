@@ -34,6 +34,19 @@ class DraftRepository(Repository):
             await self.session.scalars(select(Draft).where(Draft.transaction_id == transaction_id))
         ).first()
 
+    async def cancel_pending_for_space(self, space_id: int) -> int:
+        """Close pending drafts that target `space_id` (before the space is deleted)."""
+        result = await self.session.execute(
+            update(Draft)
+            .where(
+                Draft.status == DraftStatus.PENDING,
+                Draft.payload["space_id"].as_integer() == space_id,
+            )
+            .values(status=DraftStatus.CANCELLED)
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
     async def expire_pending(self, now: datetime) -> int:
         result = await self.session.execute(
             update(Draft)
@@ -55,6 +68,13 @@ class CategoryTotal:
 @dataclass(frozen=True, slots=True)
 class MerchantTotal:
     merchant: str
+    total_minor: int
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class MemberTotal:
+    user_id: int
     total_minor: int
     count: int
 
@@ -150,6 +170,21 @@ class TransactionRepository(Repository):
         )
         rows = (await self.session.execute(stmt)).all()
         return [MerchantTotal(str(r[0]), int(r[1] or 0), int(r[2])) for r in rows]
+
+    async def totals_by_member(
+        self, space_id: int, start: datetime, end: datetime
+    ) -> list[MemberTotal]:
+        """Expenses per member who added them (base currency; pending FX rows excluded)."""
+        total = func.sum(Transaction.base_amount_minor)
+        stmt = self._in_range(
+            select(Transaction.created_by, total, func.count()), space_id, start, end
+        ).where(
+            Transaction.kind == TransactionKind.EXPENSE,
+            Transaction.base_amount_minor.is_not(None),
+        )
+        stmt = stmt.group_by(Transaction.created_by).order_by(total.desc(), Transaction.created_by)
+        rows = (await self.session.execute(stmt)).all()
+        return [MemberTotal(int(r[0]), int(r[1] or 0), int(r[2])) for r in rows]
 
     async def count_pending_fx(self, space_id: int, start: datetime, end: datetime) -> int:
         stmt = self._in_range(select(func.count()), space_id, start, end).where(

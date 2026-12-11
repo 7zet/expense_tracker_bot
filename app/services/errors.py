@@ -51,15 +51,60 @@ class NoWritableSpaceError(ServiceError):
     """The user has no space they may add records to (e.g. viewer everywhere)."""
 
 
+class OwnerCannotLeaveError(ServiceError):
+    """The owner must transfer ownership (or delete the space) before leaving."""
+
+
+class MemberNotManageableError(ServiceError):
+    """The target member can't be managed by the actor (same/higher rank, or oneself)."""
+
+
+class InviteError(ServiceError):
+    """Base class: the invite link can't be used."""
+
+
+class InviteNotFoundError(InviteError):
+    """Malformed or unknown token, or the space is gone / archived."""
+
+
+class InviteExpiredError(InviteError):
+    pass
+
+
+class InviteRevokedError(InviteError):
+    pass
+
+
+class InviteUsedUpError(InviteError):
+    """All `max_uses` were taken."""
+
+
+class AlreadyMemberError(ServiceError):
+    """The user is already a member of the invite's space."""
+
+    def __init__(self, space_id: int, space_name: str) -> None:
+        self.space_id = space_id
+        self.space_name = space_name
+        super().__init__(f"already a member of space {space_id}")
+
+
 __all__ = [
+    "AlreadyMemberError",
     "BaseCurrencyLockedError",
     "ConflictError",
     "DraftClosedError",
     "DraftExpiredError",
     "InvalidInputError",
     "InvalidSpaceNameError",
+    "InviteError",
+    "InviteExpiredError",
+    "InviteNotFoundError",
+    "InviteRevokedError",
+    "InviteUsedUpError",
+    "MemberNotManageableError",
     "NoWritableSpaceError",
     "NotFoundError",
+    "OwnerCannotLeaveError",
     "PermissionDeniedError",
     "ServiceError",
     "SpaceArchivedError",
