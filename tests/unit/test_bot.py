@@ -142,6 +142,7 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
         "last",
         "kurs",
         "spaces",
+        "newspace",
         "settings",
     ]
     assert calls["uz"][-1].description == "Sozlamalar"

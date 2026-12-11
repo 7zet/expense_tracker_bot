@@ -25,6 +25,7 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("last", N_("Last 10 records")),
     ("rates", N_("Exchange rates (CBU)")),
     ("spaces", N_("My spaces")),
+    ("newspace", N_("New shared space")),
     ("settings", N_("Settings")),
 )
 

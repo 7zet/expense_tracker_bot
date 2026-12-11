@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 16:06+0500\n"
+"POT-Creation-Date: 2026-12-11 16:39+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,10 +18,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid " (you)"
+msgstr ""
+
+msgid "/cancel — stop"
+msgstr ""
+
 msgid "/cancel — stop editing"
 msgstr ""
 
 msgid "<b>Expenses by category</b>"
+msgstr ""
+
+msgid "<b>Expenses by member</b>"
 msgstr ""
 
 msgid "<b>Income by category</b>"
@@ -40,6 +49,11 @@ msgstr ""
 msgid "Exchange rates (CBU)"
 msgstr ""
 
+msgid ""
+"For example: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> or "
+"<i>20.12.2026</i>."
+msgstr ""
+
 msgid "Frankfurter (a mirror of the CBU rates)"
 msgstr ""
 
@@ -48,6 +62,10 @@ msgid "I found {count} records — please confirm each one:"
 msgstr ""
 
 msgid "It's too late to undo. Use /last to delete the record."
+msgstr ""
+
+#, python-brace-format
+msgid "Join my space «{space}» in @{bot}"
 msgstr ""
 
 #, python-brace-format
@@ -60,16 +78,36 @@ msgstr ""
 msgid "Main menu"
 msgstr ""
 
+msgid "Make admin"
+msgstr ""
+
+msgid "Make member"
+msgstr ""
+
+msgid "Make viewer"
+msgstr ""
+
 msgid "My spaces"
 msgstr ""
 
-msgid "New records go to the active space ✅. Tap a space to make it active."
+msgid ""
+"New records go to the active space ✅. Tap a space to make it active, ⚙️ "
+"for settings."
+msgstr ""
+
+msgid "New shared space"
+msgstr ""
+
+msgid "No active invite links."
 msgstr ""
 
 msgid "No category"
 msgstr ""
 
 msgid "No records for this period yet."
+msgstr ""
+
+msgid "No records were added to this trip."
 msgstr ""
 
 msgid "Not found. It may have been deleted."
@@ -79,6 +117,9 @@ msgid "Nothing to cancel."
 msgstr ""
 
 msgid "OK, editing stopped."
+msgstr ""
+
+msgid "OK, no new space."
 msgstr ""
 
 msgid "Personal"
@@ -93,6 +134,10 @@ msgstr ""
 msgid "Project"
 msgstr ""
 
+#, python-brace-format
+msgid "Removed: {name}"
+msgstr ""
+
 msgid ""
 "Send it in a simple format: <i>what</i> + <i>amount</i>, for example:\n"
 "<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
@@ -102,14 +147,23 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
+msgid "Something went wrong — please start again with /newspace."
+msgstr ""
+
 #, python-brace-format
 msgid "Source: {source}"
+msgstr ""
+
+msgid "Tap a member to change their role or remove them."
 msgstr ""
 
 msgid "Tap a number to edit or delete a record."
 msgstr ""
 
 msgid "Team"
+msgstr ""
+
+msgid "There is nobody to transfer the space to yet. Invite someone first."
 msgstr ""
 
 msgid "This draft has already been handled."
@@ -124,6 +178,9 @@ msgstr ""
 msgid "This record can no longer be edited."
 msgstr ""
 
+msgid "This space can no longer be changed."
+msgstr ""
+
 msgid "This space is already active."
 msgstr ""
 
@@ -131,6 +188,9 @@ msgid "This space is archived."
 msgstr ""
 
 msgid "This space is not available."
+msgstr ""
+
+msgid "This step is over. Start again with /newspace."
 msgstr ""
 
 msgid "This week"
@@ -153,21 +213,44 @@ msgid "Trip"
 msgstr ""
 
 #, python-brace-format
+msgid "Type: {type} · your role: {role}"
+msgstr ""
+
+msgid "What kind of space is it?"
+msgstr ""
+
+#, python-brace-format
 msgid "Yesterday {time}"
 msgstr ""
 
 msgid ""
-"You have only one space you can add records to. More spaces come with "
-"teams."
+"You have only one space you can add records to. Create a shared one with "
+"/newspace."
+msgstr ""
+
+msgid "a former member"
+msgstr ""
+
+msgid "a trip or an event with start and end dates; archived after it ends"
 msgstr ""
 
 msgid "admin"
+msgstr ""
+
+msgid "family, roommates, friends — one shared budget"
+msgstr ""
+
+msgid "freelance or a small business: income and expenses"
 msgstr ""
 
 msgid "friend"
 msgstr ""
 
 msgid "member"
+msgstr ""
+
+#, python-brace-format
+msgid "member #{id}"
 msgstr ""
 
 msgid "no data"
@@ -194,6 +277,29 @@ msgstr ""
 msgid "vs. the same time yesterday"
 msgstr ""
 
+#, python-brace-format
+msgid "{days} d"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{icon} <b>{name}</b>\n"
+"Role: {role} · in {space}"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{icon} <b>{type}</b>\n"
+"\n"
+"Send a name for the space (up to 64 characters)."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{icon} {role} · used {uses}/{max} · until {date}\n"
+"<code>{link}</code>"
+msgstr ""
+
 msgid "↩️ Undo"
 msgstr ""
 
@@ -204,6 +310,15 @@ msgid "↩️ Undone."
 msgstr ""
 
 msgid "⌛ This draft has expired. Please send it again."
+msgstr ""
+
+msgid "⌛ This invite link has expired. Ask for a new one."
+msgstr ""
+
+msgid "⏭ Skip"
+msgstr ""
+
+msgid "⏳ How long is the link valid?"
 msgstr ""
 
 #, python-brace-format
@@ -246,11 +361,27 @@ msgid ""
 "rates."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"✅ <b>Invite link to {space}</b>\n"
+"{icon} Role: {role} · valid {days} d · up to {uses} people\n"
+"\n"
+"<code>{link}</code>\n"
+"\n"
+"Send this link to the people you want to invite. Anyone who opens it can "
+"join, so share it privately. You can revoke it any time in 🔗 Invite "
+"links."
+msgstr ""
+
 msgid "✅ <b>Saved</b>"
 msgstr ""
 
 #, python-brace-format
 msgid "✅ Language changed: {language}"
+msgstr ""
+
+#, python-brace-format
+msgid "✅ Role changed: {role}"
 msgstr ""
 
 msgid "✅ Save"
@@ -259,13 +390,31 @@ msgstr ""
 msgid "✅ Saved"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"✅ Space <b>{name}</b> is created and is now your active space.\n"
+"Invite people with 🔗 Invite links below."
+msgstr ""
+
+msgid "✅ This is your active space."
+msgstr ""
+
 msgid "✅ Updated."
 msgstr ""
 
 msgid "✏️ Edit"
 msgstr ""
 
+msgid "✏️ Rename"
+msgstr ""
+
+msgid "✏️ Send the new name (up to 64 characters)."
+msgstr ""
+
 msgid "✏️ What do you want to change?"
+msgstr ""
+
+msgid "✖️ Cancel"
 msgstr ""
 
 msgid "❌ <b>Cancelled</b>"
@@ -274,13 +423,37 @@ msgstr ""
 msgid "❌ Cancel"
 msgstr ""
 
+#, python-brace-format
+msgid "❌ Revoke #{number}"
+msgstr ""
+
 msgid "❓ marks a field I'm not sure about — please check it."
+msgstr ""
+
+msgid "➕ <b>New space</b>"
+msgstr ""
+
+msgid "➕ New invite link"
+msgstr ""
+
+msgid "➕ New space"
 msgstr ""
 
 msgid "⬅️ Back"
 msgstr ""
 
 msgid "🌐 Change language"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🎉 You joined <b>{space}</b> as {role}.\n"
+"It is now your active space: records you send go there. Switch spaces in "
+"/spaces."
+msgstr ""
+
+#, python-brace-format
+msgid "🏁 <b>The trip is over: {name}</b>"
 msgstr ""
 
 msgid "🏷 Category"
@@ -307,11 +480,75 @@ msgid ""
 msgstr ""
 
 #, python-brace-format
+msgid "👋 {name} joined <b>{space}</b> as {role}."
+msgstr ""
+
+#, python-brace-format
+msgid "👌 You are already a member of <b>{space}</b>. Switch to it in /spaces."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"👑 Make <b>{name}</b> the owner of <b>{space}</b>?\n"
+"You will become an admin. Only the new owner can undo this."
+msgstr ""
+
+msgid "👑 Ownership transferred."
+msgstr ""
+
+msgid "👑 Transfer ownership"
+msgstr ""
+
+#, python-brace-format
+msgid "👑 Who should become the owner of <b>{space}</b>?"
+msgstr ""
+
+msgid "👑 Yes, transfer"
+msgstr ""
+
+#, python-brace-format
+msgid "👑 You are now the owner of <b>{space}</b>."
+msgstr ""
+
+msgid ""
+"👑 You own this space. Transfer the ownership to another member first, or "
+"delete the space."
+msgstr ""
+
+#, python-brace-format
+msgid "👤 Added by: {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "👥 <b>Members of {space}</b>"
+msgstr ""
+
+#, python-brace-format
+msgid "👥 <b>{space}</b> · {name} added a record:"
+msgstr ""
+
+msgid "👥 How many people can join with it?"
+msgstr ""
+
+msgid "👥 Members"
+msgstr ""
+
+#, python-brace-format
+msgid "👥 Members: {count}"
+msgstr ""
+
+msgid "👥 This invite link has already been used by as many people as allowed."
+msgstr ""
+
+#, python-brace-format
 msgid "💰 Income: <b>{amount}</b>"
 msgstr ""
 
 #, python-brace-format
 msgid "💱 <b>Exchange rates</b> · {date}"
+msgstr ""
+
+msgid "💱 Base currency"
 msgstr ""
 
 #, python-brace-format
@@ -327,6 +564,11 @@ msgid ""
 "💱 Choose the base currency of <b>{space}</b>.\n"
 "Reports and budgets of this space are kept in it; records in other "
 "currencies are converted at the CBU rate of their day."
+msgstr ""
+
+msgid ""
+"💱 Choose the base currency. Totals and reports of the space are kept in "
+"it; records in other currencies are converted at the CBU rate."
 msgstr ""
 
 msgid "💵 Amount"
@@ -355,7 +597,14 @@ msgstr ""
 msgid "📂 Spaces"
 msgstr ""
 
+msgid "📅 A trip can last at most a year."
+msgstr ""
+
 msgid "📅 Date"
+msgstr ""
+
+#, python-brace-format
+msgid "📅 Dates: {start} – {end}"
 msgstr ""
 
 msgid ""
@@ -363,10 +612,51 @@ msgid ""
 "<i>05.12.2026</i>."
 msgstr ""
 
+#, python-brace-format
+msgid "📅 The last day can't be before the first day ({start}) or in the past."
+msgstr ""
+
+msgid "📅 What is the last day of the trip?"
+msgstr ""
+
+msgid "📅 When does the trip start?"
+msgstr ""
+
+msgid ""
+"📝 Describe the space in a few words (optional), e.g. <i>Family budget: "
+"rent, groceries, utilities</i> or <i>Samarkand trip with friends</i>.\n"
+"I use it to suggest the right space for your records."
+msgstr ""
+
+msgid "📝 Description"
+msgstr ""
+
+msgid ""
+"📝 No description yet — add one, it helps me pick the right space for a "
+"record."
+msgstr ""
+
 msgid "📝 Note"
 msgstr ""
 
 msgid "📝 Send a note (or <b>-</b> to remove it)."
+msgstr ""
+
+msgid ""
+"📝 Send a short description, e.g. <i>Family budget: rent, groceries, "
+"utilities</i> (or <b>-</b> to remove it). I use it to suggest the right "
+"space for a record."
+msgstr ""
+
+#, python-brace-format
+msgid "📝 {description}"
+msgstr ""
+
+msgid "📤 Share the link"
+msgstr ""
+
+#, python-brace-format
+msgid "🔑 Your role in <b>{space}</b> is now: {role}."
 msgstr ""
 
 msgid "🔒 Only the owner or an admin can change the base currency."
@@ -384,7 +674,86 @@ msgstr ""
 msgid "🔒 You can only view your spaces — there is nowhere to add a record."
 msgstr ""
 
+msgid "🔒 You can't change this member."
+msgstr ""
+
 msgid "🔒 You don't have permission to do that."
+msgstr ""
+
+msgid "🔔 Notifications about new records: on"
+msgstr ""
+
+msgid "🔔 Notifications are on."
+msgstr ""
+
+msgid "🔔 Turn notifications on"
+msgstr ""
+
+msgid "🔕 Mute notifications"
+msgstr ""
+
+msgid "🔕 Mute this space"
+msgstr ""
+
+msgid "🔕 Notifications about new records: off"
+msgstr ""
+
+msgid ""
+"🔕 Notifications from this space are off. Turn them back on in /spaces → "
+"⚙️."
+msgstr ""
+
+#, python-brace-format
+msgid "🔗 <b>Invite links · {space}</b>"
+msgstr ""
+
+msgid "🔗 Invite links"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🔗 New invite to <b>{space}</b>\n"
+"\n"
+"Which role will people get?"
+msgstr ""
+
+msgid "🗄 <b>Archived spaces</b>"
+msgstr ""
+
+msgid "🗄 Archive"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🗄 Archive <b>{space}</b>?\n"
+"All records are kept, but nobody can add new ones. Members whose active "
+"space it is move back to their personal space."
+msgstr ""
+
+msgid "🗄 Archived spaces"
+msgstr ""
+
+msgid ""
+"🗄 The space is now archived: its records are kept, new ones can't be "
+"added."
+msgstr ""
+
+msgid "🗄 This space is archived: records are kept, new ones can't be added."
+msgstr ""
+
+msgid "🗄 Yes, archive"
+msgstr ""
+
+msgid "🗄 You have no archived spaces."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🗑 <b>Delete {space} for good?</b>\n"
+"This removes the space for all {members} member(s), together with its "
+"{records} record(s), categories and invite links. It can't be undone.\n"
+"\n"
+"To keep the history, archive the space instead."
 msgstr ""
 
 msgid "🗑 Delete"
@@ -396,19 +765,78 @@ msgstr ""
 msgid "🗑 Deleted"
 msgstr ""
 
+#, python-brace-format
+msgid "🗑 Deleted: {space}"
+msgstr ""
+
 msgid "🗑 Yes, delete"
+msgstr ""
+
+msgid "🗑 Yes, delete everything"
+msgstr ""
+
+#, python-brace-format
+msgid "🗑 {owner} deleted the space <b>{space}</b>."
 msgstr ""
 
 msgid "😕 Exchange rates are not available right now. Please try again later."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"🚪 Leave <b>{space}</b>?\n"
+"Your records stay in the space. To come back you'll need a new invite."
+msgstr ""
+
+msgid "🚪 Leave the space"
+msgstr ""
+
+msgid "🚪 Yes, leave"
+msgstr ""
+
+#, python-brace-format
+msgid "🚪 You left {space}."
+msgstr ""
+
+#, python-brace-format
+msgid "🚪 You were removed from <b>{space}</b>."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🚫 Remove <b>{name}</b> from <b>{space}</b>?\n"
+"Their records stay in the space. They can come back only with a new "
+"invite."
+msgstr ""
+
+msgid "🚫 Remove from the space"
+msgstr ""
+
+msgid "🚫 This invite link was revoked. Ask for a new one."
+msgstr ""
+
+msgid "🚫 Yes, remove"
+msgstr ""
+
 msgid "🤔 I can only read simple messages right now."
+msgstr ""
+
+msgid "🤔 I didn't understand that date."
 msgstr ""
 
 msgid "🤔 I didn't understand that."
 msgstr ""
 
+msgid "🤔 That name doesn't fit."
+msgstr ""
+
+msgid "🤔 That name doesn't fit. Send 1–64 characters."
+msgstr ""
+
 msgid "🤷 I couldn't find an expense or income in that message."
+msgstr ""
+
+msgid "🤷 This invite link is not valid. Check that you copied the whole link."
 msgstr ""
 
 #, python-brace-format

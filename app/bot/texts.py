@@ -12,6 +12,7 @@ from aiogram.utils.i18n import gettext as _
 from app.bot.i18n import N_
 from app.config import APP_NAME
 from app.domain.enums import Language, Role, SpaceType
+from app.models import User
 
 # Endonyms: each language is always shown in its own name, so these are deliberately
 # not translated.
@@ -74,3 +75,31 @@ def welcome_text(first_name: str | None, space_name: str) -> str:
         app=escape(APP_NAME),
         space=escape(space_name),
     )
+
+
+_ROLE_ICONS: Final = {Role.OWNER: "👑", Role.ADMIN: "🛡", Role.MEMBER: "👤", Role.VIEWER: "👁"}
+
+_SPACE_TYPE_HINTS: Final = {
+    SpaceType.TEAM: N_("family, roommates, friends — one shared budget"),
+    SpaceType.TRIP: N_("a trip or an event with start and end dates; archived after it ends"),
+    SpaceType.PROJECT: N_("freelance or a small business: income and expenses"),
+}
+
+
+def role_icon(role: Role) -> str:
+    return _ROLE_ICONS[role]
+
+
+def space_type_hint(space_type: SpaceType) -> str:
+    return _(_SPACE_TYPE_HINTS[space_type])
+
+
+def user_display_name(user: User | None) -> str:
+    """Escaped: first name, else @username, else a neutral placeholder."""
+    if user is None:
+        return escape(_("a former member"))
+    if user.first_name:
+        return escape(user.first_name)
+    if user.username:
+        return escape(f"@{user.username}")
+    return escape(_("member #{id}").format(id=user.id))

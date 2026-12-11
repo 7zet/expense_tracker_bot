@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 16:06+0500\n"
+"POT-Creation-Date: 2026-12-11 16:39+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uz\n"
@@ -19,11 +19,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid " (you)"
+msgstr " (siz)"
+
+msgid "/cancel — stop"
+msgstr "/cancel — to'xtatish"
+
 msgid "/cancel — stop editing"
 msgstr "/cancel — tahrirlashni to'xtatish"
 
 msgid "<b>Expenses by category</b>"
 msgstr "<b>Kategoriyalar bo'yicha xarajatlar</b>"
+
+msgid "<b>Expenses by member</b>"
+msgstr "<b>A'zolar bo'yicha xarajatlar</b>"
 
 msgid "<b>Income by category</b>"
 msgstr "<b>Kategoriyalar bo'yicha daromadlar</b>"
@@ -41,6 +50,11 @@ msgstr "O'zbekiston Markaziy banki (cbu.uz)"
 msgid "Exchange rates (CBU)"
 msgstr "Valyuta kurslari (MB)"
 
+msgid ""
+"For example: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> or "
+"<i>20.12.2026</i>."
+msgstr "Masalan: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> yoki <i>20.12.2026</i>."
+
 msgid "Frankfurter (a mirror of the CBU rates)"
 msgstr "Frankfurter (MB kurslarining nusxasi)"
 
@@ -52,6 +66,10 @@ msgid "It's too late to undo. Use /last to delete the record."
 msgstr "Bekor qilish vaqti o'tdi. Yozuvni o'chirish uchun /last dan foydalaning."
 
 #, python-brace-format
+msgid "Join my space «{space}» in @{bot}"
+msgstr "@{bot} da «{space}» spaceimga qo'shiling"
+
+#, python-brace-format
 msgid "Language: {language}"
 msgstr "Til: {language}"
 
@@ -61,17 +79,39 @@ msgstr "Oxirgi 10 ta yozuv"
 msgid "Main menu"
 msgstr "Asosiy menyu"
 
+msgid "Make admin"
+msgstr "Admin qilish"
+
+msgid "Make member"
+msgstr "A'zo qilish"
+
+msgid "Make viewer"
+msgstr "Kuzatuvchi qilish"
+
 msgid "My spaces"
 msgstr "Mening spacelarim"
 
-msgid "New records go to the active space ✅. Tap a space to make it active."
-msgstr "Yangi yozuvlar faol space'ga ✅ tushadi. Faol qilish uchun space'ni bosing."
+msgid ""
+"New records go to the active space ✅. Tap a space to make it active, ⚙️ "
+"for settings."
+msgstr ""
+"Yangi yozuvlar faol spacega ✅ tushadi. Faol qilish uchun space nomini, "
+"sozlamalar uchun ⚙️ ni bosing."
+
+msgid "New shared space"
+msgstr "Yangi umumiy space"
+
+msgid "No active invite links."
+msgstr "Faol taklif havolalari yo'q."
 
 msgid "No category"
 msgstr "Kategoriyasiz"
 
 msgid "No records for this period yet."
 msgstr "Bu davrda hali yozuvlar yo'q."
+
+msgid "No records were added to this trip."
+msgstr "Bu sayohatga birorta ham yozuv qo'shilmadi."
 
 msgid "Not found. It may have been deleted."
 msgstr "Topilmadi. Ehtimol, o'chirilgan."
@@ -81,6 +121,9 @@ msgstr "Bekor qiladigan narsa yo'q."
 
 msgid "OK, editing stopped."
 msgstr "Mayli, tahrirlash to'xtatildi."
+
+msgid "OK, no new space."
+msgstr "Mayli, yangi space yaratilmadi."
 
 msgid "Personal"
 msgstr "Shaxsiy"
@@ -94,6 +137,10 @@ msgstr "Avval sozlash uchun /start yuboring."
 msgid "Project"
 msgstr "Loyiha"
 
+#, python-brace-format
+msgid "Removed: {name}"
+msgstr "Chiqarildi: {name}"
+
 msgid ""
 "Send it in a simple format: <i>what</i> + <i>amount</i>, for example:\n"
 "<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
@@ -106,15 +153,24 @@ msgstr ""
 msgid "Settings"
 msgstr "Sozlamalar"
 
+msgid "Something went wrong — please start again with /newspace."
+msgstr "Nimadir xato ketdi — /newspace bilan qaytadan boshlang."
+
 #, python-brace-format
 msgid "Source: {source}"
 msgstr "Manba: {source}"
+
+msgid "Tap a member to change their role or remove them."
+msgstr "Rolini o'zgartirish yoki chiqarish uchun a'zoni bosing."
 
 msgid "Tap a number to edit or delete a record."
 msgstr "Yozuvni tahrirlash yoki o'chirish uchun raqamini bosing."
 
 msgid "Team"
 msgstr "Jamoa"
+
+msgid "There is nobody to transfer the space to yet. Invite someone first."
+msgstr "Spaceni topshiradigan hech kim yo'q. Avval kimnidir taklif qiling."
 
 msgid "This draft has already been handled."
 msgstr "Bu qoralama allaqachon ko'rib chiqilgan."
@@ -128,6 +184,9 @@ msgstr "Shu oylik hisobot"
 msgid "This record can no longer be edited."
 msgstr "Bu yozuvni endi tahrirlab bo'lmaydi."
 
+msgid "This space can no longer be changed."
+msgstr "Bu spaceni endi o'zgartirib bo'lmaydi."
+
 msgid "This space is already active."
 msgstr "Bu space allaqachon faol."
 
@@ -136,6 +195,9 @@ msgstr "Bu space arxivlangan."
 
 msgid "This space is not available."
 msgstr "Bu space mavjud emas."
+
+msgid "This step is over. Start again with /newspace."
+msgstr "Bu qadam tugagan. /newspace bilan qaytadan boshlang."
 
 msgid "This week"
 msgstr "Shu hafta"
@@ -157,24 +219,47 @@ msgid "Trip"
 msgstr "Sayohat"
 
 #, python-brace-format
+msgid "Type: {type} · your role: {role}"
+msgstr "Turi: {type} · rolingiz: {role}"
+
+msgid "What kind of space is it?"
+msgstr "Qanday space?"
+
+#, python-brace-format
 msgid "Yesterday {time}"
 msgstr "Kecha {time}"
 
 msgid ""
-"You have only one space you can add records to. More spaces come with "
-"teams."
+"You have only one space you can add records to. Create a shared one with "
+"/newspace."
 msgstr ""
-"Sizda yozuv qo'shish mumkin bo'lgan faqat bitta space bor. Ko'proq "
-"space'lar jamoalar bilan keladi."
+"Sizda yozuv qo'sha oladigan faqat bitta space bor. /newspace bilan umumiy"
+" space yarating."
+
+msgid "a former member"
+msgstr "sobiq a'zo"
+
+msgid "a trip or an event with start and end dates; archived after it ends"
+msgstr "boshlanish va tugash sanasi bor sayohat yoki tadbir; tugagach arxivlanadi"
 
 msgid "admin"
 msgstr "admin"
+
+msgid "family, roommates, friends — one shared budget"
+msgstr "oila, xonadoshlar, do'stlar — bitta umumiy byudjet"
+
+msgid "freelance or a small business: income and expenses"
+msgstr "frilans yoki kichik biznes: daromad va xarajatlar"
 
 msgid "friend"
 msgstr "do'stim"
 
 msgid "member"
 msgstr "a'zo"
+
+#, python-brace-format
+msgid "member #{id}"
+msgstr "a'zo #{id}"
 
 msgid "no data"
 msgstr "ma'lumot yo'q"
@@ -200,6 +285,36 @@ msgstr "o'tgan haftaning shu kunlariga nisbatan"
 msgid "vs. the same time yesterday"
 msgstr "kechagi shu vaqtga nisbatan"
 
+#, python-brace-format
+msgid "{days} d"
+msgstr "{days} kun"
+
+#, python-brace-format
+msgid ""
+"{icon} <b>{name}</b>\n"
+"Role: {role} · in {space}"
+msgstr ""
+"{icon} <b>{name}</b>\n"
+"Roli: {role} · {space} da"
+
+#, python-brace-format
+msgid ""
+"{icon} <b>{type}</b>\n"
+"\n"
+"Send a name for the space (up to 64 characters)."
+msgstr ""
+"{icon} <b>{type}</b>\n"
+"\n"
+"Space nomini yuboring (64 belgigacha)."
+
+#, python-brace-format
+msgid ""
+"{icon} {role} · used {uses}/{max} · until {date}\n"
+"<code>{link}</code>"
+msgstr ""
+"{icon} {role} · ishlatilgan {uses}/{max} · {date} gacha\n"
+"<code>{link}</code>"
+
 msgid "↩️ Undo"
 msgstr "↩️ Bekor qilish"
 
@@ -211,6 +326,15 @@ msgstr "↩️ Bekor qilindi."
 
 msgid "⌛ This draft has expired. Please send it again."
 msgstr "⌛ Bu qoralamaning muddati tugagan. Iltimos, qaytadan yuboring."
+
+msgid "⌛ This invite link has expired. Ask for a new one."
+msgstr "⌛ Bu taklif havolasining muddati tugagan. Yangisini so'rang."
+
+msgid "⏭ Skip"
+msgstr "⏭ O'tkazib yuborish"
+
+msgid "⏳ How long is the link valid?"
+msgstr "⏳ Havola qancha vaqt amal qilsin?"
 
 #, python-brace-format
 msgid "⏳ Rate pending — the amount will be converted to {currency} later."
@@ -258,6 +382,26 @@ msgid ""
 "rates."
 msgstr "⚠️ Kurs manbalari hozir ishlamayapti — bu oxirgi ma'lum kurslar."
 
+#, python-brace-format
+msgid ""
+"✅ <b>Invite link to {space}</b>\n"
+"{icon} Role: {role} · valid {days} d · up to {uses} people\n"
+"\n"
+"<code>{link}</code>\n"
+"\n"
+"Send this link to the people you want to invite. Anyone who opens it can "
+"join, so share it privately. You can revoke it any time in 🔗 Invite "
+"links."
+msgstr ""
+"✅ <b>{space} uchun taklif havolasi</b>\n"
+"{icon} Rol: {role} · {days} kun amal qiladi · {uses} kishigacha\n"
+"\n"
+"<code>{link}</code>\n"
+"\n"
+"Bu havolani taklif qilmoqchi bo'lgan odamlarga yuboring. Uni ochgan har "
+"kim qo'shila oladi, shuning uchun faqat shaxsan ulashing. Istalgan vaqtda"
+" 🔗 Taklif havolalari bo'limida bekor qilishingiz mumkin."
+
 msgid "✅ <b>Saved</b>"
 msgstr "✅ <b>Saqlandi</b>"
 
@@ -265,11 +409,26 @@ msgstr "✅ <b>Saqlandi</b>"
 msgid "✅ Language changed: {language}"
 msgstr "✅ Til o'zgartirildi: {language}"
 
+#, python-brace-format
+msgid "✅ Role changed: {role}"
+msgstr "✅ Rol o'zgardi: {role}"
+
 msgid "✅ Save"
 msgstr "✅ Saqlash"
 
 msgid "✅ Saved"
 msgstr "✅ Saqlandi"
+
+#, python-brace-format
+msgid ""
+"✅ Space <b>{name}</b> is created and is now your active space.\n"
+"Invite people with 🔗 Invite links below."
+msgstr ""
+"✅ <b>{name}</b> space yaratildi va endi faol spacengiz.\n"
+"Odamlarni pastdagi 🔗 Taklif havolalari orqali taklif qiling."
+
+msgid "✅ This is your active space."
+msgstr "✅ Bu sizning faol spacengiz."
 
 msgid "✅ Updated."
 msgstr "✅ Yangilandi."
@@ -277,8 +436,17 @@ msgstr "✅ Yangilandi."
 msgid "✏️ Edit"
 msgstr "✏️ Tahrirlash"
 
+msgid "✏️ Rename"
+msgstr "✏️ Nomini o'zgartirish"
+
+msgid "✏️ Send the new name (up to 64 characters)."
+msgstr "✏️ Yangi nomni yuboring (64 belgigacha)."
+
 msgid "✏️ What do you want to change?"
 msgstr "✏️ Nimani o'zgartirmoqchisiz?"
+
+msgid "✖️ Cancel"
+msgstr "✖️ Bekor qilish"
 
 msgid "❌ <b>Cancelled</b>"
 msgstr "❌ <b>Bekor qilindi</b>"
@@ -286,14 +454,41 @@ msgstr "❌ <b>Bekor qilindi</b>"
 msgid "❌ Cancel"
 msgstr "❌ Bekor"
 
+#, python-brace-format
+msgid "❌ Revoke #{number}"
+msgstr "❌ #{number} ni bekor qilish"
+
 msgid "❓ marks a field I'm not sure about — please check it."
 msgstr "❓ — ishonchim komil bo'lmagan maydon, iltimos, tekshiring."
+
+msgid "➕ <b>New space</b>"
+msgstr "➕ <b>Yangi space</b>"
+
+msgid "➕ New invite link"
+msgstr "➕ Yangi taklif havolasi"
+
+msgid "➕ New space"
+msgstr "➕ Yangi space"
 
 msgid "⬅️ Back"
 msgstr "⬅️ Orqaga"
 
 msgid "🌐 Change language"
 msgstr "🌐 Tilni o'zgartirish"
+
+#, python-brace-format
+msgid ""
+"🎉 You joined <b>{space}</b> as {role}.\n"
+"It is now your active space: records you send go there. Switch spaces in "
+"/spaces."
+msgstr ""
+"🎉 Siz <b>{space}</b> ga {role} sifatida qo'shildingiz.\n"
+"Endi bu faol spacengiz: yuborgan yozuvlaringiz shu yerga tushadi. Spaceni"
+" /spaces da almashtirasiz."
+
+#, python-brace-format
+msgid "🏁 <b>The trip is over: {name}</b>"
+msgstr "🏁 <b>Sayohat tugadi: {name}</b>"
 
 msgid "🏷 Category"
 msgstr "🏷 Kategoriya"
@@ -332,12 +527,82 @@ msgstr ""
 "📂 Faol space: <b>{space}</b>"
 
 #, python-brace-format
+msgid "👋 {name} joined <b>{space}</b> as {role}."
+msgstr "👋 {name} <b>{space}</b> ga {role} sifatida qo'shildi."
+
+#, python-brace-format
+msgid "👌 You are already a member of <b>{space}</b>. Switch to it in /spaces."
+msgstr ""
+"👌 Siz allaqachon <b>{space}</b> a'zosisiz. Unga /spaces da o'tishingiz "
+"mumkin."
+
+#, python-brace-format
+msgid ""
+"👑 Make <b>{name}</b> the owner of <b>{space}</b>?\n"
+"You will become an admin. Only the new owner can undo this."
+msgstr ""
+"👑 <b>{name}</b> ni <b>{space}</b> egasi qilasizmi?\n"
+"Siz admin bo'lib qolasiz. Buni faqat yangi ega qaytara oladi."
+
+msgid "👑 Ownership transferred."
+msgstr "👑 Egalik topshirildi."
+
+msgid "👑 Transfer ownership"
+msgstr "👑 Egalikni topshirish"
+
+#, python-brace-format
+msgid "👑 Who should become the owner of <b>{space}</b>?"
+msgstr "👑 <b>{space}</b> egasi kim bo'lsin?"
+
+msgid "👑 Yes, transfer"
+msgstr "👑 Ha, topshirish"
+
+#, python-brace-format
+msgid "👑 You are now the owner of <b>{space}</b>."
+msgstr "👑 Endi siz <b>{space}</b> egasisiz."
+
+msgid ""
+"👑 You own this space. Transfer the ownership to another member first, or "
+"delete the space."
+msgstr ""
+"👑 Bu space sizniki. Avval egalikni boshqa a'zoga topshiring yoki spaceni "
+"o'chiring."
+
+#, python-brace-format
+msgid "👤 Added by: {name}"
+msgstr "👤 Qo'shgan: {name}"
+
+#, python-brace-format
+msgid "👥 <b>Members of {space}</b>"
+msgstr "👥 <b>{space} a'zolari</b>"
+
+#, python-brace-format
+msgid "👥 <b>{space}</b> · {name} added a record:"
+msgstr "👥 <b>{space}</b> · {name} yozuv qo'shdi:"
+
+msgid "👥 How many people can join with it?"
+msgstr "👥 Havola orqali necha kishi qo'shila oladi?"
+
+msgid "👥 Members"
+msgstr "👥 A'zolar"
+
+#, python-brace-format
+msgid "👥 Members: {count}"
+msgstr "👥 A'zolar: {count}"
+
+msgid "👥 This invite link has already been used by as many people as allowed."
+msgstr "👥 Bu taklif havolasidan ruxsat etilgan barcha odamlar foydalanib bo'lgan."
+
+#, python-brace-format
 msgid "💰 Income: <b>{amount}</b>"
 msgstr "💰 Daromad: <b>{amount}</b>"
 
 #, python-brace-format
 msgid "💱 <b>Exchange rates</b> · {date}"
 msgstr "💱 <b>Valyuta kurslari</b> · {date}"
+
+msgid "💱 Base currency"
+msgstr "💱 Asosiy valyuta"
 
 #, python-brace-format
 msgid "💱 Base currency of {space}: {currency}"
@@ -356,6 +621,13 @@ msgstr ""
 "💱 <b>{space}</b> uchun asosiy valyutani tanlang.\n"
 "Shu space hisobotlari va byudjetlari shu valyutada yuritiladi; boshqa "
 "valyutadagi yozuvlar o'sha kungi MB kursi bo'yicha aylantiriladi."
+
+msgid ""
+"💱 Choose the base currency. Totals and reports of the space are kept in "
+"it; records in other currencies are converted at the CBU rate."
+msgstr ""
+"💱 Asosiy valyutani tanlang. Space jami va hisobotlari shu valyutada "
+"yuritiladi; boshqa valyutadagi yozuvlar MB kursi bo'yicha o'giriladi."
 
 msgid "💵 Amount"
 msgstr "💵 Summa"
@@ -385,8 +657,15 @@ msgstr "📂 Space: {name} ({type})"
 msgid "📂 Spaces"
 msgstr "📂 Spacelar"
 
+msgid "📅 A trip can last at most a year."
+msgstr "📅 Sayohat ko'pi bilan bir yil davom etishi mumkin."
+
 msgid "📅 Date"
 msgstr "📅 Sana"
+
+#, python-brace-format
+msgid "📅 Dates: {start} – {end}"
+msgstr "📅 Sanalar: {start} – {end}"
 
 msgid ""
 "📅 Send the date: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> or "
@@ -395,11 +674,63 @@ msgstr ""
 "📅 Sanani yuboring: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> yoki "
 "<i>05.12.2026</i>."
 
+#, python-brace-format
+msgid "📅 The last day can't be before the first day ({start}) or in the past."
+msgstr ""
+"📅 Oxirgi kun birinchi kundan ({start}) oldin yoki o'tmishda bo'lishi "
+"mumkin emas."
+
+msgid "📅 What is the last day of the trip?"
+msgstr "📅 Sayohatning oxirgi kuni qachon?"
+
+msgid "📅 When does the trip start?"
+msgstr "📅 Sayohat qachon boshlanadi?"
+
+msgid ""
+"📝 Describe the space in a few words (optional), e.g. <i>Family budget: "
+"rent, groceries, utilities</i> or <i>Samarkand trip with friends</i>.\n"
+"I use it to suggest the right space for your records."
+msgstr ""
+"📝 Spaceni bir necha so'z bilan tasvirlang (ixtiyoriy), masalan: <i>Oila "
+"byudjeti: ijara, oziq-ovqat, kommunal</i> yoki <i>Do'stlar bilan "
+"Samarqandga sayohat</i>.\n"
+"Bu yozuvlaringiz uchun to'g'ri spaceni taklif qilishimga yordam beradi."
+
+msgid "📝 Description"
+msgstr "📝 Tavsif"
+
+msgid ""
+"📝 No description yet — add one, it helps me pick the right space for a "
+"record."
+msgstr ""
+"📝 Tavsif hali yo'q — qo'shing, bu yozuv uchun to'g'ri spaceni tanlashimga"
+" yordam beradi."
+
 msgid "📝 Note"
 msgstr "📝 Izoh"
 
 msgid "📝 Send a note (or <b>-</b> to remove it)."
 msgstr "📝 Izoh yuboring (o'chirish uchun <b>-</b>)."
+
+msgid ""
+"📝 Send a short description, e.g. <i>Family budget: rent, groceries, "
+"utilities</i> (or <b>-</b> to remove it). I use it to suggest the right "
+"space for a record."
+msgstr ""
+"📝 Qisqa tavsif yuboring, masalan: <i>Oila byudjeti: ijara, oziq-ovqat, "
+"kommunal</i> (o'chirish uchun <b>-</b>). Bu yozuv uchun to'g'ri spaceni "
+"taklif qilishimga yordam beradi."
+
+#, python-brace-format
+msgid "📝 {description}"
+msgstr "📝 {description}"
+
+msgid "📤 Share the link"
+msgstr "📤 Havolani ulashish"
+
+#, python-brace-format
+msgid "🔑 Your role in <b>{space}</b> is now: {role}."
+msgstr "🔑 <b>{space}</b> dagi rolingiz endi: {role}."
 
 msgid "🔒 Only the owner or an admin can change the base currency."
 msgstr "🔒 Asosiy valyutani faqat egasi yoki admin o'zgartira oladi."
@@ -421,8 +752,102 @@ msgstr ""
 msgid "🔒 You can only view your spaces — there is nowhere to add a record."
 msgstr "🔒 Siz space'larni faqat ko'ra olasiz — yozuv qo'shadigan joy yo'q."
 
+msgid "🔒 You can't change this member."
+msgstr "🔒 Bu a'zoni o'zgartira olmaysiz."
+
 msgid "🔒 You don't have permission to do that."
 msgstr "🔒 Bunga ruxsatingiz yo'q."
+
+msgid "🔔 Notifications about new records: on"
+msgstr "🔔 Yangi yozuvlar haqida bildirishnomalar: yoniq"
+
+msgid "🔔 Notifications are on."
+msgstr "🔔 Bildirishnomalar yoqildi."
+
+msgid "🔔 Turn notifications on"
+msgstr "🔔 Bildirishnomalarni yoqish"
+
+msgid "🔕 Mute notifications"
+msgstr "🔕 Bildirishnomalarni o'chirish"
+
+msgid "🔕 Mute this space"
+msgstr "🔕 Bu spaceni ovozsiz qilish"
+
+msgid "🔕 Notifications about new records: off"
+msgstr "🔕 Yangi yozuvlar haqida bildirishnomalar: o'chiq"
+
+msgid ""
+"🔕 Notifications from this space are off. Turn them back on in /spaces → "
+"⚙️."
+msgstr ""
+"🔕 Bu spacedan bildirishnomalar o'chirildi. Ularni /spaces → ⚙️ da qayta "
+"yoqishingiz mumkin."
+
+#, python-brace-format
+msgid "🔗 <b>Invite links · {space}</b>"
+msgstr "🔗 <b>Taklif havolalari · {space}</b>"
+
+msgid "🔗 Invite links"
+msgstr "🔗 Taklif havolalari"
+
+#, python-brace-format
+msgid ""
+"🔗 New invite to <b>{space}</b>\n"
+"\n"
+"Which role will people get?"
+msgstr ""
+"🔗 <b>{space}</b> ga yangi taklif\n"
+"\n"
+"Odamlar qaysi rolni oladi?"
+
+msgid "🗄 <b>Archived spaces</b>"
+msgstr "🗄 <b>Arxivlangan spacelar</b>"
+
+msgid "🗄 Archive"
+msgstr "🗄 Arxivlash"
+
+#, python-brace-format
+msgid ""
+"🗄 Archive <b>{space}</b>?\n"
+"All records are kept, but nobody can add new ones. Members whose active "
+"space it is move back to their personal space."
+msgstr ""
+"🗄 <b>{space}</b> arxivlansinmi?\n"
+"Barcha yozuvlar saqlanadi, lekin hech kim yangisini qo'sha olmaydi. Bu "
+"space faol bo'lgan a'zolar shaxsiy spacega qaytadi."
+
+msgid "🗄 Archived spaces"
+msgstr "🗄 Arxivlangan spacelar"
+
+msgid ""
+"🗄 The space is now archived: its records are kept, new ones can't be "
+"added."
+msgstr ""
+"🗄 Space endi arxivlandi: yozuvlari saqlanadi, yangilarini qo'shib "
+"bo'lmaydi."
+
+msgid "🗄 This space is archived: records are kept, new ones can't be added."
+msgstr "🗄 Bu space arxivlangan: yozuvlar saqlanadi, yangilarini qo'shib bo'lmaydi."
+
+msgid "🗄 Yes, archive"
+msgstr "🗄 Ha, arxivlash"
+
+msgid "🗄 You have no archived spaces."
+msgstr "🗄 Arxivlangan spacelaringiz yo'q."
+
+#, python-brace-format
+msgid ""
+"🗑 <b>Delete {space} for good?</b>\n"
+"This removes the space for all {members} member(s), together with its "
+"{records} record(s), categories and invite links. It can't be undone.\n"
+"\n"
+"To keep the history, archive the space instead."
+msgstr ""
+"🗑 <b>{space} butunlay o'chirilsinmi?</b>\n"
+"Space barcha {members} a'zo uchun {records} ta yozuvi, kategoriyalari va "
+"taklif havolalari bilan birga o'chiriladi. Buni qaytarib bo'lmaydi.\n"
+"\n"
+"Tarixni saqlab qolish uchun spaceni arxivlang."
 
 msgid "🗑 Delete"
 msgstr "🗑 O'chirish"
@@ -433,22 +858,88 @@ msgstr "🗑 Bu yozuv o'chirilsinmi?"
 msgid "🗑 Deleted"
 msgstr "🗑 O'chirildi"
 
+#, python-brace-format
+msgid "🗑 Deleted: {space}"
+msgstr "🗑 O'chirildi: {space}"
+
 msgid "🗑 Yes, delete"
 msgstr "🗑 Ha, o'chirish"
+
+msgid "🗑 Yes, delete everything"
+msgstr "🗑 Ha, hammasini o'chirish"
+
+#, python-brace-format
+msgid "🗑 {owner} deleted the space <b>{space}</b>."
+msgstr "🗑 {owner} <b>{space}</b> spaceni o'chirdi."
 
 msgid "😕 Exchange rates are not available right now. Please try again later."
 msgstr ""
 "😕 Valyuta kurslari hozircha mavjud emas. Birozdan keyin qayta urinib "
 "ko'ring."
 
+#, python-brace-format
+msgid ""
+"🚪 Leave <b>{space}</b>?\n"
+"Your records stay in the space. To come back you'll need a new invite."
+msgstr ""
+"🚪 <b>{space}</b> dan chiqasizmi?\n"
+"Yozuvlaringiz spaceda qoladi. Qaytish uchun yangi taklif kerak bo'ladi."
+
+msgid "🚪 Leave the space"
+msgstr "🚪 Spacedan chiqish"
+
+msgid "🚪 Yes, leave"
+msgstr "🚪 Ha, chiqish"
+
+#, python-brace-format
+msgid "🚪 You left {space}."
+msgstr "🚪 Siz {space} dan chiqdingiz."
+
+#, python-brace-format
+msgid "🚪 You were removed from <b>{space}</b>."
+msgstr "🚪 Siz <b>{space}</b> dan chiqarildingiz."
+
+#, python-brace-format
+msgid ""
+"🚫 Remove <b>{name}</b> from <b>{space}</b>?\n"
+"Their records stay in the space. They can come back only with a new "
+"invite."
+msgstr ""
+"🚫 <b>{name}</b> <b>{space}</b> dan chiqarilsinmi?\n"
+"Uning yozuvlari spaceda qoladi. U faqat yangi taklif bilan qayta qo'shila"
+" oladi."
+
+msgid "🚫 Remove from the space"
+msgstr "🚫 Spacedan chiqarish"
+
+msgid "🚫 This invite link was revoked. Ask for a new one."
+msgstr "🚫 Bu taklif havolasi bekor qilingan. Yangisini so'rang."
+
+msgid "🚫 Yes, remove"
+msgstr "🚫 Ha, chiqarish"
+
 msgid "🤔 I can only read simple messages right now."
 msgstr "🤔 Hozircha faqat oddiy xabarlarni tushuna olaman."
+
+msgid "🤔 I didn't understand that date."
+msgstr "🤔 Bu sanani tushunmadim."
 
 msgid "🤔 I didn't understand that."
 msgstr "🤔 Buni tushunmadim."
 
+msgid "🤔 That name doesn't fit."
+msgstr "🤔 Bu nom mos kelmaydi."
+
+msgid "🤔 That name doesn't fit. Send 1–64 characters."
+msgstr "🤔 Bu nom mos kelmaydi. 1–64 belgi yuboring."
+
 msgid "🤷 I couldn't find an expense or income in that message."
 msgstr "🤷 Bu xabarda xarajat yoki daromad topa olmadim."
+
+msgid "🤷 This invite link is not valid. Check that you copied the whole link."
+msgstr ""
+"🤷 Bu taklif havolasi yaroqsiz. Havolani to'liq nusxalaganingizni "
+"tekshiring."
 
 #, python-brace-format
 msgid "🧾 <b>Last records</b> · {space}"

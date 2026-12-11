@@ -8,7 +8,8 @@ from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.utils.i18n import I18n
 from aiogram.utils.i18n import gettext as _
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,10 +18,19 @@ from app.bot.callbacks import (
     DraftCallback,
     DraftPickCallback,
     PickKind,
+    SpaceAction,
+    SpaceCallback,
     TxAction,
     TxCallback,
 )
-from app.bot.cards import cancelled_card, draft_card, expired_text, saved_card, transaction_card
+from app.bot.cards import (
+    cancelled_card,
+    draft_card,
+    expired_text,
+    record_notification,
+    saved_card,
+    transaction_card,
+)
 from app.bot.keyboards.drafts import (
     category_picker,
     draft_edit_keyboard,
@@ -29,11 +39,18 @@ from app.bot.keyboards.drafts import (
     space_picker,
     transaction_keyboard,
 )
+from app.bot.notify import AfterCommit, defer, send_localized
 from app.bot.routers.common import card_context, edit_callback_message, fx_service
 from app.bot.states import EditField, EditStates, EditTarget
 from app.domain.permissions import can_modify_record
 from app.models import User
-from app.services import DraftService, DraftView, TransactionService, TransactionView
+from app.services import (
+    DraftService,
+    DraftView,
+    SpaceService,
+    TransactionService,
+    TransactionView,
+)
 from app.services.errors import (
     DraftClosedError,
     DraftExpiredError,
@@ -84,6 +101,42 @@ EXPECTED = (ServiceError, PermissionDeniedError)
 
 
 # ------------------------------------------------------------------------------ draft card
+def mute_markup(space_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=_("🔕 Mute this space"),
+                    callback_data=SpaceCallback(
+                        action=SpaceAction.MUTE_HERE, space_id=space_id
+                    ).pack(),
+                )
+            ]
+        ]
+    )
+
+
+async def notify_members(
+    session: AsyncSession,
+    saved: TransactionView,
+    user: User,
+    bot: Bot | None,
+    i18n: I18n | None,
+    after_commit: AfterCommit | None,
+) -> None:
+    """Tell the other (non-muted) members of a team/trip space about the new record."""
+    if bot is None or i18n is None:
+        return
+    recipients = await SpaceService(session).record_recipients(saved.space, user.id)
+    if not recipients:
+        return
+
+    def render(recipient: User) -> tuple[str, InlineKeyboardMarkup | None]:
+        return record_notification(saved, recipient.language), mute_markup(saved.space.id)
+
+    await defer(after_commit, lambda: send_localized(bot, i18n, recipients, render))
+
+
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.SAVE))
 async def on_save(
     callback: CallbackQuery,
@@ -91,6 +144,9 @@ async def on_save(
     user: User,
     session: AsyncSession,
     fx: FxContext | None = None,
+    bot: Bot | None = None,
+    i18n: I18n | None = None,
+    after_commit: AfterCommit | None = None,
 ) -> None:
     service = TransactionService(session, fx=fx_service(session, fx))
     try:
@@ -107,6 +163,7 @@ async def on_save(
         callback, saved_card(view, *card_context(user)), saved_keyboard(saved.id)
     )
     await callback.answer(_("✅ Saved"))
+    await notify_members(session, saved, user, bot, i18n, after_commit)
 
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.CANCEL))
@@ -166,7 +223,10 @@ async def on_space(
     spaces = await service.writable_spaces(user)
     if len(spaces) <= 1:
         await callback.answer(
-            _("You have only one space you can add records to. More spaces come with teams."),
+            _(
+                "You have only one space you can add records to. "
+                "Create a shared one with /newspace."
+            ),
             show_alert=True,
         )
         return

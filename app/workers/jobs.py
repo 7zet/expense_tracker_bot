@@ -12,13 +12,19 @@ from typing import Any, ClassVar, Final
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from aiogram.types import InlineKeyboardMarkup
 from arq import cron
 
+from app.bot.cards import trip_summary_text
+from app.bot.i18n import create_i18n
+from app.bot.notify import send_localized
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.domain.fx import CBU_TIMEZONE
 from app.logging import get_logger, setup_logging
-from app.services import DraftService, TransactionService
+from app.models import User
+from app.services import DraftService, TransactionService, TripService, TripSummary
+from app.services.drafts import user_tz
 from app.services.fx import (
     FetchFailureTracker,
     FxCache,
@@ -30,6 +36,9 @@ from app.services.fx import (
 from app.workers.common import JOBS_QUEUE, redis_settings
 
 log = get_logger(__name__)
+
+# Trips end at local midnight after their last day; checking every 15 minutes is plenty.
+TRIP_CHECK_MINUTES: Final = frozenset({1, 16, 31, 46})
 
 # 00:05, 09:05, 13:05, 18:05 Asia/Tashkent (CLAUDE.md §2.5).
 FX_FETCH_HOURS: Final = frozenset({0, 9, 13, 18})
@@ -49,6 +58,31 @@ async def cleanup_expired_drafts(ctx: dict[str, Any]) -> int:
         await session.commit()
     log.info("jobs.drafts_expired", count=expired)
     return expired
+
+
+async def send_trip_summary(ctx: dict[str, Any], summary: TripSummary) -> int:
+    bot: Bot | None = ctx.get("bot")
+    if bot is None:
+        log.warning("jobs.trip_summary_skipped", reason="no BOT_TOKEN", space_id=summary.space.id)
+        return 0
+
+    def render(user: User) -> tuple[str, InlineKeyboardMarkup | None]:
+        return trip_summary_text(summary, user.language, user_tz(user)), None
+
+    return await send_localized(bot, ctx["i18n"], summary.members, render)
+
+
+async def archive_finished_trips(ctx: dict[str, Any]) -> dict[str, int]:
+    """Archive trips whose end date has passed and send each member a summary. Idempotent:
+    a trip is claimed by one run only, and the summary goes out after the commit."""
+    async with ctx["session_factory"]() as session:
+        summaries = await TripService(session).archive_finished()
+        await session.commit()
+    delivered = 0
+    for summary in summaries:
+        delivered += await send_trip_summary(ctx, summary)
+    log.info("jobs.trips_archived", trips=len(summaries), delivered=delivered)
+    return {"archived": len(summaries), "delivered": delivered}
 
 
 async def notify_admin(ctx: dict[str, Any], text: str) -> bool:
@@ -140,6 +174,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     token = settings.bot_token.get_secret_value()
     ctx["bot"] = Bot(token=token) if token else None
     ctx["admin_tg_id"] = settings.admin_tg_id
+    ctx["i18n"] = create_i18n()
     log.info(
         "worker_jobs.started",
         crons=[c.name for c in WorkerSettings.cron_jobs],
@@ -164,9 +199,16 @@ class WorkerSettings:
         cleanup_expired_drafts,
         fetch_fx_rates,
         backfill_fx_rates,
+        archive_finished_trips,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(cleanup_expired_drafts, minute=7, run_at_startup=True, unique=True),
+        cron(
+            archive_finished_trips,
+            minute=set(TRIP_CHECK_MINUTES),
+            run_at_startup=True,
+            unique=True,
+        ),
         # Also at startup, so a fresh deploy has today's rates and backfills right away.
         cron(
             fetch_fx_rates,

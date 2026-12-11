@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from html import escape
 from typing import Final
@@ -20,13 +20,15 @@ from app.bot.formatting import (
     format_when,
 )
 from app.bot.i18n import N_
-from app.bot.texts import space_type_label
+from app.bot.texts import space_type_label, user_display_name
 from app.domain.enums import Language, TransactionKind
 from app.domain.fx import FxSource
 from app.domain.periods import Period
 from app.models import Category, Space
 from app.services import DraftView, Report, TransactionView
 from app.services.fx import Conversion, RateRow
+from app.services.reports import CategoryLine, MemberLine
+from app.services.trips import TripSummary
 
 LOW_CONFIDENCE: Final = 0.6
 UNSURE: Final = " ❓"
@@ -148,6 +150,8 @@ def transaction_card(view: TransactionView, language: Language, tz: ZoneInfo, no
     details.append(f"🕐 {format_when(t.occurred_at, tz, now)}")
     lines.append(" · ".join(details))
     lines.append(space_line(view.space))
+    if view.author is not None:
+        lines.append(_("👤 Added by: {name}").format(name=user_display_name(view.author)))
     if t.note:
         lines.append(f"📝 {escape(t.note)}")
     if fx_line := _fx_line(view.conversion, t.currency, view.space):
@@ -167,9 +171,10 @@ def recent_list(
         t = view.transaction
         what = escape(t.merchant or t.note or "") or category_label(view.category, language)
         icon = view.category.emoji if view.category else KIND_ICON[t.kind]
+        author = f" · 👤 {user_display_name(view.author)}" if view.author is not None else ""
         lines.append(
             f"{number}. {icon} <b>{format_minor(t.amount_minor, t.currency)}</b> · {what}"
-            f" · <i>{format_when(t.occurred_at, tz, now)}</i>"
+            f" · <i>{format_when(t.occurred_at, tz, now)}</i>{author}"
         )
     lines += ["", _("Tap a number to edit or delete a record.")]
     return "\n".join(lines)
@@ -230,6 +235,9 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
                 f"{category_label(line.category, language)} — "
                 f"{format_minor(line.total_minor, currency)}"
             )
+    if report.by_member:
+        lines += ["", _("<b>Expenses by member</b>")]
+        lines += member_lines(report.by_member, report.expense_minor, currency)
     if report.top_merchants:
         lines += ["", _("<b>Top places</b>")]
         for number, merchant in enumerate(report.top_merchants, start=1):
@@ -244,6 +252,85 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
                 count=report.pending_fx
             ),
         ]
+    return "\n".join(lines)
+
+
+def member_lines(lines: list[MemberLine], total_minor: int, currency: str) -> list[str]:
+    return [
+        f"👤 {user_display_name(line.user)} — {format_minor(line.total_minor, currency)}"
+        f"{_share(line.total_minor, total_minor)}"
+        for line in lines
+    ]
+
+
+def _category_lines(
+    lines: list[CategoryLine], total_minor: int, currency: str, language: Language
+) -> list[str]:
+    return [
+        f"{category_label(line.category, language)} — {format_minor(line.total_minor, currency)}"
+        f"{_share(line.total_minor, total_minor)}"
+        for line in lines
+    ]
+
+
+# --------------------------------------------------------------------------- notifications
+def record_notification(view: TransactionView, language: Language) -> str:
+    """'👥 Uy · Ali added: 💸 45 000 so'm — 🍔 Food · Evos' (in the recipient's language)."""
+    t = view.transaction
+    what = f"{KIND_ICON[t.kind]} <b>{format_minor(t.amount_minor, t.currency)}</b> — " + (
+        category_label(view.category, language)
+    )
+    if t.merchant:
+        what += f" · {escape(t.merchant)}"
+    return (
+        _("👥 <b>{space}</b> · {name} added a record:").format(
+            space=escape(view.space.name), name=user_display_name(view.author)
+        )
+        + "\n"
+        + what
+    )
+
+
+def trip_summary_text(summary: TripSummary, language: Language, tz: ZoneInfo) -> str:
+    space = summary.space
+    lines = [_("🏁 <b>The trip is over: {name}</b>").format(name=escape(space.name))]
+    if space.starts_at and space.ends_at:
+        # `ends_at` is the midnight after the last day.
+        last_day = space.ends_at - timedelta(seconds=1)
+        lines.append(f"<i>{format_date(space.starts_at, tz)} – {format_date(last_day, tz)}</i>")
+    lines.append("")
+    if summary.count == 0 and summary.pending_fx == 0:
+        lines.append(_("No records were added to this trip."))
+    else:
+        currency = summary.currency
+        lines.append(
+            _("💸 Expenses: <b>{amount}</b>").format(
+                amount=format_minor(summary.expense_minor, currency)
+            )
+        )
+        if summary.income_minor:
+            lines.append(
+                _("💰 Income: <b>{amount}</b>").format(
+                    amount=format_minor(summary.income_minor, currency)
+                )
+            )
+        if summary.expenses:
+            lines += ["", _("<b>Expenses by category</b>")]
+            lines += _category_lines(summary.expenses, summary.expense_minor, currency, language)
+        if summary.by_member:
+            lines += ["", _("<b>Expenses by member</b>")]
+            lines += member_lines(summary.by_member, summary.expense_minor, currency)
+        if summary.pending_fx:
+            lines += [
+                "",
+                _("⏳ Records waiting for an exchange rate (not included above): {count}").format(
+                    count=summary.pending_fx
+                ),
+            ]
+    lines += [
+        "",
+        _("🗄 The space is now archived: its records are kept, new ones can't be added."),
+    ]
     return "\n".join(lines)
 
 

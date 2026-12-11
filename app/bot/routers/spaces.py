@@ -1,4 +1,5 @@
-"""/spaces: list the user's spaces, switch the active one, change a space's base currency."""
+"""/spaces: list the user's spaces, switch the active one, open a space's settings (⚙️),
+create a new space, browse archived spaces, change a space's base currency."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.callbacks import SpaceAction, SpaceCallback, SpaceCurrencyCallback
 from app.bot.filters import TextButton
 from app.bot.formatting import currency_label
+from app.bot.i18n import N_
 from app.bot.keyboards import BTN_SPACES
 from app.bot.keyboards.drafts import BTN_BACK
 from app.bot.routers.common import edit_callback_message
@@ -38,6 +40,17 @@ INACTIVE_MARK = "▫️"
 BASE_CURRENCIES = (UZS, *sorted(SUPPORTED_CURRENCIES - {UZS}))
 
 
+BTN_NEW_SPACE = N_("➕ New space")
+BTN_ARCHIVED = N_("🗄 Archived spaces")
+SETTINGS_ICON = "⚙️"
+
+
+def _button(text: str, action: SpaceAction, space_id: int) -> InlineKeyboardButton:
+    return InlineKeyboardButton(
+        text=text, callback_data=SpaceCallback(action=action, space_id=space_id).pack()
+    )
+
+
 def spaces_view(views: list[SpaceView]) -> tuple[str, InlineKeyboardMarkup]:
     lines = [_("📂 <b>Your spaces</b>"), ""]
     builder = InlineKeyboardBuilder()
@@ -47,23 +60,51 @@ def spaces_view(views: list[SpaceView]) -> tuple[str, InlineKeyboardMarkup]:
             f"{mark} <b>{escape(view.space.name)}</b> · {space_type_label(view.space.type)}"
             f" · {role_label(view.role)} · {view.space.base_currency}"
         )
-        builder.button(
-            text=f"{mark} {view.space.name}",
-            callback_data=SpaceCallback(action=SpaceAction.ACTIVATE, space_id=view.space.id),
+        builder.row(
+            _button(f"{mark} {view.space.name}", SpaceAction.ACTIVATE, view.space.id),
+            _button(SETTINGS_ICON, SpaceAction.SETTINGS, view.space.id),
         )
     active = next((v for v in views if v.is_active), None)
     if active is not None and is_allowed(
         active.role, Action.CHANGE_BASE_CURRENCY, active.space.type
     ):
-        builder.button(
-            text=_("💱 Base currency of {space}: {currency}").format(
-                space=active.space.name, currency=active.space.base_currency
-            ),
-            callback_data=SpaceCallback(action=SpaceAction.CURRENCY, space_id=active.space.id),
+        builder.row(
+            _button(
+                _("💱 Base currency of {space}: {currency}").format(
+                    space=active.space.name, currency=active.space.base_currency
+                ),
+                SpaceAction.CURRENCY,
+                active.space.id,
+            )
         )
-    builder.adjust(1)
-    lines += ["", _("New records go to the active space ✅. Tap a space to make it active.")]
+    builder.row(
+        _button(_(BTN_NEW_SPACE), SpaceAction.NEW, 0),
+        _button(_(BTN_ARCHIVED), SpaceAction.ARCHIVED, 0),
+    )
+    lines += [
+        "",
+        _("New records go to the active space ✅. Tap a space to make it active, ⚙️ for settings."),
+    ]
     return "\n".join(lines), builder.as_markup()
+
+
+def archived_view(views: list[SpaceView]) -> tuple[str, InlineKeyboardMarkup]:
+    builder = InlineKeyboardBuilder()
+    if not views:
+        text = _("🗄 You have no archived spaces.")
+    else:
+        lines = [_("🗄 <b>Archived spaces</b>"), ""]
+        for view in views:
+            lines.append(
+                f"▫️ <b>{escape(view.space.name)}</b> · {space_type_label(view.space.type)}"
+                f" · {role_label(view.role)}"
+            )
+            builder.row(
+                _button(f"{SETTINGS_ICON} {view.space.name}", SpaceAction.SETTINGS, view.space.id)
+            )
+        text = "\n".join(lines)
+    builder.row(back_button())
+    return text, builder.as_markup()
 
 
 def currency_picker(space: Space) -> tuple[str, InlineKeyboardMarkup]:
@@ -131,6 +172,13 @@ async def on_list_spaces(callback: CallbackQuery, user: User, session: AsyncSess
     await edit_callback_message(
         callback, *spaces_view(await SpaceService(session).list_for_user(user))
     )
+    await callback.answer()
+
+
+@router.callback_query(SpaceCallback.filter(F.action == SpaceAction.ARCHIVED))
+async def on_archived(callback: CallbackQuery, user: User, session: AsyncSession) -> None:
+    views = await SpaceService(session).list_for_user(user, only_archived=True)
+    await edit_callback_message(callback, *archived_view(views))
     await callback.answer()
 
 
