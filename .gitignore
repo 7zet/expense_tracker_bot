@@ -11,6 +11,9 @@ htmlcov/
 *.mo
 /models/
 data/stt_eval/audio/
+# Vision eval: real (anonymized) images and their expected results stay local
+data/vision_eval/*
+!data/vision_eval/README.md
 webapp/node_modules/
 webapp/dist/
 .DS_Store
