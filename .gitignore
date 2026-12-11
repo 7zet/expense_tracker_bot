@@ -10,7 +10,9 @@ coverage.xml
 htmlcov/
 *.mo
 /models/
-data/stt_eval/audio/
+# STT eval: real recordings and their transcripts stay local
+data/stt_eval/*
+!data/stt_eval/README.md
 # Vision eval: real (anonymized) images and their expected results stay local
 data/vision_eval/*
 !data/vision_eval/README.md

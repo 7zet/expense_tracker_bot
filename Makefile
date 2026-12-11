@@ -8,7 +8,7 @@ POT := $(LOCALES)/messages.pot
 BABEL_KEYWORDS := -k __ -k N_
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov shell psql i18n-extract i18n-update i18n-compile i18n-check i18n
+.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov test-stt shell psql i18n-extract i18n-update i18n-compile i18n-check i18n stt-models stt-benchmark
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -53,6 +53,19 @@ test: ## Run tests (integration tests need `make services`)
 
 test-cov: ## Tests with coverage report
 	$(UV) pytest --cov --cov-report=term-missing
+
+test-stt: ## Real-model STT tests (after `make stt-models`), inside the stt-tools image
+	$(COMPOSE) --profile tools run --rm -v ./tests:/app/tests:ro \
+		-v ./pyproject.toml:/app/pyproject.toml:ro stt-tools \
+		python -m pytest -m stt -p no:cacheprovider tests/stt
+
+stt-models: ## Download + convert the Uzbek STT models into the stt_models volume (args="--only primary")
+	$(COMPOSE) --profile tools build stt-tools
+	$(COMPOSE) --profile tools run --rm stt-tools python scripts/convert_stt_models.py $(args)
+	$(COMPOSE) restart worker-stt
+
+stt-benchmark: ## STT WER/CER + latency on data/stt_eval (args="--sweep -0.4,-0.6,-0.8")
+	$(COMPOSE) --profile tools run --rm stt-tools python scripts/benchmark_stt.py $(args)
 
 shell: ## Python shell inside the bot container
 	$(COMPOSE) exec bot python

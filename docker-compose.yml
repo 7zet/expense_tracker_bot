@@ -52,11 +52,25 @@ services:
     <<: *app
     build:
       context: .
-      target: runtime-stt
+      # stt-tools adds the transformers fallback (only needed if a model conversion failed).
+      target: ${STT_IMAGE_TARGET:-runtime-stt}
     image: expense-tracker-ai-stt:latest
     command: ["arq", "app.workers.stt.WorkerSettings"]
     volumes:
       - stt_models:/models
+
+  # One-off tools, never started by `up`: `make stt-models`, `make stt-benchmark`.
+  stt-tools:
+    build:
+      context: .
+      target: stt-tools
+    image: expense-tracker-ai-stt-tools:latest
+    profiles: ["tools"]
+    env_file: .env
+    restart: "no"
+    volumes:
+      - stt_models:/models
+      - ./data/stt_eval:/app/data/stt_eval:ro
 
   postgres:
     image: postgres:16-alpine
