@@ -99,8 +99,12 @@ services:
       timeout: 3s
       retries: 10
 
+  # Caddy + the built Mini App (Dockerfile target `caddy`: node build stage -> /srv/webapp).
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      target: caddy
+    image: expense-tracker-ai-caddy:latest
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:-localhost}

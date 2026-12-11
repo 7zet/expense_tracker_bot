@@ -8,7 +8,7 @@ POT := $(LOCALES)/messages.pot
 BABEL_KEYWORDS := -k __ -k N_
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov test-stt shell psql i18n-extract i18n-update i18n-compile i18n-check i18n stt-models stt-benchmark
+.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov test-stt shell psql i18n-extract i18n-update i18n-compile i18n-check i18n stt-models stt-benchmark webapp-install webapp-dev webapp-build webapp-lint webapp-test webapp-init-data
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -87,3 +87,26 @@ i18n-check: ## Fail if the .po catalogs are out of date with the template
 	$(UV) pybabel update -i $(POT) -d $(LOCALES) -D messages --no-fuzzy-matching --ignore-obsolete --ignore-pot-creation-date --check
 
 i18n: i18n-extract i18n-update ## Extract + update catalogs (then translate the new entries)
+
+WEBAPP := cd webapp &&
+
+webapp-install: ## Install Mini App dependencies (npm ci)
+	$(WEBAPP) npm ci --no-audit --no-fund
+
+webapp-dev: ## Mini App dev server on :5173 (proxies /api to :8100; see README)
+	$(WEBAPP) npm run dev
+
+webapp-build: ## Production build of the Mini App into webapp/dist
+	$(WEBAPP) npm run build
+
+webapp-lint: ## ESLint + TypeScript typecheck of the Mini App
+	$(WEBAPP) npm run lint
+	$(WEBAPP) npm run typecheck
+
+webapp-test: ## Vitest (formatting helpers, API client validation)
+	$(WEBAPP) npm test
+
+webapp-init-data: ## Signed mock initData for local Vite dev: make webapp-init-data tg=<telegram id>
+	@test -n "$(tg)" || (echo 'usage: make webapp-init-data tg=<telegram user id>' && exit 2)
+	@echo "VITE_DEV_INIT_DATA=$$($(UV) python scripts/dev_init_data.py --tg-id $(tg))" > webapp/.env.local
+	@echo "wrote webapp/.env.local (valid for WEBAPP_AUTH_MAX_AGE_SEC)"

@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
-# One Dockerfile, three targets:
+# One Dockerfile, four targets:
 #   runtime      -> bot, api, worker-jobs, migrate
+#   caddy        -> HTTPS reverse proxy + the built Mini App (webapp/, built in a node stage)
 #   runtime-stt  -> worker-stt (adds the `stt` dependency group + ffmpeg)
 #   stt-tools    -> one-off model conversion / STT benchmark (`make stt-models`, `make
 #                   stt-benchmark`): + `stt-convert` (CPU-only torch, transformers, ctranslate2,
@@ -71,3 +72,16 @@ COPY --chown=app:app app ./app
 COPY --chown=app:app scripts ./scripts
 USER app
 CMD ["python", "scripts/convert_stt_models.py"]
+
+# ---------------------------------------------------------------- webapp (Mini App) build
+FROM node:22-alpine AS webapp-build
+WORKDIR /webapp
+COPY webapp/package.json webapp/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY webapp/ ./
+RUN npm run build
+
+# ---------------------------------------------------------------- caddy (+ static Mini App)
+FROM caddy:2-alpine AS caddy
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=webapp-build /webapp/dist /srv/webapp

@@ -1,9 +1,16 @@
-# DOMAIN=localhost locally (self-signed), real domain in prod (automatic HTTPS).
+# DOMAIN=localhost locally (self-signed), a real domain in prod (automatic HTTPS), or `:80`
+# behind an HTTPS tunnel (cloudflared / ngrok terminate TLS) - see README "Mini App".
 {$DOMAIN} {
 	encode zstd gzip
 
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Mini App API (FastAPI routes live under /api; same origin as the webapp -> no CORS).
 	handle /api/* {
-		uri strip_prefix /api
 		reverse_proxy api:8000
 	}
 
@@ -11,8 +18,15 @@
 		reverse_proxy api:8000
 	}
 
-	# Mini App static files arrive in Phase 8.
+	# Mini App: the built React app. Hashed assets are cached forever, index.html never.
 	handle {
-		respond "Expense Tracker with AI" 200
+		root * /srv/webapp
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		header @pages Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'"
+		try_files {path} /index.html
+		file_server
 	}
 }

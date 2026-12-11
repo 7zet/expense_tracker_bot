@@ -18,6 +18,8 @@ data/vision_eval/*
 !data/vision_eval/README.md
 webapp/node_modules/
 webapp/dist/
+# local Mini App dev settings (signed mock initData) - never committed
+webapp/.env*.local
 .DS_Store
 .idea/
 
