@@ -2,7 +2,19 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    false,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -53,4 +65,38 @@ class Membership(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[Role] = mapped_column(str_enum(Role, "role"))
+    # Per-member switch for "X added a record" notifications in shared spaces.
+    notifications_muted: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     joined_at: Mapped[datetime] = created_at_column()
+
+
+class Invite(Base):
+    """An invite link `https://t.me/<bot>?start=inv_<token>` into a shared space."""
+
+    __tablename__ = "invites"
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - load server defaults (RETURNING)
+    __table_args__ = (
+        CheckConstraint("max_uses > 0", name="max_uses_positive"),
+        CheckConstraint("uses >= 0 AND uses <= max_uses", name="uses_in_range"),
+        CheckConstraint("role <> 'owner'", name="not_owner"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("spaces.id", ondelete="CASCADE"), index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    role: Mapped[Role] = mapped_column(str_enum(Role, "role"))
+    created_by: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    max_uses: Mapped[int] = mapped_column(Integer)
+    uses: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+    def __repr__(self) -> str:
+        return f"Invite(id={self.id}, space_id={self.space_id}, role={self.role})"
