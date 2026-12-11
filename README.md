@@ -26,7 +26,8 @@ make logs s=bot               # follow bot logs
 
 - Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`,
   send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
-  `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`), `/privacy`;
+  `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`), `/privacy`,
+  `/dashboard` (`/panel`, the Mini App — see [Mini App](#mini-app-dashboard));
   send a payment screenshot or a receipt photo (needs `GEMINI_API_KEY`); send a voice message or
   a video note (Uzbek: `make stt-models` once; English: `GROQ_API_KEY`); forward card
   notifications from a bank bot (`/howto_forward`)
@@ -171,6 +172,52 @@ length, job counters and the last error.
 
 Results on the project's own recordings will be added here (`make stt-benchmark`).
 
+## Mini App (dashboard)
+
+A Telegram Mini App (React + Vite + TypeScript in `webapp/`) opened from the bot's menu button or
+`/dashboard`: **Overview** (period totals, change vs the same span of the previous period, daily
+trend, budget progress once budgets exist, top places, expenses per member), **Categories**
+(donut + table, tap a row to see its records), **Records** (infinite list with category / member
+/ kind / date filters; tap to change category, space or note, or delete) and **Space** (settings
+and members, read-only — management stays in the bot). A space switcher sits on top; the UI
+language is the user's bot language, and the theme follows Telegram (light/dark).
+
+**How it fits together.** Caddy serves the built app as static files and proxies `/api/*` to
+FastAPI on the same origin (no CORS). Every API request carries `Authorization: tma <initData>`;
+the API checks Telegram's HMAC-SHA256 signature (secret = `HMAC_SHA256("WebAppData", BOT_TOKEN)`)
+and `auth_date` freshness (`WEBAPP_AUTH_MAX_AGE_SEC`, default 24 h) and only trusts the signed
+Telegram user id. Edits go through the same services and permission rules as the bot (viewer:
+read-only; member: own records; admin/owner: anyone's; only one's own records can move to another
+space). Money travels as integer minor units **in strings** (`"4500000"` = 45 000 so'm) and is
+formatted with BigInt — never floats. The API client is hand-written and validates every response
+with zod (`webapp/src/api/schemas.ts` mirrors `app/api/schemas.py`); the OpenAPI document is at
+`/api/openapi.json` (Swagger UI: `/api/docs`).
+
+**Opening it in Telegram needs a public HTTPS URL.** With `WEBAPP_URL` set to anything else (e.g.
+`https://localhost`) the bot logs `bot.webapp_not_configured`, resets the menu button and
+`/dashboard` replies "not set up yet". No @BotFather step is needed: the bot sets the menu button
+itself at startup (`setChatMenuButton`).
+
+- **Production:** point a domain's A/AAAA record at the server, set `DOMAIN=expense.example.com`,
+  `WEBAPP_URL=https://expense.example.com`, `API_BASE_URL=https://expense.example.com/api`, then
+  `make up-prod` (Caddy gets a Let's Encrypt certificate automatically; ports 80/443 open).
+- **Local testing from your phone (tunnel):** the tunnel terminates TLS, so Caddy serves plain HTTP:
+  ```bash
+  # .env: DOMAIN=:80
+  make up
+  cloudflared tunnel --url http://localhost:8180      # or: ngrok http 8180
+  # .env: WEBAPP_URL=https://<printed>.trycloudflare.com
+  make up                                               # restarts the bot with the new URL
+  ```
+  Quick tunnels get a new URL on every start — update `WEBAPP_URL` and restart the bot.
+- **UI development in a browser:** `make webapp-install`, then
+  `make webapp-init-data tg=<your Telegram id>` (writes a signed mock initData into
+  `webapp/.env.local`, git-ignored; you must have pressed /start in the bot) and `make webapp-dev`
+  → <http://localhost:5173> (Vite proxies `/api` to the API container on :8100). The mock is used
+  only by the Vite dev server: production builds drop that code path, and `vite build` refuses to
+  run while `VITE_DEV_INIT_DATA` is set.
+- Checks: `make webapp-lint webapp-test webapp-build` (also in CI).
+
 ## Privacy
 
 `/privacy` (uz + en) tells users the same:
@@ -187,6 +234,8 @@ Results on the project's own recordings will be added here (`make stt-benchmark`
   that the local fast path can't parse, together with the names of the user's spaces and
   categories. **On the Gemini free tier Google may use submitted
   data to improve its products.** Simple `<what> <amount>` messages never leave the server.
+- **Mini App:** the dashboard talks only to this server (no analytics, no third-party requests
+  except Telegram's own `telegram-web-app.js`). It shows the same data as the bot.
 - **Exchange rates** are fetched from the CBU (and Frankfurter); no personal data is sent.
 - **Voice:** Uzbek is transcribed on our own server with open-source models (sent to Groq only
   when the local models are unavailable and `GROQ_API_KEY` is set); English is transcribed by
@@ -213,10 +262,11 @@ Results on the project's own recordings will be added here (`make stt-benchmark`
 
 ## Architecture (so far)
 
-Layered, dependencies point inward: `bot → services → repositories → models`, with pure rules in
+Layered, dependencies point inward: `bot / api / workers → services → repositories → models`,
+with pure rules in
 `app/domain` (money in minor units, role/permission matrix, enums). Handlers contain no SQL or
-business logic; services check permissions and flush, and the bot's DB middleware owns the
-transaction (commit on success, rollback on error).
+business logic; services check permissions and flush, and the bot's DB middleware (or the API
+route, for writes) owns the transaction (commit on success, rollback on error).
 
 ## License
 
