@@ -66,6 +66,9 @@ class UserService:
             await self.session.flush()
         return user, created
 
+    async def get_by_tg_id(self, tg_id: int) -> User | None:
+        return await self.users.get_by_tg_id(tg_id)
+
     async def set_language(self, user: User, language: Language) -> User:
         user.language = language
         await self.session.flush()

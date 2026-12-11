@@ -19,6 +19,12 @@ class CategoryRepository(Repository):
     async def get(self, category_id: int) -> Category | None:
         return await self.session.get(Category, category_id)
 
+    async def list_by_ids(self, category_ids: Iterable[int]) -> Sequence[Category]:
+        ids = list(category_ids)
+        if not ids:
+            return []
+        return (await self.session.scalars(select(Category).where(Category.id.in_(ids)))).all()
+
     async def list_for_spaces(self, space_ids: Iterable[int]) -> Sequence[Category]:
         ids = list(space_ids)
         if not ids:

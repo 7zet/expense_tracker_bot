@@ -7,14 +7,23 @@ out of the sums and counted separately, so the totals never mix currencies.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import SpaceType, TransactionKind
-from app.domain.periods import Period, PeriodRange, current_and_previous, percent_change
+from app.domain.periods import (
+    Period,
+    PeriodRange,
+    current_and_previous,
+    day_range,
+    days_between,
+    percent_change,
+    preceding_range,
+)
 from app.domain.permissions import Action, ensure_allowed
 from app.models import Category, Space, User
 from app.repositories import (
@@ -25,7 +34,7 @@ from app.repositories import (
     UserRepository,
 )
 from app.services.drafts import Clock, user_tz, utcnow
-from app.services.errors import NotFoundError
+from app.services.errors import InvalidInputError, NotFoundError
 from app.services.spaces import SpaceService
 
 TOP_MERCHANTS: Final = 5
@@ -46,8 +55,15 @@ class MemberLine:
 
 
 @dataclass(frozen=True, slots=True)
+class DayLine:
+    day: date
+    expense_minor: int
+    income_minor: int
+
+
+@dataclass(frozen=True, slots=True)
 class Report:
-    period: Period
+    period: Period | None  # None: a custom date range (Mini App)
     space: Space
     current: PeriodRange
     previous: PeriodRange
@@ -113,16 +129,51 @@ class ReportService:
         users = {u.id: u for u in await self.users.list_by_ids([t.user_id for t in totals])}
         return [MemberLine(users.get(t.user_id), t.total_minor, t.count) for t in totals]
 
-    async def build(self, user: User, period: Period, *, space_id: int | None = None) -> Report:
-        """Report for `space_id` (default: the active space), in the user's time zone."""
+    async def _space(self, user: User, space_id: int | None) -> Space:
         target = space_id or user.active_space_id
         if target is None:
             raise NotFoundError("no active space")
         space, role = await self.spaces.get_for_member(user, target)
         ensure_allowed(role, Action.VIEW_SPACE, space.type)
+        return space
 
+    async def build(self, user: User, period: Period, *, space_id: int | None = None) -> Report:
+        """Report for `space_id` (default: the active space), in the user's time zone."""
+        space = await self._space(user, space_id)
         now_local = self.clock().astimezone(user_tz(user))
         current, previous = current_and_previous(period, now_local)
+        return await self._compose(space, period, current, previous)
+
+    async def build_range(
+        self, user: User, first: date, last: date, *, space_id: int | None = None
+    ) -> Report:
+        """Report for local days `first`..`last` (inclusive), compared with the span of the
+        same length right before it."""
+        space = await self._space(user, space_id)
+        try:
+            current = day_range(first, last, user_tz(user))
+        except ValueError as exc:
+            raise InvalidInputError("date range") from exc
+        return await self._compose(space, None, current, preceding_range(current))
+
+    async def daily(self, report: Report, tz: ZoneInfo) -> list[DayLine]:
+        """Expense/income per local day of the report's range (days without records = 0)."""
+        totals = await self.transactions.daily_totals(
+            report.space.id, report.current.start, report.current.end, str(tz)
+        )
+        expense: dict[date, int] = {}
+        income: dict[date, int] = {}
+        for t in totals:
+            target = expense if t.kind is TransactionKind.EXPENSE else income
+            target[t.day] = target.get(t.day, 0) + t.total_minor
+        return [
+            DayLine(day, expense.get(day, 0), income.get(day, 0))
+            for day in days_between(report.current.start, report.current.end, tz)
+        ]
+
+    async def _compose(
+        self, space: Space, period: Period | None, current: PeriodRange, previous: PeriodRange
+    ) -> Report:
         totals = await self.transactions.totals_by_category(space.id, current.start, current.end)
         prev_totals = await self.transactions.totals_by_category(
             space.id, previous.start, previous.end

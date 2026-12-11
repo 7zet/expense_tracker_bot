@@ -5,11 +5,13 @@ from app.repositories.fx import FxRateRepository
 from app.repositories.spaces import InviteRepository, MembershipRepository, SpaceRepository
 from app.repositories.transactions import (
     CategoryTotal,
+    DayTotal,
     DraftRepository,
     MemberTotal,
     MerchantTotal,
     RawInputRepository,
     SpaceHintRepository,
+    TransactionFilter,
     TransactionRepository,
 )
 from app.repositories.users import UserRepository
@@ -17,6 +19,7 @@ from app.repositories.users import UserRepository
 __all__ = [
     "CategoryRepository",
     "CategoryTotal",
+    "DayTotal",
     "DraftRepository",
     "FxRateRepository",
     "InviteRepository",
@@ -26,6 +29,7 @@ __all__ = [
     "RawInputRepository",
     "SpaceHintRepository",
     "SpaceRepository",
+    "TransactionFilter",
     "TransactionRepository",
     "UserRepository",
 ]

@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     # --- web
     webapp_url: str = ""
     api_base_url: str = ""
+    # Mini App initData older than this is rejected (Telegram signs it when the app opens).
+    webapp_auth_max_age_sec: int = Field(default=86_400, ge=60)
 
     # --- AI
     ai_features_enabled: bool = True

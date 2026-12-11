@@ -224,7 +224,8 @@ def _delta(value: Decimal | None) -> str:
 
 
 def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
-    title = _(_PERIOD_TITLES[report.period])
+    period = report.period or Period.MONTH  # custom date ranges exist only in the Mini App API
+    title = _(_PERIOD_TITLES[period])
     start = format_date(report.current.start, tz)
     end = format_date(report.current.end, tz)
     span = start if start == end else f"{start} – {end}"
@@ -246,7 +247,7 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
         + _delta(report.income_delta_pct)
     )
     if report.expense_delta_pct is not None or report.income_delta_pct is not None:
-        lines.append(f"<i>{_(_PERIOD_COMPARISON[report.period])}</i>")
+        lines.append(f"<i>{_(_PERIOD_COMPARISON[period])}</i>")
 
     if report.expenses:
         lines += ["", _("<b>Expenses by category</b>")]

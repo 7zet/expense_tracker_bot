@@ -18,7 +18,7 @@ from app.domain.permissions import (
     ensure_allowed,
 )
 from app.domain.spaces import normalize_description, normalize_space_name
-from app.models import Membership, Space, User
+from app.models import Category, Membership, Space, User
 from app.repositories import (
     DraftRepository,
     MembershipRepository,
@@ -142,6 +142,18 @@ class SpaceService:
         if membership is None or space is None:
             raise NotFoundError(f"space {space_id} not found for user {user.id}")
         return space, membership.role
+
+    async def list_categories(
+        self, user: User, space_id: int, *, include_archived: bool = False
+    ) -> list[Category]:
+        """Categories of a space the user is a member of (any role may look)."""
+        space, role = await self.get_for_member(user, space_id)
+        ensure_allowed(role, Action.VIEW_SPACE, space.type)
+        return list(
+            await self.categories.categories.list_for_space(
+                space.id, include_archived=include_archived
+            )
+        )
 
     async def get_active(self, user: User) -> Space | None:
         if user.active_space_id is None:

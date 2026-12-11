@@ -5,11 +5,15 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.domain.periods import (
+    MAX_RANGE_DAYS,
     Period,
     current_and_previous,
+    day_range,
+    days_between,
     parse_user_date,
     percent_change,
     period_start,
+    preceding_range,
 )
 
 TZ = ZoneInfo("Asia/Tashkent")
@@ -104,3 +108,26 @@ TODAY = date(2026, 12, 10)
 )
 def test_parse_user_date(text: str, expected: date | None) -> None:
     assert parse_user_date(text, TODAY) == expected
+
+
+# --------------------------------------------------------------------------- custom ranges
+def test_day_range_and_preceding() -> None:
+    tz = TZ
+    rng = day_range(date(2026, 3, 1), date(2026, 3, 31), tz)
+    assert rng.start.isoformat() == "2026-03-01T00:00:00+05:00"
+    assert rng.end.isoformat() == "2026-04-01T00:00:00+05:00"
+    prev = preceding_range(rng)
+    assert prev.end == rng.start
+    assert prev.start.isoformat() == "2026-01-29T00:00:00+05:00"
+    days = days_between(rng.start, rng.end, tz)
+    assert len(days) == 31
+    assert (days[0], days[-1]) == (date(2026, 3, 1), date(2026, 3, 31))
+    # A range ending mid-day still includes that day; an empty one has its start day only.
+    noon = rng.start.replace(hour=12)
+    assert days_between(rng.start, noon, tz) == [date(2026, 3, 1)]
+    assert days_between(rng.start, rng.start, tz) == [date(2026, 3, 1)]
+
+    with pytest.raises(ValueError, match="before"):
+        day_range(date(2026, 3, 2), date(2026, 3, 1), tz)
+    with pytest.raises(ValueError, match="at most"):
+        day_range(date(2025, 1, 1), date(2025, 1, 1) + timedelta(days=MAX_RANGE_DAYS), tz)

@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Final
+from zoneinfo import ZoneInfo
 
 
 class Period(StrEnum):
@@ -64,6 +65,33 @@ def current_and_previous(period: Period, now_local: datetime) -> tuple[PeriodRan
     elapsed = now_local - start
     prev_end = min(prev_start + elapsed, start)
     return PeriodRange(start, now_local), PeriodRange(prev_start, prev_end)
+
+
+# Longest custom range a report may cover (Mini App date filter).
+MAX_RANGE_DAYS: Final = 366
+
+
+def day_range(first: date, last: date, tz: ZoneInfo) -> PeriodRange:
+    """[local midnight of `first`, local midnight after `last`) as aware datetimes."""
+    if last < first:
+        raise ValueError("last day is before the first day")
+    if (last - first).days + 1 > MAX_RANGE_DAYS:
+        raise ValueError(f"a range may cover at most {MAX_RANGE_DAYS} days")
+    start = datetime(first.year, first.month, first.day, tzinfo=tz)
+    after = last + timedelta(days=1)
+    return PeriodRange(start, datetime(after.year, after.month, after.day, tzinfo=tz))
+
+
+def preceding_range(current: PeriodRange) -> PeriodRange:
+    """The span of the same length right before `current` (comparison for custom ranges)."""
+    return PeriodRange(current.start - (current.end - current.start), current.start)
+
+
+def days_between(start: datetime, end: datetime, tz: ZoneInfo) -> list[date]:
+    """Local calendar days touched by [start, end) — the x axis of a daily trend."""
+    first = start.astimezone(tz).date()
+    last = (end - timedelta(microseconds=1)).astimezone(tz).date() if end > start else first
+    return [first + timedelta(days=i) for i in range((last - first).days + 1)]
 
 
 def percent_change(current: int, previous: int) -> Decimal | None:

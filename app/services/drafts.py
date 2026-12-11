@@ -117,14 +117,14 @@ class DraftService:
         """Spaces where the user may add records (the "📂 Space" button lists only these)."""
         return writable(await self.spaces.list_for_user(user))
 
-    async def _writable_space(self, user: User, space_id: int) -> tuple[Space, Role]:
+    async def writable_space(self, user: User, space_id: int) -> tuple[Space, Role]:
         space, role = await self.spaces.get_for_member(user, space_id)
         ensure_allowed(role, Action.ADD_RECORD, space.type)
         if space.is_archived:
             raise SpaceArchivedError(f"space {space_id} is archived")
         return space, role
 
-    async def _category_in_space(
+    async def category_in_space(
         self, category_id: int | None, space_id: int, kind: TransactionKind | None = None
     ) -> Category | None:
         """The category if it is usable in `space_id`; else the same-named one there; else None."""
@@ -222,8 +222,8 @@ class DraftService:
         raw_input_id: int | None = None,
         transcript: str | None = None,
     ) -> DraftView:
-        await self._writable_space(user, space_id)
-        category = await self._category_in_space(parsed.category_id, space_id, parsed.kind)
+        await self.writable_space(user, space_id)
+        category = await self.category_in_space(parsed.category_id, space_id, parsed.kind)
         confidence = parsed.confidence
         if category is None and confidence.category:
             confidence = confidence.model_copy(update={"category": 0.0})
@@ -292,8 +292,8 @@ class DraftService:
 
     async def set_space(self, user: User, draft_id: int, space_id: int) -> DraftView:
         draft, payload = await self._get_pending(user, draft_id)
-        await self._writable_space(user, space_id)
-        category = await self._category_in_space(payload.category_id, space_id)
+        await self.writable_space(user, space_id)
+        category = await self.category_in_space(payload.category_id, space_id)
         confidence = payload.confidence.model_copy(update={"space": 1.0})
         return await self._update(
             draft,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import Select, and_, delete, func, or_, select, update
@@ -108,6 +108,26 @@ class MemberTotal:
     user_id: int
     total_minor: int
     count: int
+
+
+@dataclass(frozen=True, slots=True)
+class DayTotal:
+    day: date  # local calendar day (in the time zone the query was asked for)
+    kind: TransactionKind
+    total_minor: int
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionFilter:
+    """Filters of the Mini App transaction list. `before` = keyset cursor (occurred_at, id)."""
+
+    space_ids: Sequence[int]
+    category_id: int | None = None
+    created_by: int | None = None
+    kind: TransactionKind | None = None
+    start: datetime | None = None
+    end: datetime | None = None
+    before: tuple[datetime, int] | None = None
 
 
 class TransactionRepository(Repository):
@@ -222,6 +242,49 @@ class TransactionRepository(Repository):
             Transaction.base_amount_minor.is_(None)
         )
         return int((await self.session.execute(stmt)).scalar_one())
+
+    async def daily_totals(
+        self, space_id: int, start: datetime, end: datetime, tz_name: str
+    ) -> list[DayTotal]:
+        """Sums per local day and kind (base currency; pending FX rows excluded)."""
+        day = func.date(func.timezone(tz_name, Transaction.occurred_at))
+        stmt = self._in_range(
+            select(day, Transaction.kind, func.sum(Transaction.base_amount_minor)),
+            space_id,
+            start,
+            end,
+        ).where(Transaction.base_amount_minor.is_not(None))
+        stmt = stmt.group_by(day, Transaction.kind).order_by(day)
+        rows = (await self.session.execute(stmt)).all()
+        return [DayTotal(r[0], r[1], int(r[2] or 0)) for r in rows]
+
+    async def list_filtered(self, flt: TransactionFilter, limit: int) -> Sequence[Transaction]:
+        """Live records, newest first (keyset pagination on occurred_at, id)."""
+        if not flt.space_ids:
+            return []
+        stmt = select(Transaction).where(
+            Transaction.space_id.in_(list(flt.space_ids)), Transaction.deleted_at.is_(None)
+        )
+        if flt.category_id is not None:
+            stmt = stmt.where(Transaction.category_id == flt.category_id)
+        if flt.created_by is not None:
+            stmt = stmt.where(Transaction.created_by == flt.created_by)
+        if flt.kind is not None:
+            stmt = stmt.where(Transaction.kind == flt.kind)
+        if flt.start is not None:
+            stmt = stmt.where(Transaction.occurred_at >= flt.start)
+        if flt.end is not None:
+            stmt = stmt.where(Transaction.occurred_at < flt.end)
+        if flt.before is not None:
+            moment, last_id = flt.before
+            stmt = stmt.where(
+                or_(
+                    Transaction.occurred_at < moment,
+                    and_(Transaction.occurred_at == moment, Transaction.id < last_id),
+                )
+            )
+        stmt = stmt.order_by(Transaction.occurred_at.desc(), Transaction.id.desc()).limit(limit)
+        return (await self.session.scalars(stmt)).all()
 
 
 class SpaceHintRepository(Repository):

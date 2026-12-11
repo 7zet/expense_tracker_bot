@@ -14,6 +14,6 @@ async def test_health_returns_ok() -> None:
 async def test_openapi_schema_is_served() -> None:
     app = create_app()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.get("/openapi.json")
+        response = await client.get("/api/openapi.json")
     assert response.status_code == 200
     assert "/health" in response.json()["paths"]

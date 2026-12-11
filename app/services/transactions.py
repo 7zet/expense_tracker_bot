@@ -10,14 +10,16 @@ rate date and source are stored and never recomputed. Exceptions:
 
 from __future__ import annotations
 
+import base64
+import binascii
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.domain.enums import DraftStatus, Role, SpaceType
+from app.domain.enums import DraftStatus, Role, SpaceType, TransactionKind
 from app.domain.fx import fx_day
 from app.domain.merchant import merchant_normalize
 from app.domain.money import Money, to_minor
@@ -32,6 +34,7 @@ from app.repositories import (
     CategoryRepository,
     DraftRepository,
     SpaceHintRepository,
+    TransactionFilter,
     TransactionRepository,
     UserRepository,
 )
@@ -44,7 +47,12 @@ from app.services.drafts import (
     user_tz,
     utcnow,
 )
-from app.services.errors import NotFoundError, SpaceArchivedError, UndoExpiredError
+from app.services.errors import (
+    InvalidInputError,
+    NotFoundError,
+    SpaceArchivedError,
+    UndoExpiredError,
+)
 from app.services.fx import (
     Conversion,
     FxQuote,
@@ -56,6 +64,7 @@ from app.services.spaces import SpaceService
 
 RECENT_LIMIT: Final = 10
 BACKFILL_BATCH: Final = 500
+PAGE_LIMIT_MAX: Final = 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +79,13 @@ class TransactionView:
     @property
     def id(self) -> int:
         return self.transaction.id
+
+    def can_modify(self, user_id: int, *, delete: bool = False) -> bool:
+        """May `user_id` (whose role in the space is `self.role`) edit / delete this record?"""
+        if self.space.is_archived:
+            return False
+        is_own = self.transaction.created_by == user_id
+        return can_modify_record(self.role, is_own=is_own, delete=delete)
 
     @property
     def rate_pending(self) -> bool:
@@ -95,6 +111,42 @@ class TransactionView:
             stale=t.fx_stale,
         )
         return Conversion(t.base_amount_minor, self.space.base_currency, quote)
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionQuery:
+    """Mini App list filters. Dates are local calendar days of the acting user (inclusive)."""
+
+    space_id: int | None = None  # None: every space the user is a member of
+    category_id: int | None = None
+    member_id: int | None = None
+    kind: TransactionKind | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionPage:
+    items: list[TransactionView]
+    next_cursor: str | None
+
+
+def encode_cursor(transaction: Transaction) -> str:
+    raw = f"{transaction.occurred_at.astimezone(UTC).isoformat()}|{transaction.id}"
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[datetime, int]:
+    """Opaque keyset cursor → (occurred_at, id). Raises InvalidInputError."""
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        moment, _, last_id = raw.partition("|")
+        parsed = datetime.fromisoformat(moment)
+        if parsed.tzinfo is None:
+            raise ValueError("naive cursor")
+        return parsed, int(last_id)
+    except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
+        raise InvalidInputError("cursor") from exc
 
 
 @dataclass(frozen=True, slots=True)
@@ -350,3 +402,98 @@ class TransactionService:
             )
             for t in rows
         ]
+
+    async def list_page(
+        self, user: User, query: TransactionQuery, *, cursor: str | None = None, limit: int = 30
+    ) -> TransactionPage:
+        """Filtered records across the user's spaces, newest first (keyset pagination)."""
+        limit = max(1, min(limit, PAGE_LIMIT_MAX))
+        if query.space_id is not None:
+            space, role = await self.spaces.get_for_member(user, query.space_id)
+            ensure_allowed(role, Action.VIEW_SPACE, space.type)
+            spaces = {space.id: (space, role)}
+        else:
+            spaces = {
+                v.space.id: (v.space, v.role)
+                for v in await self.spaces.list_for_user(user, include_archived=True)
+            }
+        tz = user_tz(user)
+        try:
+            start = (
+                datetime.combine(query.date_from, datetime.min.time(), tzinfo=tz)
+                if query.date_from
+                else None
+            )
+            end = (
+                datetime.combine(query.date_to + timedelta(days=1), datetime.min.time(), tzinfo=tz)
+                if query.date_to
+                else None
+            )
+        except OverflowError as exc:
+            raise InvalidInputError("date") from exc
+        rows = await self.transactions.list_filtered(
+            TransactionFilter(
+                space_ids=sorted(spaces),
+                category_id=query.category_id,
+                created_by=query.member_id,
+                kind=query.kind,
+                start=start,
+                end=end,
+                before=decode_cursor(cursor) if cursor else None,
+            ),
+            limit + 1,
+        )
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        category_ids = sorted({t.category_id for t in rows if t.category_id})
+        categories = {
+            c.id: c
+            for c in await self.categories.list_by_ids(category_ids)  # incl. archived ones
+        }
+        # Who added a record is shown in shared spaces only (CLAUDE.md §2.1).
+        shared = {
+            sid for sid, (space, _role) in spaces.items() if space.type is not SpaceType.PERSONAL
+        }
+        authors = {
+            u.id: u
+            for u in await self.users.list_by_ids(
+                sorted({t.created_by for t in rows if t.space_id in shared})
+            )
+        }
+        items = [
+            TransactionView(
+                t,
+                spaces[t.space_id][0],
+                categories.get(t.category_id or 0),
+                spaces[t.space_id][1],
+                authors.get(t.created_by) if t.space_id in shared else None,
+            )
+            for t in rows
+        ]
+        next_cursor = encode_cursor(rows[-1]) if has_more and rows else None
+        return TransactionPage(items, next_cursor)
+
+    async def move_to_space(
+        self, user: User, transaction_id: int, space_id: int
+    ) -> TransactionView:
+        """Move one's **own** record to another writable space.
+
+        The category is re-mapped by name + kind (ids are per space) and the FX snapshot is
+        retaken in the new space's base currency. Someone else's record never leaves its space:
+        admins may fix its category / note, but not take it away from the other members.
+        """
+        view = await self._get_modifiable(user, transaction_id)
+        if view.space.id == space_id:
+            return view
+        if view.transaction.created_by != user.id:
+            raise PermissionDeniedError(view.role, Action.EDIT_ANY_RECORD, view.space.type)
+        target, role = await self.drafts.writable_space(user, space_id)
+        category = await self.drafts.category_in_space(
+            view.transaction.category_id, target.id, view.transaction.kind
+        )
+        view.transaction.space_id = target.id
+        view.transaction.category_id = category.id if category else None
+        await self.apply_fx(view.transaction, target.base_currency)
+        await self.session.flush()
+        await self.session.refresh(view.transaction)
+        return TransactionView(view.transaction, target, category, role, self._author(target, user))
