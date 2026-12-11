@@ -49,7 +49,11 @@ class Draft(Base):
 
     __tablename__ = "drafts"
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 - load server defaults (RETURNING)
-    __table_args__ = (Index("ix_drafts_status_expires_at", "status", "expires_at"),)
+    __table_args__ = (
+        Index("ix_drafts_status_expires_at", "status", "expires_at"),
+        Index("ix_drafts_user_id_dedup_hash", "user_id", "dedup_hash"),
+        Index("ix_drafts_user_id_batch_id", "user_id", "batch_id"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -71,6 +75,10 @@ class Draft(Base):
         BigInteger, ForeignKey("transactions.id", ondelete="SET NULL")
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Forwarded notifications: sha256(user id + normalized sanitized text) — duplicate guard.
+    dedup_hash: Mapped[str | None] = mapped_column(String(64))
+    # Forwarded in a burst: drafts shown together on one summary card ("Save all").
+    batch_id: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = created_at_column()
 
 

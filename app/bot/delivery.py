@@ -104,19 +104,22 @@ async def deliver_draft_cards(
     user: User,
     session: AsyncSession,
     fx: FxContext | None,
+    *,
+    header: bool = True,
 ) -> None:
     """One confirmation card per draft. A placeholder becomes the first message shown (the
-    "found N records" header when there are several cards, else the card itself)."""
+    "found N records" header when there are several cards, else the card itself).
+    `header=False` skips that header (the caller has already said what follows)."""
     # Not via app.bot.routers.common: importing the routers package from here would be circular.
     language, tz, now = user.language, user_tz(user), utcnow()
     drafts = DraftService(session, fx=fx.service(session) if fx is not None else None)
     pending = list(views)
-    if len(pending) > 1:
-        header = _("I found {count} records — please confirm each one:").format(count=len(pending))
+    if header and len(pending) > 1:
+        title = _("I found {count} records — please confirm each one:").format(count=len(pending))
         if target.has_placeholder:
-            await target.replace_placeholder(header, None)
+            await target.replace_placeholder(title, None)
         else:
-            await target.send(header, None)
+            await target.send(title, None)
     for index, view in enumerate(pending):
         text = draft_card(view, language, tz, now)
         markup = draft_keyboard(view.id)

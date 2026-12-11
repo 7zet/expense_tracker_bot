@@ -10,9 +10,11 @@ from aiogram.utils.i18n import gettext as _
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.bot.callbacks import (
+    BatchAction,
     DraftAction,
     DraftCallback,
     DraftPickCallback,
+    ForwardBatchCallback,
     PickKind,
     TxAction,
     TxCallback,
@@ -177,4 +179,22 @@ def tx_category_picker(
             text=_(BTN_BACK), callback_data=TxCallback(action=TxAction.BACK, tx_id=tx_id).pack()
         )
     )
+    return b.as_markup()
+
+
+BTN_SAVE_ALL: Final = N_("✅ Save all")
+BTN_REVIEW: Final = N_("👀 Review one by one")
+
+
+def batch_keyboard(batch_id: str) -> InlineKeyboardMarkup:
+    b = InlineKeyboardBuilder()
+    b.button(
+        text=_(BTN_SAVE_ALL),
+        callback_data=ForwardBatchCallback(action=BatchAction.SAVE_ALL, batch_id=batch_id),
+    )
+    b.button(
+        text=_(BTN_REVIEW),
+        callback_data=ForwardBatchCallback(action=BatchAction.REVIEW, batch_id=batch_id),
+    )
+    b.adjust(1, 1)
     return b.as_markup()

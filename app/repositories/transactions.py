@@ -34,6 +34,37 @@ class DraftRepository(Repository):
             await self.session.scalars(select(Draft).where(Draft.transaction_id == transaction_id))
         ).first()
 
+    async def find_by_dedup_hash(self, user_id: int, dedup_hash: str) -> list[Draft]:
+        """Drafts of earlier forwards of the same notification, newest first."""
+        stmt = (
+            select(Draft)
+            .where(Draft.user_id == user_id, Draft.dedup_hash == dedup_hash)
+            .order_by(Draft.id.desc())
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def lock_dedup_hash(self, dedup_hash: str) -> None:
+        """Serialize concurrent forwards of the same notification until the transaction ends
+        (a burst can deliver two copies at once; the second waits and then sees the first)."""
+        key = int.from_bytes(bytes.fromhex(dedup_hash[:16]), "big", signed=True)
+        await self.session.execute(select(func.pg_advisory_xact_lock(key)))
+
+    async def list_batch(self, user_id: int, batch_id: str) -> list[Draft]:
+        stmt = (
+            select(Draft)
+            .where(Draft.user_id == user_id, Draft.batch_id == batch_id)
+            .order_by(Draft.id)
+        )
+        return list((await self.session.scalars(stmt)).all())
+
+    async def set_batch(self, user_id: int, draft_ids: Sequence[int], batch_id: str) -> None:
+        await self.session.execute(
+            update(Draft)
+            .where(Draft.user_id == user_id, Draft.id.in_(list(draft_ids)))
+            .values(batch_id=batch_id)
+            .execution_options(synchronize_session=False)
+        )
+
     async def cancel_pending_for_space(self, space_id: int) -> int:
         """Close pending drafts that target `space_id` (before the space is deleted)."""
         result = await self.session.execute(

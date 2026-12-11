@@ -151,3 +151,15 @@ class TxCallback(CallbackData, prefix="t"):
 class TxCategoryCallback(CallbackData, prefix="tc"):
     tx_id: int
     category_id: int
+
+
+class BatchAction(StrEnum):
+    SAVE_ALL = "save"
+    REVIEW = "review"
+
+
+class ForwardBatchCallback(CallbackData, prefix="fb"):
+    """Summary card of a burst of forwarded notifications (`batch_id`: 12 URL-safe chars)."""
+
+    action: BatchAction
+    batch_id: str

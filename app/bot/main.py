@@ -16,7 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ai.factory import create_ai_parser
 from app.ai.parser import AIParser
+from app.bank_parsers import BankParserRegistry, default_registry
 from app.bot.commands import set_bot_commands
+from app.bot.forward_batch import ForwardBatcher, ForwardDelivery
 from app.bot.i18n import create_i18n
 from app.bot.middlewares import DbSessionMiddleware, UserLocaleMiddleware, UserMiddleware
 from app.bot.routers import build_root_router
@@ -38,14 +40,18 @@ def create_dispatcher(
     ai_parser: AIParser | None = None,
     fx: FxContext | None = None,
     voice_input: VoiceInput | None = None,
+    forward_batcher: ForwardBatcher | None = None,
+    bank_parsers: BankParserRegistry | None = None,
 ) -> Dispatcher:
-    # `ai_parser`, `fx` and `voice_input` are injected into handlers as keyword arguments
-    # (workflow data).
+    # `ai_parser`, `fx`, `voice_input`, `forward_batcher` and `bank_parsers` are injected into
+    # handlers as keyword arguments (workflow data).
     dp = Dispatcher(
         storage=storage,
         ai_parser=ai_parser or AIParser(None, None),
         fx=fx,
         voice_input=voice_input,
+        forward_batcher=forward_batcher,
+        bank_parsers=bank_parsers or default_registry(),
     )
     # Order matters: session → user (needs session) → locale (needs user).
     dp.update.outer_middleware(DbSessionMiddleware(session_factory))
@@ -82,8 +88,19 @@ async def main() -> None:
         limiter=voice_rate_limiter(settings, redis),
         redis=stt_pool,
     )
+    session_factory = create_session_factory(engine)
+    # Bursts of forwarded notifications → one summary card (0 = cards right away).
+    forward_batcher = (
+        ForwardBatcher(
+            redis,
+            window_sec=settings.forward_batch_window_sec,
+            deliver=ForwardDelivery(bot, session_factory, i18n, fx),
+        )
+        if settings.forward_batch_window_sec > 0
+        else None
+    )
     dp = create_dispatcher(
-        storage, create_session_factory(engine), i18n, ai_parser, fx, voice_input
+        storage, session_factory, i18n, ai_parser, fx, voice_input, forward_batcher
     )
 
     log.info("bot.starting", env=settings.app_env.value, locales=list(i18n.available_locales))
@@ -103,6 +120,8 @@ async def main() -> None:
         log.info("bot.commands_registered", languages=[code or "default" for code in languages])
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
+        if forward_batcher is not None:
+            await forward_batcher.drain()  # deliver cards of a burst that is still collecting
         await storage.close()
         await stt_pool.aclose()
         await http.aclose()

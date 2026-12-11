@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 20:40+0500\n"
+"POT-Creation-Date: 2026-12-11 21:39+0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -35,10 +35,11 @@ msgstr ""
 
 msgid ""
 "<b>External services</b>\n"
-"• <b>Google Gemini</b> reads photos (with captions) and messages that are"
-" not in the simple <i>what</i> + <i>amount</i> format, together with the "
-"names of your spaces and categories. On the Gemini free tier Google may "
-"use submitted data to improve its products.\n"
+"• <b>Google Gemini</b> reads photos (with captions), forwarded "
+"notifications in formats I don't know yet and messages that are not in "
+"the simple <i>what</i> + <i>amount</i> format, together with the names of"
+" your spaces and categories. On the Gemini free tier Google may use "
+"submitted data to improve its products.\n"
 "• Simple messages like <i>taksi 25k</i> are understood on our server, "
 "without any AI service.\n"
 "• Exchange rates come from the Central Bank of Uzbekistan; no personal "
@@ -47,6 +48,29 @@ msgid ""
 "with open-source speech models (only if those are not available, they go "
 "to Groq). English voice messages are transcribed by <b>Groq</b>. The "
 "transcript is then read like a text message."
+msgstr ""
+
+msgid ""
+"<b>Forwarded bank notifications</b>\n"
+"Card numbers are masked right away — only the last 4 digits are kept — "
+"and balances are removed, before anything is stored, checked for "
+"duplicates or sent anywhere. Notification formats I know are read on our "
+"server; other formats are read by Google Gemini."
+msgstr ""
+
+msgid ""
+"<b>From SMS</b>\n"
+"Copy the SMS text and send it here, or use an app that forwards SMS to "
+"Telegram and forward its message to me."
+msgstr ""
+
+msgid ""
+"<b>From a bank or card bot in Telegram</b>\n"
+"1. Open the chat with the bot that sends you payment notifications.\n"
+"2. Long-press a notification (on a computer: right-click) → "
+"<b>Forward</b> → choose this bot.\n"
+"3. To send several at once, tap <b>Select</b>, mark the messages and "
+"forward them together — I'll show one summary with <b>✅ Save all</b>."
 msgstr ""
 
 msgid "<b>Income by category</b>"
@@ -69,8 +93,9 @@ msgid ""
 "• Your spaces, their members, categories and records.\n"
 "• What you sent to create a record: the message text, the text of a voice"
 " message (its transcript), or for a photo only the data read from it "
-"(amount, place, date, receipt items) and its caption. Unconfirmed drafts "
-"expire after 24 hours."
+"(amount, place, date, receipt items) and its caption, for a forwarded "
+"bank notification its cleaned text (see below). Unconfirmed drafts expire"
+" after 24 hours."
 msgstr ""
 
 msgid ""
@@ -89,6 +114,12 @@ msgstr ""
 msgid "Central Bank of Uzbekistan (cbu.uz)"
 msgstr ""
 
+msgid ""
+"Every notification becomes a draft card — nothing is saved until you "
+"confirm it. Forwarding the same notification twice won't create a second "
+"record. Codes, declined operations and ads are skipped."
+msgstr ""
+
 msgid "Exchange rates (CBU)"
 msgstr ""
 
@@ -98,6 +129,9 @@ msgid ""
 msgstr ""
 
 msgid "Frankfurter (a mirror of the CBU rates)"
+msgstr ""
+
+msgid "How to forward card notifications"
 msgstr ""
 
 #, python-brace-format
@@ -184,6 +218,9 @@ msgstr ""
 msgid "Removed: {name}"
 msgstr ""
 
+msgid "Save them all at once, or review each card one by one."
+msgstr ""
+
 msgid ""
 "Send it in a simple format: <i>what</i> + <i>amount</i>, for example:\n"
 "<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
@@ -210,6 +247,9 @@ msgid "Team"
 msgstr ""
 
 msgid "There is nobody to transfer the space to yet. Invite someone first."
+msgstr ""
+
+msgid "These records have already been handled or have expired."
 msgstr ""
 
 msgid "This draft has already been handled."
@@ -421,6 +461,12 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
+"⚠️ {count} could not be saved (expired, already handled or not allowed in"
+" that space)."
+msgstr ""
+
+#, python-brace-format
+msgid ""
 "✅ <b>Invite link to {space}</b>\n"
 "{icon} Role: {role} · valid {days} d · up to {uses} people\n"
 "\n"
@@ -429,6 +475,10 @@ msgid ""
 "Send this link to the people you want to invite. Anyone who opens it can "
 "join, so share it privately. You can revoke it any time in 🔗 Invite "
 "links."
+msgstr ""
+
+#, python-brace-format
+msgid "✅ <b>Saved {count} records</b>"
 msgstr ""
 
 msgid "✅ <b>Saved</b>"
@@ -443,6 +493,9 @@ msgid "✅ Role changed: {role}"
 msgstr ""
 
 msgid "✅ Save"
+msgstr ""
+
+msgid "✅ Save all"
 msgstr ""
 
 msgid "✅ Saved"
@@ -532,6 +585,13 @@ msgid "🏷 Category"
 msgstr ""
 
 msgid "🏷 Choose a category:"
+msgstr ""
+
+msgid "👀 Review one by one"
+msgstr ""
+
+#, python-brace-format
+msgid "👀 Reviewing {count} records — confirm each card below."
 msgstr ""
 
 #, python-brace-format
@@ -727,15 +787,43 @@ msgstr ""
 msgid "📤 Share the link"
 msgstr ""
 
+msgid "📨 <b>How to forward card notifications</b>"
+msgstr ""
+
+#, python-brace-format
+msgid "📨 <b>{count} records</b> from {messages} forwarded messages:"
+msgstr ""
+
+msgid ""
+"📨 I don't know this notification format yet, and reading unknown formats "
+"needs the AI features, which are switched off on this bot right now. You "
+"can type the record instead."
+msgstr ""
+
 msgid ""
 "📷 Reading photos and screenshots needs the AI features, and they are "
 "switched off on this bot right now. You can type the record instead."
+msgstr ""
+
+msgid "🔁 This notification is already saved as a record (see /last)."
+msgstr ""
+
+msgid ""
+"🔁 You've already forwarded this notification — its card is above, waiting"
+" for your confirmation."
 msgstr ""
 
 msgid "🔎 Reading the image…"
 msgstr ""
 
 msgid "🔐 <b>Privacy</b>"
+msgstr ""
+
+msgid ""
+"🔐 <b>Privacy</b>: card numbers are masked right away (only the last 4 "
+"digits are kept) and balances are removed — they are never stored or sent"
+" anywhere. Formats I don't know yet are read by Google Gemini (see "
+"/privacy)."
 msgstr ""
 
 #, python-brace-format
@@ -929,6 +1017,11 @@ msgid ""
 msgstr ""
 
 msgid "🤖 AI features on this bot are <b>on</b>."
+msgstr ""
+
+msgid ""
+"🤷 I couldn't find a completed payment in this message. Codes, declined "
+"operations, balance messages and ads are skipped. See /howto_forward."
 msgstr ""
 
 msgid ""

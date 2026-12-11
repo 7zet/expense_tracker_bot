@@ -20,9 +20,19 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
-from app.ai.context import render_parse_image_prompt, render_parse_text_prompt
+from app.ai.context import (
+    render_parse_bank_prompt,
+    render_parse_image_prompt,
+    render_parse_text_prompt,
+)
 from app.ai.provider import LLMBadResponseError, LLMError
-from app.ai.schemas import ImageInput, LLMImageParseResult, LLMParseResult, ParseRequest
+from app.ai.schemas import (
+    ImageInput,
+    LLMBankParseResult,
+    LLMImageParseResult,
+    LLMParseResult,
+    ParseRequest,
+)
 from app.logging import get_logger
 
 log = get_logger(__name__)
@@ -96,6 +106,12 @@ class GeminiProvider:
         )
         config = self._config(render_parse_image_prompt(request), LLMImageParseResult)
         return await self._generate(contents, config, LLMImageParseResult)
+
+    async def parse_bank_message(self, request: ParseRequest) -> LLMBankParseResult:
+        config = self._config(render_parse_bank_prompt(request), LLMBankParseResult)
+        return await self._generate(
+            f"Forwarded notification:\n{request.text}", config, LLMBankParseResult
+        )
 
     async def _generate(
         self, contents: Any, config: types.GenerateContentConfig, schema: type[Model]

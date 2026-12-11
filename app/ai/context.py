@@ -10,6 +10,7 @@ from app.ai.schemas import ParseRequest
 
 PARSE_TEXT_PROMPT: Final = "parse_text.v2"
 PARSE_IMAGE_PROMPT: Final = "parse_image.v1"
+PARSE_BANK_PROMPT: Final = "parse_bank_message.v1"
 
 
 def _context(request: ParseRequest) -> dict[str, object]:
@@ -51,3 +52,7 @@ def render_parse_text_prompt(request: ParseRequest) -> str:
 
 def render_parse_image_prompt(request: ParseRequest) -> str:
     return _render(PARSE_IMAGE_PROMPT, request)
+
+
+def render_parse_bank_prompt(request: ParseRequest) -> str:
+    return _render(PARSE_BANK_PROMPT, request)

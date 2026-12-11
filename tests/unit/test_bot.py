@@ -143,6 +143,7 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
         "kurs",
         "spaces",
         "newspace",
+        "howto_forward",
         "settings",
         "privacy",
     ]

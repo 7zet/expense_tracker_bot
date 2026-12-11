@@ -26,6 +26,7 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("rates", N_("Exchange rates (CBU)")),
     ("spaces", N_("My spaces")),
     ("newspace", N_("New shared space")),
+    ("howto_forward", N_("How to forward card notifications")),
     ("settings", N_("Settings")),
     ("privacy", N_("Privacy: what is stored and shared")),
 )

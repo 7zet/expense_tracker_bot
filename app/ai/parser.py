@@ -20,7 +20,11 @@ from app.ai.schemas import (
     ParsedTransaction,
     ParseRequest,
 )
-from app.ai.validation import validate_image_result, validate_llm_result
+from app.ai.validation import (
+    validate_bank_result,
+    validate_image_result,
+    validate_llm_result,
+)
 from app.domain.amount_parser import parse_simple_message
 from app.domain.money import quantize
 from app.logging import get_logger
@@ -127,3 +131,34 @@ class AIParser:
         if not transactions:
             return ParseOutcome(ParseStatus.NOT_UNDERSTOOD, used_llm=True, raw_image_result=raw)
         return ParseOutcome(ParseStatus.OK, transactions, used_llm=True, raw_image_result=raw)
+
+    async def parse_bank_message(self, request: ParseRequest, *, user_id: int) -> ParseOutcome:
+        """Forwarded notification (sanitized `request.text`) → transactions via the LLM.
+
+        No fast path: a notification is never a simple "<what> <amount>" message, and its
+        balance / card fragments could fool the deterministic parser. Shares the per-user
+        LLM rate limit with text and photos. NOT_UNDERSTOOD = no completed money movement.
+        """
+        if self.provider is None:
+            return ParseOutcome(ParseStatus.AI_UNAVAILABLE)
+        if self.rate_limiter is not None and not await self.rate_limiter.hit(user_id):
+            log.info("llm.rate_limited", user_id=user_id, input="bank")
+            return ParseOutcome(ParseStatus.RATE_LIMITED)
+        started = time.monotonic()
+        try:
+            raw = await self.provider.parse_bank_message(request)
+        except LLMError as exc:
+            log.warning("llm.failed", provider=self.provider.name, input="bank", error=str(exc))
+            return ParseOutcome(ParseStatus.AI_ERROR, used_llm=True)
+        transactions = validate_bank_result(raw, request)
+        log.info(
+            "llm.parsed_bank",
+            provider=self.provider.name,
+            is_transaction=raw.is_transaction,
+            returned=len(raw.transactions),
+            valid=len(transactions),
+            ms=round((time.monotonic() - started) * 1000),
+        )
+        if not transactions:
+            return ParseOutcome(ParseStatus.NOT_UNDERSTOOD, used_llm=True)
+        return ParseOutcome(ParseStatus.OK, transactions, used_llm=True)

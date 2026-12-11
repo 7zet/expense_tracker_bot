@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from app.ai.schemas import (
     FieldConfidence,
     LineItem,
+    LLMBankParseResult,
     LLMImageParseResult,
     LLMImageTransaction,
     LLMLineItem,
@@ -212,3 +213,14 @@ def validate_image_result(
         for item in result.transactions[:MAX_TRANSACTIONS_PER_MESSAGE]
         if (parsed := validate_image_transaction(item, request)) is not None
     ]
+
+
+# --------------------------------------------------------------------------- bank notifications
+def validate_bank_result(
+    result: LLMBankParseResult, request: ParseRequest
+) -> list[ParsedTransaction]:
+    """Like :func:`validate_llm_result`; a message that is not a completed money movement
+    (OTP, declined, promotion...) yields []."""
+    if not result.is_transaction:
+        return []
+    return validate_llm_result(LLMParseResult(transactions=result.transactions), request)

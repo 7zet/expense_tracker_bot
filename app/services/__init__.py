@@ -1,8 +1,10 @@
 """Use-cases. Services flush but never commit: the caller (bot middleware, API dependency,
 worker task) owns the transaction."""
 
+from app.services.bank_input import BankInputService, ForwardResult, ForwardStatus
 from app.services.categories import CategoryService
 from app.services.drafts import DraftPayload, DraftService, DraftView
+from app.services.forward_batches import ForwardBatchService, SaveAllResult
 from app.services.image_input import ImageInputService
 from app.services.invites import InviteService, JoinResult
 from app.services.reports import Report, ReportService
@@ -13,16 +15,21 @@ from app.services.trips import TripService, TripSummary
 from app.services.users import TelegramProfile, UserService
 
 __all__ = [
+    "BankInputService",
     "CategoryService",
     "DraftPayload",
     "DraftService",
     "DraftView",
+    "ForwardBatchService",
+    "ForwardResult",
+    "ForwardStatus",
     "ImageInputService",
     "InviteService",
     "JoinResult",
     "MemberView",
     "Report",
     "ReportService",
+    "SaveAllResult",
     "SpaceService",
     "SpaceView",
     "TelegramProfile",

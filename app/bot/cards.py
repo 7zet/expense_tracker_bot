@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from html import escape
@@ -298,6 +299,85 @@ def _category_lines(
         f"{_share(line.total_minor, total_minor)}"
         for line in lines
     ]
+
+
+# --------------------------------------------------------------------------- forward batches
+# Lines listed on a batch summary card; the rest is summarised ("… and N more").
+MAX_BATCH_LINES: Final = 20
+
+
+def _batch_line(
+    number: int,
+    view: DraftView | TransactionView,
+    language: Language,
+    tz: ZoneInfo,
+    now: datetime,
+) -> str:
+    if isinstance(view, DraftView):
+        p = view.payload
+        kind, amount, label = p.kind, format_money(p.amount, p.currency), p.merchant or p.note
+        when = p.occurred_at
+    else:
+        t = view.transaction
+        kind, amount, label = t.kind, format_minor(t.amount_minor, t.currency), t.merchant or t.note
+        when = t.occurred_at
+    icon = view.category.emoji if view.category else KIND_ICON[kind]
+    what = escape(label or "") or category_label(view.category, language)
+    return (
+        f"{number}. {icon} <b>{amount}</b> · {what}"
+        f" · <i>{format_when(when, tz, now)}</i> · 📂 {escape(view.space.name)}"
+    )
+
+
+def _batch_lines(
+    views: Sequence[DraftView | TransactionView], language: Language, tz: ZoneInfo, now: datetime
+) -> list[str]:
+    shown = views[:MAX_BATCH_LINES]
+    lines = [_batch_line(n, v, language, tz, now) for n, v in enumerate(shown, start=1)]
+    if hidden := len(views) - len(shown):
+        lines.append(_("… and {count} more").format(count=hidden))
+    return lines
+
+
+def batch_summary_card(
+    views: list[DraftView], messages: int, language: Language, tz: ZoneInfo, now: datetime
+) -> str:
+    """Summary of the drafts from a burst of forwarded notifications."""
+    lines = [
+        _("📨 <b>{count} records</b> from {messages} forwarded messages:").format(
+            count=len(views), messages=messages
+        ),
+        "",
+        *_batch_lines(views, language, tz, now),
+        "",
+        _("Save them all at once, or review each card one by one."),
+    ]
+    return "\n".join(lines)
+
+
+def batch_saved_card(
+    saved: list[TransactionView],
+    not_saved: int,
+    language: Language,
+    tz: ZoneInfo,
+    now: datetime,
+) -> str:
+    lines = [_("✅ <b>Saved {count} records</b>").format(count=len(saved))]
+    if saved:
+        lines += ["", *_batch_lines(saved, language, tz, now)]
+    if not_saved:
+        lines += [
+            "",
+            _(
+                "⚠️ {count} could not be saved (expired, already handled or not allowed in "
+                "that space)."
+            ).format(count=not_saved),
+        ]
+    return "\n".join(lines)
+
+
+def batch_review_text(count: int) -> str:
+    return _("👀 Reviewing {count} records — confirm each card below.").format(count=count)
 
 
 # --------------------------------------------------------------------------- notifications

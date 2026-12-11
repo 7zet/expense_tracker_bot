@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from app.ai.provider import LLMError
 from app.ai.schemas import (
     ImageInput,
+    LLMBankParseResult,
     LLMImageParseResult,
     LLMParseResult,
     LLMTransaction,
@@ -15,6 +16,7 @@ from app.ai.schemas import (
 
 Responder = Callable[[ParseRequest], LLMParseResult]
 ImageResponder = Callable[[ParseRequest, ImageInput], LLMImageParseResult]
+BankResponder = Callable[[ParseRequest], LLMBankParseResult]
 
 
 class FakeProvider:
@@ -27,10 +29,12 @@ class FakeProvider:
         result: LLMParseResult | Iterable[LLMTransaction] | Responder | None = None,
         *,
         image_result: LLMImageParseResult | ImageResponder | None = None,
+        bank_result: LLMBankParseResult | BankResponder | None = None,
         error: Exception | None = None,
     ) -> None:
         self._result = result
         self._image_result = image_result
+        self._bank_result = bank_result
         self._error = error
         self.requests: list[ParseRequest] = []
         self.images: list[ImageInput] = []
@@ -57,6 +61,16 @@ class FakeProvider:
         if isinstance(self._image_result, LLMImageParseResult):
             return self._image_result
         return self._image_result(request, image)
+
+    async def parse_bank_message(self, request: ParseRequest) -> LLMBankParseResult:
+        self.requests.append(request)
+        if self._error is not None:
+            raise self._error
+        if self._bank_result is None:
+            return LLMBankParseResult(is_transaction=False)
+        if isinstance(self._bank_result, LLMBankParseResult):
+            return self._bank_result
+        return self._bank_result(request)
 
     @property
     def calls(self) -> int:

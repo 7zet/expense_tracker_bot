@@ -24,7 +24,15 @@ def privacy_text(ai_enabled: bool) -> str:
             "• Your spaces, their members, categories and records.\n"
             "• What you sent to create a record: the message text, the text of a voice message "
             "(its transcript), or for a photo only the data read from it (amount, place, date, "
-            "receipt items) and its caption. Unconfirmed drafts expire after 24 hours."
+            "receipt items) and its caption, for a forwarded bank notification its cleaned text "
+            "(see below). Unconfirmed drafts expire after 24 hours."
+        ),
+        _(
+            "<b>Forwarded bank notifications</b>\n"
+            "Card numbers are masked right away — only the last 4 digits are kept — and "
+            "balances are removed, before anything is stored, checked for duplicates or sent "
+            "anywhere. Notification formats I know are read on our server; other formats are "
+            "read by Google Gemini."
         ),
         _(
             "<b>Photos and voice</b>\n"
@@ -34,10 +42,10 @@ def privacy_text(ai_enabled: bool) -> str:
         ),
         _(
             "<b>External services</b>\n"
-            "• <b>Google Gemini</b> reads photos (with captions) and messages that are not in the "
-            "simple <i>what</i> + <i>amount</i> format, together with the names of your spaces "
-            "and categories. On the Gemini free tier Google may use submitted data to improve "
-            "its products.\n"
+            "• <b>Google Gemini</b> reads photos (with captions), forwarded notifications in "
+            "formats I don't know yet and messages that are not in the simple <i>what</i> + "
+            "<i>amount</i> format, together with the names of your spaces and categories. On "
+            "the Gemini free tier Google may use submitted data to improve its products.\n"
             "• Simple messages like <i>taksi 25k</i> are understood on our server, without any "
             "AI service.\n"
             "• Exchange rates come from the Central Bank of Uzbekistan; no personal data is sent "

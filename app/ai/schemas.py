@@ -90,6 +90,18 @@ class LLMImageParseResult(BaseModel):
     )
 
 
+class LLMBankParseResult(BaseModel):
+    is_transaction: bool = Field(
+        description="true only if the message reports a completed money movement (a payment, "
+        "purchase, withdrawal, transfer or incoming payment); false for OTP codes, declined / "
+        "failed / pending operations, balance-only messages, promotions and anything else"
+    )
+    transactions: list[LLMTransaction] = Field(
+        default_factory=list,
+        description="One item per completed money movement; empty if is_transaction is false",
+    )
+
+
 # --------------------------------------------------------------------------- request context
 @dataclass(frozen=True, slots=True)
 class SpaceContext:
