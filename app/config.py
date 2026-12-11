@@ -80,15 +80,22 @@ class Settings(BaseSettings):
     # --- speech-to-text
     groq_api_key: SecretStr = SecretStr("")
     groq_stt_model: str = "whisper-large-v3"
+    groq_timeout_sec: float = Field(default=30.0, gt=0)
+    groq_max_retries: int = Field(default=2, ge=0, le=5)
     stt_uz_provider: Literal["local", "groq"] = "local"
     stt_en_provider: Literal["local", "groq"] = "groq"
     stt_models_dir: str = "/models"
     stt_primary_model: str = "rubaistt_v2_medium-ct2-int8"
     stt_secondary_model: str = "buzzasr-uzbek-ct2-int8"
     stt_cascade_threshold: float = -0.6
+    # A primary result whose no-speech probability is above this also goes to the secondary.
+    stt_no_speech_threshold: float = Field(default=0.6, ge=0, le=1)
     stt_secondary_lazy: bool = False
     stt_max_jobs: int = Field(default=2, ge=1)
     stt_max_duration_sec: int = Field(default=60, ge=1)
+    # Voice messages per user (checked by the bot before a job is queued).
+    stt_rate_limit_per_minute: int = Field(default=4, ge=1)
+    stt_rate_limit_per_day: int = Field(default=100, ge=1)
 
     @field_validator("admin_tg_id", mode="before")
     @classmethod
@@ -118,6 +125,11 @@ class Settings(BaseSettings):
     @property
     def image_max_bytes(self) -> int:
         return self.image_max_mb * 1024 * 1024
+
+    @property
+    def groq_configured(self) -> bool:
+        """Groq speech-to-text is usable (an API key is set)."""
+        return bool(self.groq_api_key.get_secret_value().strip())
 
     @property
     def llm_configured(self) -> bool:

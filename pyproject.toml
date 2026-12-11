@@ -31,21 +31,35 @@ dev = [
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
     "pre-commit>=4.0",
+    "jiwer>=3.0",
 ]
 # Runtime deps for the STT worker only (installed into the worker-stt image).
 stt = [
     "faster-whisper>=1.1",
 ]
-# Heavy deps needed only by scripts/convert_stt_models.py (one-off model conversion).
+# Heavy deps needed only by scripts/convert_stt_models.py (one-off model conversion), the
+# transformers fallback provider and scripts/benchmark_stt.py (`stt-tools` image).
 stt-convert = [
     "ctranslate2>=4.5",
     "transformers>=4.46",
     "torch>=2.5",
+    "jiwer>=3.0",
+    "pytest>=8.3",  # `make test-stt` (real-model tests) runs in the stt-tools image
+    "pytest-asyncio>=0.25",
 ]
 
 [tool.uv]
 package = false
 default-groups = ["dev"]
+
+# CPU-only PyTorch for the model conversion image (the default PyPI wheel pulls ~3 GB of CUDA).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -62,7 +76,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "ASYNC240"]  # tiny temp files in async tests are fine
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
@@ -86,7 +100,16 @@ module = ["app.domain.*", "app.services.*"]
 strict = true
 
 [[tool.mypy.overrides]]
+module = ["app.stt.*"]
+strict = true
+
+[[tool.mypy.overrides]]
 module = ["arq", "arq.*"]
+ignore_missing_imports = true
+
+# Heavy STT packages are optional (worker-stt / stt-tools images only) and imported lazily.
+[[tool.mypy.overrides]]
+module = ["faster_whisper", "transformers", "torch", "numpy"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
@@ -94,7 +117,7 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not stt'"  # real-model tests: `make test-stt`
 markers = [
     "integration: needs real Postgres/Redis (skipped when unavailable)",
     "stt: runs real speech-to-text models (slow, not in CI)",
