@@ -1,6 +1,6 @@
 """Bot menu commands, registered once per supported language.
 
-Report and rate commands have an English name and an Uzbek alias (CLAUDE.md §2.5, §2.6). Both
+Report and rate commands have an English name and an Uzbek alias. Both
 always work; the menu shows the alias of the menu's language.
 """
 

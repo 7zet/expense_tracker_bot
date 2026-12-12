@@ -1,4 +1,4 @@
-"""Budget math (pure): monthly periods, thresholds and progress (CLAUDE.md §2.6)."""
+"""Budget math (pure): monthly periods, thresholds and progress."""
 
 from __future__ import annotations
 

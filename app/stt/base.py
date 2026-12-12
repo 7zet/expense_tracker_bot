@@ -1,4 +1,4 @@
-"""Speech-to-text building blocks: the provider protocol, results and errors (CLAUDE.md §4).
+"""Speech-to-text building blocks: the provider protocol, results and errors.
 
 Every provider takes a 16 kHz mono WAV file (see `app.stt.audio`) and returns a `Transcript`
 with the quality signals Whisper gives us (`avg_logprob`, `no_speech_prob`), which the cascade

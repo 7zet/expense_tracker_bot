@@ -1,4 +1,4 @@
-"""Forwarded bank / card notification → drafts (CLAUDE.md §2.2 item 4).
+"""Forwarded bank / card notification → drafts.
 
 Pipeline, per forwarded message:
 
@@ -82,7 +82,7 @@ def _clean(value: str | None, limit: int) -> str | None:
 def bank_to_parsed(
     item: BankTransaction, *, tz: ZoneInfo, now: datetime
 ) -> ParsedTransaction | None:
-    """Validate a parser result like LLM output (§5): allowed currency, amount > 0 at the
+    """Validate a parser result like LLM output: allowed currency, amount > 0 at the
     currency's precision, no future date. Category and space are left to the suggestion step."""
     currency = item.currency.strip().upper()
     if currency not in SUPPORTED_CURRENCIES:

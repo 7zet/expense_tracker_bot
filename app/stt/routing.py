@@ -1,4 +1,4 @@
-"""Which engine transcribes a voice message (CLAUDE.md §4.1).
+"""Which engine transcribes a voice message.
 
 The user's language picks the preferred engine (`STT_UZ_PROVIDER`, `STT_EN_PROVIDER`). If it is
 not available, the only fallbacks are:

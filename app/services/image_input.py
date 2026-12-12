@@ -1,4 +1,4 @@
-"""Photo / image document → drafts (CLAUDE.md §2.2 item 3).
+"""Photo / image document → drafts.
 
 Same pipeline as text (space suggestion, drafts, cards); the differences:
 

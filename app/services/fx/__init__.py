@@ -1,4 +1,4 @@
-"""Exchange rates: CBU (primary) and Frankfurter (fallback) → DB + Redis (CLAUDE.md §2.5)."""
+"""Exchange rates: CBU (primary) and Frankfurter (fallback) → DB + Redis."""
 
 from app.services.fx.cache import FetchFailureTracker, FxCache, FxQuote
 from app.services.fx.clients import (

@@ -1,4 +1,4 @@
-"""HTTP clients of the two rate sources (CLAUDE.md §2.5).
+"""HTTP clients of the two rate sources.
 
 Both return :class:`RatePoint` values in UZS per 1 unit and raise :class:`FxSourceError` on
 any network/HTTP/format problem, so the service can fall back to the next source.

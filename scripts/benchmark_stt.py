@@ -1,4 +1,4 @@
-"""STT benchmark (CLAUDE.md §4.4): WER / CER (jiwer) and latency p50 / p95 per configuration.
+"""STT benchmark: WER / CER (jiwer) and latency p50 / p95 per configuration.
 
     make stt-benchmark                                  # in the stt-tools image (models volume)
     make stt-benchmark args="--sweep -0.3,-0.4,-0.5,-0.6,-0.7,-0.8"

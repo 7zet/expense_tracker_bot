@@ -1,4 +1,4 @@
-"""The two fine-tuned Uzbek Whisper models (CLAUDE.md §4.2) and where to find them on disk.
+"""The two fine-tuned Uzbek Whisper models and where to find them on disk.
 
 Decoding settings follow each model card on Hugging Face (read 2026-12-11):
 

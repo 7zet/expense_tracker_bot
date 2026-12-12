@@ -1,4 +1,4 @@
-"""Role → allowed actions matrix (CLAUDE.md §2.1).
+"""Role → allowed actions matrix.
 
 Services call :func:`ensure_allowed` before every state change; handlers never decide
 permissions on their own.

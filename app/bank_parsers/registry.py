@@ -62,7 +62,7 @@ def default_registry() -> BankParserRegistry:
     """The parsers shipped with the bot.
 
     Empty on purpose: parsers are added only from real anonymized samples in
-    ``tests/fixtures/bank_messages/<source>/`` (CLAUDE.md §2.2 item 4). Until then every
+    ``tests/fixtures/bank_messages/<source>/``. Until then every
     forwarded notification goes to the LLM fallback.
     """
     return BankParserRegistry()

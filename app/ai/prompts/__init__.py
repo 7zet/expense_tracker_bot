@@ -1,4 +1,4 @@
-"""Versioned prompt files. Prompts are text files, never inline strings (CLAUDE.md §5)."""
+"""Versioned prompt files. Prompts are text files, never inline strings."""
 
 from __future__ import annotations
 

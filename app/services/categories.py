@@ -17,7 +17,7 @@ class CategoryService:
         self.categories = CategoryRepository(session)
 
     async def seed_defaults(self, space_id: int) -> list[Category]:
-        """Create the default category set (CLAUDE.md §7) in a new space."""
+        """Create the default category set in a new space."""
         return await self.categories.add_many(
             Category(
                 space_id=space_id,

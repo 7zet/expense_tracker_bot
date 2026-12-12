@@ -27,7 +27,7 @@ class DraftClosedError(ServiceError):
 
 
 class DraftExpiredError(ServiceError):
-    """The draft is older than its TTL (CLAUDE.md §2.3: 24h)."""
+    """The draft is older than its TTL (24h by default)."""
 
 
 class UndoExpiredError(ServiceError):

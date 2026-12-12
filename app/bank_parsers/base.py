@@ -1,8 +1,8 @@
-"""Building blocks for forwarded bank / card notifications (CLAUDE.md §2.2 item 4).
+"""Building blocks for forwarded bank / card notifications.
 
 * :class:`ForwardOrigin` — who the forwarded message originally came from (a bank bot, a
   channel, a person, a hidden user), built from aiogram's ``message.forward_origin``.
-* :class:`BankTransaction` — what a parser extracts. External data → Pydantic (§8); it is
+* :class:`BankTransaction` — what a parser extracts. External data → Pydantic; it is
   validated again (allowed currency, minor units, no future dates) before it becomes a draft.
 * :class:`BankParser` — the protocol every per-source parser implements.
 

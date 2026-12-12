@@ -1,4 +1,4 @@
-"""/dashboard (/panel): a button that opens the Mini App (CLAUDE.md §2.7)."""
+"""/dashboard (/panel): a button that opens the Mini App."""
 
 from __future__ import annotations
 

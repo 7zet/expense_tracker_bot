@@ -1,1 +1,1 @@
-"""AI parsing: LLM providers, prompts, schemas, validation (CLAUDE.md §5)."""
+"""AI parsing: LLM providers, prompts, schemas, validation."""

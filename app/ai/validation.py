@@ -1,4 +1,4 @@
-"""Post-validation of raw LLM output (CLAUDE.md §5): never trust what the model returns.
+"""Post-validation of raw LLM output: never trust what the model returns.
 
 * amount must parse as a finite Decimal > 0 and fit the currency's minor unit (rounded half-up);
 * currency must be in the allowed list;

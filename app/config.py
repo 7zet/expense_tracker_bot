@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     draft_ttl_hours: int = Field(default=24, ge=1)
     undo_window_minutes: int = Field(default=10, ge=1)
 
-    # --- exchange rates (CLAUDE.md §2.5)
+    # --- exchange rates
     cbu_rates_url: str = "https://cbu.uz/uz/arkhiv-kursov-valyut/json/"
     frankfurter_rates_url: str = "https://api.frankfurter.dev/v2/providers/cbu/rates"
     fx_http_timeout_sec: float = Field(default=8.0, gt=0)

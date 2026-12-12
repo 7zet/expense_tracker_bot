@@ -1,6 +1,6 @@
 """Text message → drafts. Orchestrates space suggestion, parsing and draft creation.
 
-Space suggestion (CLAUDE.md §2.4), per parsed transaction:
+Space suggestion, per parsed transaction:
 1. explicit mention in the text ("uy uchun", "for the trip") — applies to the whole message;
 2. learned rule: the merchant went to one space ≥ 3 times with ≥ 80 % share (`SpaceHint`);
 3. the LLM's suggestion (already validated against the user's spaces);
@@ -80,7 +80,7 @@ class TextInputService:
         writable_ids: list[int],
         active: int | None,
     ) -> Suggestion:
-        """CLAUDE.md §2.4 order; `writable_ids` are the only candidates (in display order)."""
+        """Order: see the module docstring. `writable_ids`: the only candidates, in order."""
         if explicit_space is not None:
             return Suggestion(explicit_space, SuggestionSource.EXPLICIT)
         if key := merchant_normalize(parsed.merchant):

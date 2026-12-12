@@ -1,4 +1,4 @@
-"""Privacy filter for forwarded notifications (CLAUDE.md §2.2 item 4, §2.8).
+"""Privacy filter for forwarded notifications.
 
 Applied to the text **before** it is stored (`raw_inputs`), handed to a parser, sent to the
 LLM or hashed for duplicate detection:

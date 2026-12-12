@@ -1,4 +1,4 @@
-"""Message builders for confirmation cards, saved records, /last and reports (CLAUDE.md §2.3)."""
+"""Message builders for confirmation cards, saved records, /last and reports."""
 
 from __future__ import annotations
 

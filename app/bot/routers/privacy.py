@@ -1,4 +1,4 @@
-"""/privacy: what is stored and which external services receive data (CLAUDE.md §2.8).
+"""/privacy: what is stored and which external services receive data.
 
 Keep this text accurate to the *current* behaviour — it is a promise to the user.
 """

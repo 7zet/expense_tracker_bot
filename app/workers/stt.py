@@ -1,4 +1,4 @@
-"""Speech-to-text worker (CLAUDE.md §4.3). Own container (`runtime-stt` image: + faster-whisper,
+"""Speech-to-text worker. Own container (`runtime-stt` image: + faster-whisper,
 ffmpeg), own queue (`expense_tracker:stt`), so inference never runs in the bot's event loop.
 
 Run: `arq app.workers.stt.WorkerSettings`
@@ -6,7 +6,7 @@ Run: `arq app.workers.stt.WorkerSettings`
 `transcribe` job:
 1. route by language (`app.stt.routing`): local Uzbek cascade or Groq; none → polite message;
 2. download the voice / video note into a private temp dir, ffmpeg → 16 kHz mono WAV,
-   transcribe; the temp dir is removed in `finally`, whatever happens (CLAUDE.md §2.8);
+   transcribe; the temp dir is removed in `finally`, whatever happens;
 3. the transcript goes through the same pipeline as a text message (fast path → LLM, space
    suggestion, drafts) and is stored in `raw_inputs` with the model and its avg log-probability;
 4. the "🎧 Listening…" placeholder is edited into the card(s), in the user's language, with the
@@ -183,7 +183,7 @@ async def transcribe_file(
     max_duration_sec: int,
     tmp_root: Path | None = None,
 ) -> Transcript:
-    """Download → WAV → text. Audio exists on disk only inside this call (CLAUDE.md §2.8)."""
+    """Download → WAV → text. Audio exists on disk only inside this call."""
     workdir = Path(tempfile.mkdtemp(prefix=TMP_PREFIX, dir=tmp_root))
     try:
         source = workdir / "input"

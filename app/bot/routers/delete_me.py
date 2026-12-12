@@ -1,4 +1,4 @@
-"""/delete_me: delete the account after two confirmations (CLAUDE.md §2.8)."""
+"""/delete_me: delete the account after two confirmations."""
 
 from __future__ import annotations
 

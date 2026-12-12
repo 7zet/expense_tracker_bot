@@ -1,4 +1,4 @@
-"""Account deletion, `/delete_me` (CLAUDE.md §2.8).
+"""Account deletion, `/delete_me`.
 
 Deleted: the personal space and every owned space nobody else is in (with all their records,
 categories, budgets and rules), memberships, drafts, raw inputs, space hints, recurring rules,

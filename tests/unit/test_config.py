@@ -42,7 +42,7 @@ def test_invalid_provider_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_env_example_covers_all_settings() -> None:
-    """.env.example must stay in sync with Settings (CLAUDE.md §8)."""
+    """.env.example must stay in sync with Settings."""
     from pathlib import Path
 
     example = Path(__file__).parents[2] / ".env.example"

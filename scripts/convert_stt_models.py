@@ -1,4 +1,4 @@
-"""Download the two Uzbek Whisper fine-tunes and convert them to CTranslate2 int8 (CLAUDE.md §4.2).
+"""Download the two Uzbek Whisper fine-tunes and convert them to CTranslate2 int8.
 
 Run it in the `stt-tools` image, which writes into the `stt_models` volume:
 

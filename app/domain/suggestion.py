@@ -1,4 +1,4 @@
-"""Space suggestion rules (CLAUDE.md §2.4).
+"""Space suggestion rules.
 
 Order: 1. explicit mention ("taksi 25k uy uchun" / "dinner 40$ for the trip") → 2. learned
 SpaceHint rule → 3. LLM suggestion → 4. active space. Steps 1 and 2 are pure and live here.

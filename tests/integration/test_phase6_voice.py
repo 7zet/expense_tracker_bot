@@ -1,5 +1,5 @@
 """Phase 6: voice / video note handler (bot side) and the `transcribe` worker task, against the
-real DB, with fake STT providers and a fake Bot (CLAUDE.md §4.3)."""
+real DB, with fake STT providers and a fake Bot."""
 
 from __future__ import annotations
 

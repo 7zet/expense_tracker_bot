@@ -1,4 +1,4 @@
-"""Invite tokens and deep links (CLAUDE.md §2.1).
+"""Invite tokens and deep links.
 
 A deep link is `https://t.me/<bot>?start=inv_<token>`. Telegram allows at most 64 characters
 from `A-Za-z0-9_-` in the start parameter; the token comes from :func:`secrets.token_urlsafe`

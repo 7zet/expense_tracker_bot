@@ -1,4 +1,4 @@
-"""Groups a burst of forwarded notifications into one summary card (CLAUDE.md §2.2 item 4).
+"""Groups a burst of forwarded notifications into one summary card.
 
 When a user selects ten notifications in a bank bot and forwards them, Telegram delivers ten
 separate messages within a second or two. Each one is parsed by its own update handler; this

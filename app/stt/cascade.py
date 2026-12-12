@@ -1,4 +1,4 @@
-"""Uzbek cascade (CLAUDE.md §4.2): fast primary model, heavy secondary only when unsure.
+"""Uzbek cascade: fast primary model, heavy secondary only when unsure.
 
     audio → primary (rubaistt)
           → confident (avg_logprob ≥ threshold, no_speech_prob ≤ max, text not empty) → done

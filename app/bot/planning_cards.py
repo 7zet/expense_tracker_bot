@@ -1,4 +1,4 @@
-"""Texts for budgets, recurring rules and export (CLAUDE.md §2.6)."""
+"""Texts for budgets, recurring rules and export."""
 
 from __future__ import annotations
 

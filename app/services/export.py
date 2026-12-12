@@ -1,4 +1,4 @@
-"""CSV export of a space's records (CLAUDE.md §2.6), built in memory — no temp files.
+"""CSV export of a space's records, built in memory — no temp files.
 
 Format: UTF-8 with BOM (Excel opens it with the right encoding), comma-separated, one header
 row with stable English column names. Amounts are exact decimal strings (never floats); dates

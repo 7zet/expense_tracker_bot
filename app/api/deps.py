@@ -2,7 +2,7 @@
 
 Transactions: the session is opened per request and closed (= rolled back) at the end; routes
 that change data call `commit()` themselves, so the response is sent only after the commit
-succeeded. Services only `flush()` (CLAUDE.md decision log).
+succeeded. Services only `flush()` (docs/DECISIONS.md).
 """
 
 from __future__ import annotations

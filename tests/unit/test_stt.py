@@ -1,5 +1,5 @@
 """app/stt without real models: cascade decisions, routing, engine building, providers with
-fake SDKs, worker status (CLAUDE.md §4). Real inference is in tests marked `stt`."""
+fake SDKs, worker status. Real inference is in tests marked `stt`."""
 
 from __future__ import annotations
 

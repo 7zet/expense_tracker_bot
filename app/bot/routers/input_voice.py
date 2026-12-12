@@ -1,4 +1,4 @@
-"""Voice messages and video notes → STT worker → confirmation cards (CLAUDE.md §4.3).
+"""Voice messages and video notes → STT worker → confirmation cards.
 
 The bot never transcribes: it checks what it can cheaply (duration from Telegram, writable
 spaces, worker availability, per-user limit), answers with a "🎧 Listening…" placeholder and

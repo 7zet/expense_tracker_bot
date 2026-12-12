@@ -1,6 +1,6 @@
 /**
  * Hand-written, typed API client: every response is validated with zod (api/schemas.ts).
- * Auth: `Authorization: tma <initData>` on every request (CLAUDE.md §8).
+ * Auth: `Authorization: tma <initData>` on every request.
  */
 import { z } from "zod";
 

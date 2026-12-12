@@ -1,4 +1,4 @@
-"""Groq Whisper (`whisper-large-v3`) via the official `groq` SDK — English voice (CLAUDE.md §4.1).
+"""Groq Whisper (`whisper-large-v3`) via the official `groq` SDK — English voice.
 
 Timeouts and retries are the SDK's own (`timeout`, `max_retries`: exponential backoff on
 connection errors, 408/409/429 and 5xx). `verbose_json` gives per-segment `avg_logprob` and

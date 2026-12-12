@@ -17,7 +17,7 @@ from app.domain.permissions import (
 )
 
 A = Action
-# The full expected matrix (CLAUDE.md §2.1). Changing permissions must change this table.
+# The full expected matrix. Changing permissions must change this table.
 EXPECTED: dict[Action, set[Role]] = {
     A.VIEW_SPACE: {Role.OWNER, Role.ADMIN, Role.MEMBER, Role.VIEWER},
     A.ADD_RECORD: {Role.OWNER, Role.ADMIN, Role.MEMBER},

@@ -55,7 +55,7 @@ TRIP_CHECK_MINUTES: Final = frozenset({1, 16, 31, 46})
 # Rules are due at 09:00 in their own time zone (most zones are whole, half or quarter hours).
 RECURRING_CHECK_MINUTES: Final = frozenset({1, 16, 31, 46})
 
-# 00:05, 09:05, 13:05, 18:05 Asia/Tashkent (CLAUDE.md §2.5).
+# 00:05, 09:05, 13:05, 18:05 Asia/Tashkent.
 FX_FETCH_HOURS: Final = frozenset({0, 9, 13, 18})
 FX_FETCH_MINUTE: Final = 5
 

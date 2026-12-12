@@ -1,4 +1,4 @@
-"""Photos and image documents → Gemini vision → confirmation cards (CLAUDE.md §2.2 item 3).
+"""Photos and image documents → Gemini vision → confirmation cards.
 
 The image is downloaded into memory (`BytesIO`, never a file on disk), checked by its magic
 bytes, handed to the parser and dropped right after processing; only the extracted JSON is

@@ -1,4 +1,4 @@
-"""Telegram Mini App `initData` validation (CLAUDE.md §8).
+"""Telegram Mini App `initData` validation.
 
 https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
 

@@ -1,4 +1,4 @@
-"""Monthly budgets per space and per category; 80 % / 100 % warnings (CLAUDE.md §2.6).
+"""Monthly budgets per space and per category; 80 % / 100 % warnings.
 
 - Periods are calendar months in DEFAULT_TIMEZONE (Asia/Tashkent): a shared space has one month
   boundary for every member.

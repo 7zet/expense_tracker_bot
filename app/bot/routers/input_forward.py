@@ -1,4 +1,4 @@
-"""Forwarded messages = bank / card notifications (CLAUDE.md §2.2 item 4).
+"""Forwarded messages = bank / card notifications.
 
 Registered before the photo, voice and free-text routers, so a forwarded text never reaches
 the "what + amount" text parser. Forwarded photos / image documents are left to the photo

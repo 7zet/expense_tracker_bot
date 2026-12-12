@@ -1,4 +1,4 @@
-"""Trip spaces: auto-archive after `ends_at` and an end-of-trip summary (CLAUDE.md §2.1)."""
+"""Trip spaces: auto-archive after `ends_at` and an end-of-trip summary."""
 
 from __future__ import annotations
 

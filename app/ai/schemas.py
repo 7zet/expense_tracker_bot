@@ -1,4 +1,4 @@
-"""Pydantic schemas for AI parsing (CLAUDE.md §5).
+"""Pydantic schemas for AI parsing.
 
 Two layers:
 
