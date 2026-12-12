@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.domain.enums import Role, SpaceType
+from app.domain.enums import RecurringPauseReason, Role, SpaceType
 from app.domain.money import normalize_currency
 from app.domain.permissions import (
     Action,
@@ -20,8 +20,10 @@ from app.domain.permissions import (
 from app.domain.spaces import normalize_description, normalize_space_name
 from app.models import Category, Membership, Space, User
 from app.repositories import (
+    BudgetRepository,
     DraftRepository,
     MembershipRepository,
+    RecurringRuleRepository,
     SpaceRepository,
     TransactionRepository,
     UserRepository,
@@ -197,7 +199,11 @@ class SpaceService:
     async def set_base_currency(self, user: User, space_id: int, currency: str) -> Space:
         """Owner/admin only, and only while the space has no (live) records."""
         space = await self._currency_change_target(user, space_id)
-        space.base_currency = normalize_currency(currency)
+        new_currency = normalize_currency(currency)
+        if new_currency != space.base_currency:
+            # Budget limits were typed in the old currency; they have to be set again.
+            await BudgetRepository(self.session).delete_for_space(space.id)
+        space.base_currency = new_currency
         await self.session.flush()
         return space
 
@@ -315,6 +321,10 @@ class SpaceService:
 
     async def _drop_membership(self, space_id: int, user_id: int) -> None:
         await self.users.reset_active_space_to_personal(space_id, user_id=user_id)
+        # Their recurring rules there would create drafts they can no longer save.
+        await RecurringRuleRepository(self.session).pause_for_member(
+            space_id, user_id, RecurringPauseReason.LEFT_SPACE
+        )
         await self.memberships.remove(space_id, user_id)
         await self.session.flush()
 
@@ -364,6 +374,16 @@ class SpaceService:
             for m in await self._members(space_id)
             if m.role in (Role.OWNER, Role.ADMIN) and m.user.id != exclude_user_id
         ]
+
+    async def budget_recipients(self, space: Space, actor: User) -> list[User]:
+        """Who gets a budget warning: the owner and admins who did not mute the space, plus
+        the member whose record crossed the threshold (they just acted, so never muted)."""
+        recipients = [
+            m.user
+            for m in await self._members(space.id)
+            if m.role in (Role.OWNER, Role.ADMIN) and not m.muted and m.user.id != actor.id
+        ]
+        return [actor, *recipients]
 
     async def all_members(self, space_id: int) -> list[User]:
         return [m.user for m in await self._members(space_id)]

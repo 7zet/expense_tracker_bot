@@ -44,3 +44,9 @@ class SpaceEditStates(StatesGroup):
     """Waiting for a new name/description; FSM data: space_id, field, chat_id, message_id."""
 
     value = State()
+
+
+class BudgetStates(StatesGroup):
+    """Waiting for a monthly limit; FSM data: space_id, category_id (None = whole space)."""
+
+    amount = State()

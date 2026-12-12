@@ -1,7 +1,9 @@
 """Data access layer: queries only, no business rules, never commits."""
 
+from app.repositories.budgets import BudgetRepository
 from app.repositories.categories import CategoryRepository
 from app.repositories.fx import FxRateRepository
+from app.repositories.recurring import RecurringRuleRepository
 from app.repositories.spaces import InviteRepository, MembershipRepository, SpaceRepository
 from app.repositories.transactions import (
     CategoryTotal,
@@ -17,6 +19,7 @@ from app.repositories.transactions import (
 from app.repositories.users import UserRepository
 
 __all__ = [
+    "BudgetRepository",
     "CategoryRepository",
     "CategoryTotal",
     "DayTotal",
@@ -27,6 +30,7 @@ __all__ = [
     "MembershipRepository",
     "MerchantTotal",
     "RawInputRepository",
+    "RecurringRuleRepository",
     "SpaceHintRepository",
     "SpaceRepository",
     "TransactionFilter",

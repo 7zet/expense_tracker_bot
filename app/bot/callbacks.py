@@ -6,7 +6,8 @@ from enum import StrEnum
 
 from aiogram.filters.callback_data import CallbackData
 
-from app.domain.enums import Language
+from app.domain.enums import Language, RecurringFrequency
+from app.domain.export import ExportPeriod
 
 
 class LanguageOrigin(StrEnum):
@@ -137,6 +138,7 @@ class TxAction(StrEnum):
     AMOUNT = "amount"
     NOTE = "note"
     DATE = "date"
+    RECURRING = "rec"  # "make recurring": opens the schedule picker
     DELETE = "del"
     DELETE_CONFIRM = "delok"
     BACK = "back"  # back to the transaction card
@@ -163,3 +165,58 @@ class ForwardBatchCallback(CallbackData, prefix="fb"):
 
     action: BatchAction
     batch_id: str
+
+
+class BudgetAction(StrEnum):
+    LIST = "list"
+    SET = "set"  # type a limit; `ref` = category id, 0 = the whole space
+    CATEGORIES = "cats"
+    REMOVE_PICK = "rmpick"
+    REMOVE = "rm"  # `ref` = budget id
+
+
+class BudgetCallback(CallbackData, prefix="bg"):
+    action: BudgetAction
+    space_id: int
+    ref: int = 0
+
+
+class RecurringScheduleCallback(CallbackData, prefix="rs"):
+    """Wizard started from a record: frequency → day. Empty frequency = back to the first step,
+    `day=-1` = not chosen yet."""
+
+    tx_id: int
+    frequency: RecurringFrequency | None = None
+    day: int = -1
+
+
+class RecurringAction(StrEnum):
+    LIST = "list"
+    OPEN = "open"
+    PAUSE = "pause"
+    RESUME = "resume"
+    DELETE = "del"
+    DELETE_CONFIRM = "delok"
+    CLOSE = "close"  # leave the schedule picker
+
+
+class RecurringCallback(CallbackData, prefix="rc"):
+    action: RecurringAction
+    rule_id: int = 0
+
+
+class ExportCallback(CallbackData, prefix="ex"):
+    """`period` empty: the space was just picked; `space_id` 0: back to the space list."""
+
+    space_id: int
+    period: ExportPeriod | None = None
+
+
+class DeleteMeStep(StrEnum):
+    ASK = "ask"
+    CONFIRM = "ok"
+    CANCEL = "no"
+
+
+class DeleteMeCallback(CallbackData, prefix="dm"):
+    step: DeleteMeStep

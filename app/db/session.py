@@ -17,6 +17,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
         settings.database_url,
         echo=settings.db_echo,
         pool_pre_ping=True,
+        hide_parameters=True,  # errors and logs never carry user data from SQL parameters
     )
 
 

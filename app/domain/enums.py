@@ -46,3 +46,20 @@ class DraftStatus(StrEnum):
     SAVED = "saved"
     CANCELLED = "cancelled"
     EXPIRED = "expired"
+
+
+class BudgetPeriod(StrEnum):
+    MONTHLY = "monthly"
+
+
+class RecurringFrequency(StrEnum):
+    MONTHLY = "monthly"
+    WEEKLY = "weekly"
+
+
+class RecurringPauseReason(StrEnum):
+    """Why a recurring rule stopped creating drafts (NULL in the DB = paused by a person)."""
+
+    LEFT_SPACE = "left_space"  # the creator is no longer a member
+    SPACE_ARCHIVED = "space_archived"
+    NO_PERMISSION = "no_permission"  # the creator may no longer add records there

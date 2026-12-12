@@ -26,7 +26,7 @@ from app.bot.delivery import MessageTarget, deliver_draft_cards
 from app.bot.forward_batch import ForwardBatcher
 from app.bot.notify import AfterCommit, defer
 from app.bot.routers.common import card_context, edit_callback_message, fx_service
-from app.bot.routers.drafts import notify_members
+from app.bot.routers.drafts import notify_members, warn_budgets
 from app.bot.routers.input_text import send_draft_cards, simple_format_hint, status_message
 from app.models import User
 from app.services import BankInputService, ForwardBatchService, ForwardStatus
@@ -190,6 +190,7 @@ async def on_batch_save_all(
     await callback.answer(_("✅ Saved") if result.saved else None)
     for saved in result.saved:
         await notify_members(session, saved, user, bot, i18n, after_commit)
+    await warn_budgets(session, list(result.saved), user, bot, i18n, after_commit)
 
 
 @router.callback_query(ForwardBatchCallback.filter(F.action == BatchAction.REVIEW))

@@ -25,6 +25,7 @@ def settings_view(user: User) -> tuple[str, InlineKeyboardMarkup]:
     text = _("⚙️ <b>Settings</b>\n\n🌐 Language: {language}\n🕐 Time zone: {timezone}").format(
         language=LANGUAGE_NAMES[user.language], timezone=timezone_label(user.timezone)
     )
+    text += "\n\n" + _("🗑 Delete your account and data: /delete_me")
     builder = InlineKeyboardBuilder()
     builder.button(
         text=_("🌐 Change language"),

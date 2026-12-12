@@ -113,9 +113,15 @@ class MemberTotalOut(BaseModel):
 
 
 class BudgetOut(BaseModel):
+    """Progress in the current calendar month (Asia/Tashkent), whatever period is asked for."""
+
     limit_minor: MinorAmount
     spent_minor: MinorAmount
     currency: str
+
+
+class CategoryBudgetOut(BudgetOut):
+    category: CategoryOut
 
 
 class SummaryOut(BaseModel):
@@ -139,7 +145,8 @@ class SummaryOut(BaseModel):
     daily: list[DayOut]
     top_merchants: list[MerchantOut]
     by_member: list[MemberTotalOut] = Field(description="Expenses per member (shared spaces).")
-    budget: BudgetOut | None = Field(description="None until the space has a monthly budget.")
+    budget: BudgetOut | None = Field(description="None: the space has no monthly budget.")
+    category_budgets: list[CategoryBudgetOut]
 
 
 class AuthorOut(BaseModel):

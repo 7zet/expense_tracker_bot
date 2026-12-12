@@ -22,6 +22,7 @@ class Action(StrEnum):
     DELETE_ANY_RECORD = "delete_any_record"
     MANAGE_CATEGORIES = "manage_categories"
     MANAGE_BUDGETS = "manage_budgets"
+    MANAGE_RECURRING = "manage_recurring"  # anyone's recurring rules (own ones: the creator)
     INVITE_MEMBERS = "invite_members"
     MANAGE_INVITES = "manage_invites"
     REMOVE_MEMBERS = "remove_members"
@@ -47,6 +48,7 @@ _ADMIN: Final = _MEMBER | {
     Action.DELETE_ANY_RECORD,
     Action.MANAGE_CATEGORIES,
     Action.MANAGE_BUDGETS,
+    Action.MANAGE_RECURRING,
     Action.INVITE_MEMBERS,
     Action.MANAGE_INVITES,
     Action.REMOVE_MEMBERS,

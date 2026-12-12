@@ -92,8 +92,9 @@ class Transaction(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     space_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("spaces.id", ondelete="CASCADE"))
-    created_by: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    # NULL: the author deleted their account (/delete_me); shared records stay, anonymized.
+    created_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     kind: Mapped[TransactionKind] = mapped_column(str_enum(TransactionKind, "transaction_kind"))
     amount_minor: Mapped[int] = mapped_column(BigInteger)

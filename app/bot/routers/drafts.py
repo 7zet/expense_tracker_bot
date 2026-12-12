@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -11,6 +12,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiogram.utils.i18n import I18n
 from aiogram.utils.i18n import gettext as _
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.callbacks import (
@@ -40,11 +42,16 @@ from app.bot.keyboards.drafts import (
     transaction_keyboard,
 )
 from app.bot.notify import AfterCommit, defer, send_localized
+from app.bot.planning_cards import budget_warning_text
 from app.bot.routers.common import card_context, edit_callback_message, fx_service
 from app.bot.states import EditField, EditStates, EditTarget
-from app.domain.permissions import can_modify_record
+from app.domain.enums import Source
+from app.domain.permissions import Action, can_modify_record, is_allowed
+from app.logging import get_logger
 from app.models import User
 from app.services import (
+    BudgetService,
+    BudgetWarning,
     DraftService,
     DraftView,
     SpaceService,
@@ -62,6 +69,8 @@ from app.services.errors import (
 )
 from app.services.fx import FxContext
 
+log = get_logger(__name__)
+
 router = Router(name="drafts")
 
 
@@ -75,6 +84,9 @@ def tx_markup(view: TransactionView, user: User) -> InlineKeyboardMarkup:
         view.id,
         can_edit=can_modify_record(view.role, is_own=is_own),
         can_delete=can_modify_record(view.role, is_own=is_own, delete=True),
+        can_repeat=view.transaction.source is not Source.RECURRING
+        and not view.space.is_archived
+        and is_allowed(view.role, Action.ADD_RECORD, view.space.type),
     )
 
 
@@ -137,6 +149,41 @@ async def notify_members(
     await defer(after_commit, lambda: send_localized(bot, i18n, recipients, render))
 
 
+async def warn_budgets(
+    session: AsyncSession,
+    saved: list[TransactionView],
+    user: User,
+    bot: Bot | None,
+    i18n: I18n | None,
+    after_commit: AfterCommit | None,
+) -> None:
+    """80 % / 100 % budget warnings caused by the records just saved. Best effort: a failure
+    here never undoes the save."""
+    if bot is None or i18n is None:
+        return
+    # One check per space + category is enough; a stable order keeps row locks deadlock-free.
+    checks = {(v.space.id, v.transaction.category_id or 0): v for v in saved}
+    warnings: list[BudgetWarning] = []
+    service = BudgetService(session)
+    for _key, view in sorted(checks.items(), key=lambda item: item[0]):
+        try:
+            async with session.begin_nested():
+                warnings += await service.check_after_save(view, user)
+        except SQLAlchemyError as exc:
+            log.warning("budget.check_failed", error=type(exc).__name__)
+    for warning in warnings:
+
+        def render(
+            recipient: User, warning: BudgetWarning = warning
+        ) -> tuple[str, InlineKeyboardMarkup | None]:
+            return budget_warning_text(warning, recipient.language), None
+
+        await defer(
+            after_commit,
+            partial(send_localized, bot, i18n, warning.recipients, render),
+        )
+
+
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.SAVE))
 async def on_save(
     callback: CallbackQuery,
@@ -160,10 +207,13 @@ async def on_save(
         await explain_error(callback, exc)
         return
     await edit_callback_message(
-        callback, saved_card(view, *card_context(user)), saved_keyboard(saved.id)
+        callback,
+        saved_card(view, *card_context(user)),
+        saved_keyboard(saved.id, can_repeat=saved.transaction.source is not Source.RECURRING),
     )
     await callback.answer(_("✅ Saved"))
     await notify_members(session, saved, user, bot, i18n, after_commit)
+    await warn_budgets(session, [saved], user, bot, i18n, after_commit)
 
 
 @router.callback_query(DraftCallback.filter(F.action == DraftAction.CANCEL))

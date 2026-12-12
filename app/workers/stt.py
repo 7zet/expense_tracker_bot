@@ -48,7 +48,7 @@ from app.bot.routers.input_voice import (
     voice_failed_text,
     voice_unavailable_text,
 )
-from app.config import get_settings
+from app.config import APP_SLUG, get_settings
 from app.db import create_engine, create_session_factory
 from app.domain.enums import DEFAULT_LANGUAGE, Language, Source
 from app.logging import get_logger, setup_logging
@@ -59,13 +59,21 @@ from app.stt.audio import AudioTooLongError, convert_to_wav
 from app.stt.base import SpeechProvider, SttError, Transcript
 from app.stt.engine import SttEngine, build_engine
 from app.stt.status import PUBLISH_EVERY_SEC, ModelState, SttStatus, SttStatusStore, rss_mb
-from app.workers.common import STT_QUEUE, create_fx_context, redis_settings
+from app.workers.common import (
+    SHUTDOWN_WAIT_SEC,
+    STT_QUEUE,
+    close_worker_resources,
+    create_fx_context,
+    redis_settings,
+)
 
 log = get_logger(__name__)
 
 # Download + ffmpeg + both models for a 60 s message stays far below this on a modern CPU.
 TRANSCRIBE_TIMEOUT_SEC: Final = 240
 JOB_TIMEOUT_SEC: Final = 300
+# Own prefix: leftovers of other programs in the temp directory are never touched.
+TMP_PREFIX: Final = f"{APP_SLUG}-stt-"
 # Outcomes counted as failures in the status (the rest are normal answers to the user).
 FAILED: Final = frozenset({"error", "unavailable"})
 
@@ -154,6 +162,18 @@ async def _reply(target: BotTarget, text: str) -> None:
         log.info("stt.reply_failed", error=type(exc).__name__)
 
 
+def remove_leftover_audio(tmp_root: Path | None = None) -> int:
+    """Delete audio directories of jobs that were killed before their `finally` ran. Called at
+    start and shutdown, when no job of this (single) worker process is running."""
+    root = tmp_root or Path(tempfile.gettempdir())
+    leftovers = list(root.glob(f"{TMP_PREFIX}*"))
+    for path in leftovers:
+        shutil.rmtree(path, ignore_errors=True)
+    if leftovers:
+        log.warning("stt.leftover_audio_removed", count=len(leftovers))
+    return len(leftovers)
+
+
 async def transcribe_file(
     bot: Bot,
     provider: SpeechProvider,
@@ -164,7 +184,7 @@ async def transcribe_file(
     tmp_root: Path | None = None,
 ) -> Transcript:
     """Download → WAV → text. Audio exists on disk only inside this call (CLAUDE.md §2.8)."""
-    workdir = Path(tempfile.mkdtemp(prefix="stt-", dir=tmp_root))
+    workdir = Path(tempfile.mkdtemp(prefix=TMP_PREFIX, dir=tmp_root))
     try:
         source = workdir / "input"
         await bot.download(file_id, destination=source)
@@ -319,6 +339,7 @@ async def stt_heartbeat(ctx: dict[str, Any]) -> str:
 async def on_startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     setup_logging(settings.log_level, json=settings.is_prod)
+    remove_leftover_audio()
     ctx["engine"] = create_engine(settings)
     ctx["session_factory"] = create_session_factory(ctx["engine"])
     token = settings.bot_token.get_secret_value()
@@ -357,12 +378,8 @@ async def on_shutdown(ctx: dict[str, Any]) -> None:
     if runtime is not None:
         with contextlib.suppress(RedisError, OSError):
             await runtime.store.clear()  # the bot stops offering voice right away
-    if (http := ctx.get("http")) is not None:
-        await http.aclose()
-    if (bot := ctx.get("bot")) is not None:
-        await bot.session.close()
-    if (engine := ctx.get("engine")) is not None:
-        await engine.dispose()
+    await close_worker_resources(ctx)
+    remove_leftover_audio(ctx.get("tmp_root"))
     log.info("worker_stt.stopped")
 
 
@@ -372,5 +389,6 @@ class WorkerSettings:
     redis_settings = redis_settings(get_settings())
     max_jobs = get_settings().stt_max_jobs
     job_timeout = JOB_TIMEOUT_SEC
+    job_completion_wait = SHUTDOWN_WAIT_SEC
     on_startup = on_startup
     on_shutdown = on_shutdown

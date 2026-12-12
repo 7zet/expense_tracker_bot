@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.domain.enums import SpaceType
 from app.models import Space, User
@@ -19,6 +19,14 @@ class UserRepository(Repository):
         self.session.add(user)
         await self.session.flush()
         return user
+
+    async def delete(self, user: User) -> None:
+        """Hard delete; memberships, drafts, raw inputs, hints, rules and invites cascade, and
+        `transactions.created_by` becomes NULL."""
+        await self.session.execute(
+            delete(User).where(User.id == user.id).execution_options(synchronize_session=False)
+        )
+        self.session.expunge(user)
 
     async def reset_active_space_to_personal(
         self, space_id: int, *, user_id: int | None = None

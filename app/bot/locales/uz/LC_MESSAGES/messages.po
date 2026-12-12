@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 22:12+0500\n"
+"POT-Creation-Date: 2026-12-12 14:09+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uz\n"
@@ -27,6 +27,9 @@ msgstr "/cancel — to'xtatish"
 
 msgid "/cancel — stop editing"
 msgstr "/cancel — tahrirlashni to'xtatish"
+
+msgid "<b>Budget</b>"
+msgstr "<b>Byudjet</b>"
 
 msgid "<b>Expenses by category</b>"
 msgstr "<b>Kategoriyalar bo'yicha xarajatlar</b>"
@@ -126,7 +129,8 @@ msgstr "<b>Eng ko'p xarajat joylari</b>"
 msgid ""
 "<b>What I store</b>\n"
 "• Your Telegram id, name, username, language and time zone.\n"
-"• Your spaces, their members, categories and records.\n"
+"• Your spaces, their members, categories, budgets, recurring rules and "
+"records.\n"
 "• What you sent to create a record: the message text, the text of a voice"
 " message (its transcript), or for a photo only the data read from it "
 "(amount, place, date, receipt items) and its caption, for a forwarded "
@@ -135,7 +139,8 @@ msgid ""
 msgstr ""
 "<b>Nimalarni saqlayman</b>\n"
 "• Telegram id, ism, username, til va vaqt mintaqangiz.\n"
-"• Space'laringiz, ularning a'zolari, kategoriyalari va yozuvlari.\n"
+"• Space'laringiz, ularning a'zolari, kategoriyalari, byudjetlari, "
+"takroriy qoidalari va yozuvlari.\n"
 "• Yozuv yaratish uchun yuborganingiz: xabar matni, ovozli xabarning matni"
 " (transkripti), rasm uchun esa faqat undan o'qilgan ma'lumot (summa, joy,"
 " sana, chek pozitsiyalari) va rasm izohi, uzatilgan bank xabarnomasi "
@@ -148,18 +153,29 @@ msgid ""
 " don't send photos or English voice messages.\n"
 "• Records you delete (/last → 🗑 Delete) disappear from lists and reports."
 "\n"
-"• A command to delete all of your data is planned."
+"• /export sends you a space's records as a CSV file.\n"
+"• /delete_me deletes your account: your personal space, the spaces only "
+"you are in, your messages, transcripts, drafts, recurring records and "
+"profile. Records you added to other people's shared spaces stay there "
+"without your name."
 msgstr ""
 "<b>Boshqaruv sizda</b>\n"
 "• Hammasi faqat bizning serverda qolishini istasangiz, yozuvlarni oddiy "
 "formatda yozing, rasm va inglizcha ovozli xabar yubormang.\n"
 "• O'chirgan yozuvlaringiz (/last → 🗑 O'chirish) ro'yxat va hisobotlardan "
 "yo'qoladi.\n"
-"• Barcha ma'lumotlaringizni o'chirish buyrug'i rejalashtirilgan."
+"• /eksport space yozuvlarini CSV fayl qilib yuboradi.\n"
+"• /delete_me hisobingizni o'chiradi: shaxsiy space, faqat o'zingiz bor "
+"space'lar, xabarlaringiz, transkriptlar, qoralamalar, takroriy yozuvlar "
+"va profilingiz. Boshqalarning umumiy space'lariga qo'shgan yozuvlaringiz "
+"u yerda ismingizsiz qoladi."
 
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr "Faol space: {name}"
+
+msgid "All time"
+msgstr "Butun davr"
 
 msgid "Central Bank of Uzbekistan (cbu.uz)"
 msgstr "O'zbekiston Markaziy banki (cbu.uz)"
@@ -169,6 +185,14 @@ msgstr "Panel"
 
 msgid "Dashboard: charts and history"
 msgstr "Panel: grafiklar va tarix"
+
+#, python-brace-format
+msgid "Every month on day {day}"
+msgstr "Har oy {day}-sanada"
+
+#, python-brace-format
+msgid "Every month on day {day} (or the last day of a shorter month)"
+msgstr "Har oy {day}-sanada (qisqaroq oyda — oxirgi kuni)"
 
 msgid ""
 "Every notification becomes a draft card — nothing is saved until you "
@@ -180,8 +204,15 @@ msgstr ""
 " yozuv paydo bo'lmaydi. Kodlar, rad etilgan operatsiyalar va reklamalar "
 "o'tkazib yuboriladi."
 
+#, python-brace-format
+msgid "Every week: {day}"
+msgstr "Har hafta: {day}"
+
 msgid "Exchange rates (CBU)"
 msgstr "Valyuta kurslari (MB)"
+
+msgid "Export records to CSV"
+msgstr "Yozuvlarni CSV faylga eksport qilish"
 
 msgid ""
 "For example: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> or "
@@ -190,6 +221,9 @@ msgstr "Masalan: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> yoki <i>20.12.2026</i
 
 msgid "Frankfurter (a mirror of the CBU rates)"
 msgstr "Frankfurter (MB kurslarining nusxasi)"
+
+msgid "Friday"
+msgstr "Juma"
 
 msgid "How to forward card notifications"
 msgstr "Karta xabarnomalarini qanday uzatish"
@@ -212,6 +246,13 @@ msgstr "Til: {language}"
 msgid "Last 10 records"
 msgstr "Oxirgi 10 ta yozuv"
 
+msgid "Last month"
+msgstr "O'tgan oy"
+
+#, python-brace-format
+msgid "Left: {amount}"
+msgstr "Qoldi: {amount}"
+
 msgid "Main menu"
 msgstr "Asosiy menyu"
 
@@ -223,6 +264,12 @@ msgstr "A'zo qilish"
 
 msgid "Make viewer"
 msgstr "Kuzatuvchi qilish"
+
+msgid "Monday"
+msgstr "Dushanba"
+
+msgid "Monthly budgets"
+msgstr "Oylik byudjetlar"
 
 msgid "My spaces"
 msgstr "Mening spacelarim"
@@ -239,6 +286,9 @@ msgstr "Yangi umumiy space"
 
 msgid "No active invite links."
 msgstr "Faol taklif havolalari yo'q."
+
+msgid "No budget is set for this space yet."
+msgstr "Bu space uchun hali byudjet belgilanmagan."
 
 msgid "No category"
 msgstr "Kategoriyasiz"
@@ -261,6 +311,20 @@ msgstr "Mayli, tahrirlash to'xtatildi."
 msgid "OK, no new space."
 msgstr "Mayli, yangi space yaratilmadi."
 
+msgid "OK, the record stays a one-time one."
+msgstr "Yaxshi, yozuv bir martalik bo'lib qoladi."
+
+msgid ""
+"On the due date I'll send you a draft to confirm — nothing is saved by "
+"itself. Manage the rules with /recurring."
+msgstr ""
+"Belgilangan kuni tasdiqlashingiz uchun qoralama yuboraman — hech narsa "
+"o'z-o'zidan saqlanmaydi. Qoidalarni boshqarish: /takroriy."
+
+#, python-brace-format
+msgid "Over the limit by {amount}"
+msgstr "Limitdan oshgani: {amount}"
+
 msgid "Personal"
 msgstr "Shaxsiy"
 
@@ -277,8 +341,22 @@ msgid "Project"
 msgstr "Loyiha"
 
 #, python-brace-format
+msgid ""
+"Records you added there stay for the other members, but without your "
+"name: {count}"
+msgstr ""
+"U yerga qo'shgan yozuvlaringiz boshqa a'zolar uchun ismingizsiz qoladi: "
+"{count} ta"
+
+msgid "Recurring records"
+msgstr "Takroriy yozuvlar"
+
+#, python-brace-format
 msgid "Removed: {name}"
 msgstr "Chiqarildi: {name}"
+
+msgid "Saturday"
+msgstr "Shanba"
 
 msgid "Save them all at once, or review each card one by one."
 msgstr "Hammasini birdan saqlang yoki har bir kartani alohida ko'rib chiqing."
@@ -292,6 +370,10 @@ msgstr ""
 "<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
 "oylik</i>"
 
+#, python-format
+msgid "Set a limit and I'll warn you when 80% and 100% of it is spent."
+msgstr "Limit belgilang — uning 80% va 100% sarflanganda ogohlantiraman."
+
 msgid "Settings"
 msgstr "Sozlamalar"
 
@@ -302,20 +384,35 @@ msgstr "Nimadir xato ketdi — /newspace bilan qaytadan boshlang."
 msgid "Source: {source}"
 msgstr "Manba: {source}"
 
+msgid "Sunday"
+msgstr "Yakshanba"
+
 msgid "Tap a member to change their role or remove them."
 msgstr "Rolini o'zgartirish yoki chiqarish uchun a'zoni bosing."
 
 msgid "Tap a number to edit or delete a record."
 msgstr "Yozuvni tahrirlash yoki o'chirish uchun raqamini bosing."
 
+msgid "Tap a number to pause, resume or delete a rule."
+msgstr "Qoidani to'xtatish, davom ettirish yoki o'chirish uchun raqamini bosing."
+
 msgid "Team"
 msgstr "Jamoa"
+
+msgid "That's too many records for one file. Choose a shorter period."
+msgstr "Bitta fayl uchun yozuvlar juda ko'p. Qisqaroq davrni tanlang."
 
 msgid "There is nobody to transfer the space to yet. Invite someone first."
 msgstr "Spaceni topshiradigan hech kim yo'q. Avval kimnidir taklif qiling."
 
 msgid "These records have already been handled or have expired."
 msgstr "Bu yozuvlar allaqachon ko'rib chiqilgan yoki muddati tugagan."
+
+msgid "These spaces will be deleted with all their records:"
+msgstr "Quyidagi space'lar barcha yozuvlari bilan o'chiriladi:"
+
+msgid "This budget can't be changed anymore."
+msgstr "Bu byudjetni endi o'zgartirib bo'lmaydi."
 
 msgid "This draft has already been handled."
 msgstr "Bu qoralama allaqachon ko'rib chiqilgan."
@@ -350,6 +447,12 @@ msgstr "Shu hafta"
 msgid "This week's report"
 msgstr "Shu haftalik hisobot"
 
+msgid "This year"
+msgstr "Shu yil"
+
+msgid "Thursday"
+msgstr "Payshanba"
+
 msgid "Today"
 msgstr "Bugun"
 
@@ -363,9 +466,15 @@ msgstr "Bugungi hisobot"
 msgid "Trip"
 msgstr "Sayohat"
 
+msgid "Tuesday"
+msgstr "Seshanba"
+
 #, python-brace-format
 msgid "Type: {type} · your role: {role}"
 msgstr "Turi: {type} · rolingiz: {role}"
+
+msgid "Wednesday"
+msgstr "Chorshanba"
 
 msgid "What kind of space is it?"
 msgstr "Qanday space?"
@@ -380,6 +489,21 @@ msgid ""
 msgstr ""
 "Sizda yozuv qo'sha oladigan faqat bitta space bor. /newspace bilan umumiy"
 " space yarating."
+
+msgid "You will leave these spaces:"
+msgstr "Quyidagi space'lardan chiqasiz:"
+
+msgid ""
+"Your messages, transcripts, drafts, recurring records, invite links, "
+"settings and profile will be deleted too.\n"
+"\n"
+"To keep a copy of your records, use /export first."
+msgstr ""
+"Xabarlaringiz, transkriptlar, qoralamalar, takroriy yozuvlar, taklif "
+"havolalari, sozlamalar va profilingiz ham o'chiriladi.\n"
+"\n"
+"Yozuvlaringiz nusxasi kerak bo'lsa, avval /eksport buyrug'idan "
+"foydalaning."
 
 msgid "a former member"
 msgstr "sobiq a'zo"
@@ -399,6 +523,12 @@ msgstr "frilans yoki kichik biznes: daromad va xarajatlar"
 msgid "friend"
 msgstr "do'stim"
 
+msgid "its author can't add records to the space"
+msgstr "muallifi bu space'ga yozuv qo'sha olmaydi"
+
+msgid "its author is no longer in the space"
+msgstr "muallifi endi bu space a'zosi emas"
+
 msgid "member"
 msgstr "a'zo"
 
@@ -417,6 +547,9 @@ msgstr "pong 🏓"
 
 msgid "so'm"
 msgstr "so'm"
+
+msgid "the space is archived"
+msgstr "space arxivlangan"
 
 msgid "viewer"
 msgstr "kuzatuvchi"
@@ -461,6 +594,10 @@ msgstr ""
 "<code>{link}</code>"
 
 #, python-brace-format
+msgid "{spent} of {limit} ({percent}%)"
+msgstr "{spent} / {limit} ({percent}%)"
+
+#, python-brace-format
 msgid "… and {count} more"
 msgstr "… va yana {count} ta"
 
@@ -478,6 +615,10 @@ msgstr "⌛ Bu qoralamaning muddati tugagan. Iltimos, qaytadan yuboring."
 
 msgid "⌛ This invite link has expired. Ask for a new one."
 msgstr "⌛ Bu taklif havolasining muddati tugagan. Yangisini so'rang."
+
+#, python-brace-format
+msgid "⏭ Next draft: {when}"
+msgstr "⏭ Keyingi qoralama: {when}"
 
 msgid "⏭ Skip"
 msgstr "⏭ O'tkazib yuborish"
@@ -507,9 +648,22 @@ msgstr ""
 "⏳ Xabarlarni AI ulgurmaydigan tezlikda yuboryapsiz. Iltimos, bir daqiqa "
 "kuting."
 
+msgid "⏸ Pause"
+msgstr "⏸ To'xtatish"
+
+msgid "⏸ Paused"
+msgstr "⏸ To'xtatilgan"
+
+#, python-brace-format
+msgid "⏸ Paused: {reason}"
+msgstr "⏸ To'xtatilgan: {reason}"
+
 #, python-brace-format
 msgid "▲/▼ — change since {date}"
 msgstr "▲/▼ — {date} ga nisbatan o'zgarish"
+
+msgid "▶️ Resume"
+msgstr "▶️ Davom ettirish"
 
 #, python-brace-format
 msgid ""
@@ -525,6 +679,19 @@ msgstr ""
 
 msgid "⚙️ Settings"
 msgstr "⚙️ Sozlamalar"
+
+msgid ""
+"⚠️ <b>Are you sure?</b>\n"
+"\n"
+"This can't be undone: nobody can restore the data."
+msgstr ""
+"⚠️ <b>Ishonchingiz komilmi?</b>\n"
+"\n"
+"Buni ortga qaytarib bo'lmaydi: ma'lumotlarni hech kim tiklay olmaydi."
+
+#, python-brace-format, python-format
+msgid "⚠️ <b>{space}</b>: 80% of the monthly budget is spent"
+msgstr "⚠️ <b>{space}</b>: oylik byudjetning 80% sarflandi"
 
 msgid "⚠️ My AI helper is not available at the moment."
 msgstr "⚠️ AI yordamchim hozircha ishlamayapti."
@@ -571,12 +738,27 @@ msgstr ""
 "kim qo'shila oladi, shuning uchun faqat shaxsan ulashing. Istalgan vaqtda"
 " 🔗 Taklif havolalari bo'limida bekor qilishingiz mumkin."
 
+msgid "✅ <b>Recurring record created</b>"
+msgstr "✅ <b>Takroriy yozuv yaratildi</b>"
+
 #, python-brace-format
 msgid "✅ <b>Saved {count} records</b>"
 msgstr "✅ <b>{count} ta yozuv saqlandi</b>"
 
 msgid "✅ <b>Saved</b>"
 msgstr "✅ <b>Saqlandi</b>"
+
+msgid ""
+"✅ <b>Your data has been deleted.</b>\n"
+"\n"
+"If you ever come back, send /start — you'll begin from scratch."
+msgstr ""
+"✅ <b>Ma'lumotlaringiz o'chirildi.</b>\n"
+"\n"
+"Qaytmoqchi bo'lsangiz, /start yuboring — hammasi boshidan boshlanadi."
+
+msgid "✅ Budget saved."
+msgstr "✅ Byudjet saqlandi."
 
 #, python-brace-format
 msgid "✅ Language changed: {language}"
@@ -608,6 +790,17 @@ msgstr "✅ Bu sizning faol spacengiz."
 
 msgid "✅ Updated."
 msgstr "✅ Yangilandi."
+
+msgid ""
+"✋ You own shared spaces with other members. Transfer the ownership or "
+"delete each of them first (/spaces → ⚙️), then send /delete_me again:"
+msgstr ""
+"✋ Siz boshqa a'zolari bor umumiy space'lar egasisiz. Avval har birining "
+"egaligini boshqaga o'tkazing yoki uni o'chiring (/spaces → ⚙️), so'ng "
+"/delete_me ni qayta yuboring:"
+
+msgid "✏️ Change the space budget"
+msgstr "✏️ Space byudjetini o'zgartirish"
 
 msgid "✏️ Edit"
 msgstr "✏️ Tahrirlash"
@@ -681,11 +874,35 @@ msgid "🎧 Listening…"
 msgstr "🎧 Tinglayapman…"
 
 #, python-brace-format
+msgid "🎯 <b>Monthly budget</b> · {space}"
+msgstr "🎯 <b>Oylik byudjet</b> · {space}"
+
+#, python-brace-format
+msgid ""
+"🎯 Send the monthly limit for <b>{name}</b> in {currency}, e.g. <i>2 "
+"mln</i>."
+msgstr ""
+"🎯 <b>{name}</b> uchun oylik limitni yuboring ({currency}), masalan <i>2 "
+"mln</i>."
+
+msgid "🎯 Set the space budget"
+msgstr "🎯 Space byudjetini belgilash"
+
+msgid "🎯 Whole space"
+msgstr "🎯 Butun space"
+
+#, python-brace-format
 msgid "🏁 <b>The trip is over: {name}</b>"
 msgstr "🏁 <b>Sayohat tugadi: {name}</b>"
 
 msgid "🏷 Category"
 msgstr "🏷 Kategoriya"
+
+msgid "🏷 Category budget"
+msgstr "🏷 Kategoriya byudjeti"
+
+msgid "🏷 Choose a category for the budget:"
+msgstr "🏷 Byudjet uchun kategoriyani tanlang:"
 
 msgid "🏷 Choose a category:"
 msgstr "🏷 Kategoriyani tanlang:"
@@ -738,6 +955,9 @@ msgid "👌 You are already a member of <b>{space}</b>. Switch to it in /spaces.
 msgstr ""
 "👌 Siz allaqachon <b>{space}</b> a'zosisiz. Unga /spaces da o'tishingiz "
 "mumkin."
+
+msgid "👍 Nothing was deleted."
+msgstr "👍 Hech narsa o'chirilmadi."
 
 #, python-brace-format
 msgid ""
@@ -870,6 +1090,9 @@ msgstr "📅 Sana"
 msgid "📅 Dates: {start} – {end}"
 msgstr "📅 Sanalar: {start} – {end}"
 
+msgid "📅 Every week"
+msgstr "📅 Har hafta"
+
 msgid ""
 "📅 Send the date: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> or "
 "<i>05.12.2026</i>."
@@ -941,8 +1164,31 @@ msgstr ""
 msgid "📝 {description}"
 msgstr "📝 {description}"
 
+msgid ""
+"📤 <b>Export to CSV</b>\n"
+"\n"
+"Which space?"
+msgstr ""
+"📤 <b>CSV eksport</b>\n"
+"\n"
+"Qaysi space?"
+
+#, python-brace-format
+msgid ""
+"📤 <b>Export to CSV</b> · {space}\n"
+"\n"
+"For which period?"
+msgstr ""
+"📤 <b>CSV eksport</b> · {space}\n"
+"\n"
+"Qaysi davr uchun?"
+
 msgid "📤 Share the link"
 msgstr "📤 Havolani ulashish"
+
+#, python-brace-format
+msgid "📤 {space} · {period} · records: {count}"
+msgstr "📤 {space} · {period} · yozuvlar: {count} ta"
 
 msgid "📨 <b>How to forward card notifications</b>"
 msgstr "📨 <b>Karta xabarnomalarini qanday uzatish</b>"
@@ -966,6 +1212,35 @@ msgid ""
 msgstr ""
 "📷 Rasm va skrinshotlarni o'qish uchun AI imkoniyatlari kerak, ular hozir "
 "bu botda o'chirilgan. Buning o'rniga yozuvni matn bilan yuboring."
+
+msgid "🔁 <b>Recurring record</b> — save it if it happened."
+msgstr "🔁 <b>Takroriy yozuv</b> — amalga oshgan bo'lsa, saqlang."
+
+msgid "🔁 <b>Recurring records</b>"
+msgstr "🔁 <b>Takroriy yozuvlar</b>"
+
+msgid "🔁 How often?"
+msgstr "🔁 Qanchalik tez-tez?"
+
+msgid "🔁 Make recurring"
+msgstr "🔁 Takroriy qilish"
+
+msgid ""
+"🔁 No recurring records yet.\n"
+"\n"
+"Save a record (rent, a subscription…) and tap “🔁 Make recurring”, or open"
+" it from /last."
+msgstr ""
+"🔁 Hali takroriy yozuvlar yo'q.\n"
+"\n"
+"Yozuvni saqlang (ijara, obuna…) va “🔁 Takroriy qilish” tugmasini bosing "
+"yoki uni /last orqali oching."
+
+msgid "🔁 On which day of the month?"
+msgstr "🔁 Oyning qaysi kunida?"
+
+msgid "🔁 On which day of the week?"
+msgstr "🔁 Haftaning qaysi kunida?"
 
 msgid "🔁 This notification is already saved as a record (see /last)."
 msgstr "🔁 Bu xabarnoma allaqachon yozuv sifatida saqlangan (/last ga qarang)."
@@ -997,6 +1272,9 @@ msgstr ""
 #, python-brace-format
 msgid "🔑 Your role in <b>{space}</b> is now: {role}."
 msgstr "🔑 <b>{space}</b> dagi rolingiz endi: {role}."
+
+msgid "🔒 Only the owner and admins can change budgets."
+msgstr "🔒 Byudjetni faqat egasi va adminlar o'zgartira oladi."
 
 msgid "🔒 Only the owner or an admin can change the base currency."
 msgstr "🔒 Asosiy valyutani faqat egasi yoki admin o'zgartira oladi."
@@ -1108,6 +1386,9 @@ msgstr "🗄 Ha, arxivlash"
 msgid "🗄 You have no archived spaces."
 msgstr "🗄 Arxivlangan spacelaringiz yo'q."
 
+msgid "🗑 <b>Delete your account?</b>"
+msgstr "🗑 <b>Hisobingiz o'chirilsinmi?</b>"
+
 #, python-brace-format
 msgid ""
 "🗑 <b>Delete {space} for good?</b>\n"
@@ -1122,11 +1403,23 @@ msgstr ""
 "\n"
 "Tarixni saqlab qolish uchun spaceni arxivlang."
 
+msgid "🗑 Budget removed"
+msgstr "🗑 Byudjet olib tashlandi"
+
 msgid "🗑 Delete"
 msgstr "🗑 O'chirish"
 
+msgid "🗑 Delete my data"
+msgstr "🗑 Ma'lumotlarimni o'chirish"
+
 msgid "🗑 Delete this record?"
 msgstr "🗑 Bu yozuv o'chirilsinmi?"
+
+msgid "🗑 Delete this rule? Records already saved stay."
+msgstr "🗑 Qoida o'chirilsinmi? Saqlangan yozuvlar qoladi."
+
+msgid "🗑 Delete your account and data: /delete_me"
+msgstr "🗑 Hisob va ma'lumotlarni o'chirish: /delete_me"
 
 msgid "🗑 Deleted"
 msgstr "🗑 O'chirildi"
@@ -1134,6 +1427,12 @@ msgstr "🗑 O'chirildi"
 #, python-brace-format
 msgid "🗑 Deleted: {space}"
 msgstr "🗑 O'chirildi: {space}"
+
+msgid "🗑 Remove a budget"
+msgstr "🗑 Byudjetni olib tashlash"
+
+msgid "🗑 Which budget should I remove?"
+msgstr "🗑 Qaysi byudjet olib tashlansin?"
 
 msgid "🗑 Yes, delete"
 msgstr "🗑 Ha, o'chirish"
@@ -1145,10 +1444,28 @@ msgstr "🗑 Ha, hammasini o'chirish"
 msgid "🗑 {owner} deleted the space <b>{space}</b>."
 msgstr "🗑 {owner} <b>{space}</b> spaceni o'chirdi."
 
+msgid "🗓 Every month"
+msgstr "🗓 Har oy"
+
+msgid ""
+"😔 Something went wrong on my side and the action was not completed. "
+"Please try again in a moment."
+msgstr ""
+"😔 Men tomonda xatolik yuz berdi va amal bajarilmadi. Birozdan so'ng qayta"
+" urinib ko'ring."
+
 msgid "😕 Exchange rates are not available right now. Please try again later."
 msgstr ""
 "😕 Valyuta kurslari hozircha mavjud emas. Birozdan keyin qayta urinib "
 "ko'ring."
+
+#, python-brace-format
+msgid "🚨 <b>{space}</b>: the monthly budget is exceeded"
+msgstr "🚨 <b>{space}</b>: oylik byudjet oshib ketdi"
+
+#, python-brace-format
+msgid "🚨 <b>{space}</b>: the monthly budget is used up"
+msgstr "🚨 <b>{space}</b>: oylik byudjet tugadi"
 
 #, python-brace-format
 msgid ""
@@ -1199,6 +1516,14 @@ msgstr "🤔 Bu sanani tushunmadim."
 
 msgid "🤔 I didn't understand that."
 msgstr "🤔 Buni tushunmadim."
+
+#, python-brace-format
+msgid ""
+"🤔 I didn't understand that. Send one amount in {currency}, e.g. <i>2 "
+"mln</i> or <i>500k</i>."
+msgstr ""
+"🤔 Tushunmadim. Bitta summani {currency} hisobida yuboring, masalan <i>2 "
+"mln</i> yoki <i>500k</i>."
 
 msgid "🤔 That name doesn't fit."
 msgstr "🤔 Bu nom mos kelmaydi."

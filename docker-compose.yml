@@ -8,6 +8,8 @@ x-app: &app
   image: expense-tracker-ai-app:latest
   env_file: .env
   restart: unless-stopped
+  # Bot and workers finish running updates / jobs first (10 s), then close their connections.
+  stop_grace_period: 30s
   depends_on:
     postgres:
       condition: service_healthy

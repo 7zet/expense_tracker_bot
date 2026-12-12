@@ -30,6 +30,9 @@ COMMANDS: Final[tuple[tuple[str, str], ...]] = (
     ("week", N_("This week's report")),
     ("month", N_("This month's report")),
     ("last", N_("Last 10 records")),
+    ("budget", N_("Monthly budgets")),
+    ("recurring", N_("Recurring records")),
+    ("export", N_("Export records to CSV")),
     ("dashboard", N_("Dashboard: charts and history")),
     ("rates", N_("Exchange rates (CBU)")),
     ("spaces", N_("My spaces")),
@@ -49,6 +52,9 @@ ALIASES: Final = MappingProxyType(
                 "month": "oy",
                 "rates": "kurs",
                 "dashboard": "panel",
+                "budget": "byudjet",
+                "recurring": "takroriy",
+                "export": "eksport",
             }
         ),
         Language.EN: MappingProxyType({}),
@@ -70,6 +76,13 @@ RATES_COMMANDS: Final = ("rates", "kurs")
 
 # Every name the Mini App command answers to.
 DASHBOARD_COMMANDS: Final = ("dashboard", "panel")
+
+# Every name the planning commands answer to.
+BUDGET_COMMANDS: Final = ("budget", "byudjet")
+RECURRING_COMMANDS: Final = ("recurring", "takroriy")
+EXPORT_COMMANDS: Final = ("export", "eksport")
+# Not in the menu (too easy to tap by accident); /privacy and /settings point to it.
+DELETE_ME_COMMAND: Final = "delete_me"
 
 # Label of the chat menu button that opens the Mini App (one global button: default language).
 MENU_BUTTON_TEXT: Final = N_("Dashboard")

@@ -21,7 +21,7 @@ def privacy_text(ai_enabled: bool) -> str:
         _(
             "<b>What I store</b>\n"
             "• Your Telegram id, name, username, language and time zone.\n"
-            "• Your spaces, their members, categories and records.\n"
+            "• Your spaces, their members, categories, budgets, recurring rules and records.\n"
             "• What you sent to create a record: the message text, the text of a voice message "
             "(its transcript), or for a photo only the data read from it (amount, place, date, "
             "receipt items) and its caption, for a forwarded bank notification its cleaned text "
@@ -63,7 +63,10 @@ def privacy_text(ai_enabled: bool) -> str:
             "• To keep everything on our server, type records in the simple format and don't "
             "send photos or English voice messages.\n"
             "• Records you delete (/last → 🗑 Delete) disappear from lists and reports.\n"
-            "• A command to delete all of your data is planned."
+            "• /export sends you a space's records as a CSV file.\n"
+            "• /delete_me deletes your account: your personal space, the spaces only you are in, "
+            "your messages, transcripts, drafts, recurring records and profile. Records you added "
+            "to other people's shared spaces stay there without your name."
         ),
     ]
     return "\n\n".join(sections)

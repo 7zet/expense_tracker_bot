@@ -25,6 +25,14 @@ class SpaceRepository(Repository):
         await self.session.execute(delete(Space).where(Space.id == space.id))
         self.session.expunge(space)
 
+    async def list_owned(self, owner_id: int, *, lock: bool = False) -> Sequence[Space]:
+        """Every space the user owns, archived ones included. `lock=True` row-locks them, which
+        also makes concurrent joins (FK on memberships) wait."""
+        stmt = select(Space).where(Space.owner_id == owner_id).order_by(Space.id)
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await self.session.scalars(stmt)).all()
+
     async def get_personal(self, owner_id: int) -> Space | None:
         result = await self.session.scalars(
             select(Space).where(Space.owner_id == owner_id, Space.type == SpaceType.PERSONAL)

@@ -23,11 +23,12 @@ from app.bot.formatting import (
 )
 from app.bot.i18n import N_
 from app.bot.texts import space_type_label, user_display_name
-from app.domain.enums import Language, TransactionKind
+from app.domain.enums import Language, Source, SpaceType, TransactionKind
 from app.domain.fx import FxSource
 from app.domain.periods import Period
 from app.models import Category, Space
 from app.services import DraftView, Report, TransactionView
+from app.services.budgets import BudgetProgress
 from app.services.drafts import DraftPayload
 from app.services.fx import Conversion, RateRow
 from app.services.reports import CategoryLine, MemberLine
@@ -128,6 +129,8 @@ def draft_card(view: DraftView, language: Language, tz: ZoneInfo, now: datetime)
     lines = [
         f"{KIND_ICON[p.kind]} <b>{amount}</b>{amount_mark} — {category}{category_mark}",
     ]
+    if view.draft.source is Source.RECURRING:
+        lines.insert(0, _("🔁 <b>Recurring record</b> — save it if it happened."))
     details = []
     if p.merchant:
         details.append(f"📍 {escape(p.merchant)}{_mark(conf.merchant)}")
@@ -162,7 +165,8 @@ def expired_text() -> str:
 def _strip_hints(card: str) -> str:
     """Saved/cancelled cards keep the data but drop the 'please check' hint and ❓ marks."""
     hint = _("❓ marks a field I'm not sure about — please check it.")
-    return card.replace("\n\n" + hint, "").replace(UNSURE, "")
+    recurring = _("🔁 <b>Recurring record</b> — save it if it happened.")
+    return card.replace("\n\n" + hint, "").replace(recurring + "\n", "").replace(UNSURE, "")
 
 
 # --------------------------------------------------------------------------- transactions
@@ -178,7 +182,10 @@ def transaction_card(view: TransactionView, language: Language, tz: ZoneInfo, no
     details.append(f"🕐 {format_when(t.occurred_at, tz, now)}")
     lines.append(" · ".join(details))
     lines.append(space_line(view.space))
-    if view.author is not None:
+    # A shared record without an author: they deleted their account ("a former member").
+    if view.author is not None or (
+        view.author_deleted and view.space.type is not SpaceType.PERSONAL
+    ):
         lines.append(_("👤 Added by: {name}").format(name=user_display_name(view.author)))
     if t.note:
         lines.append(f"📝 {escape(t.note)}")
@@ -233,6 +240,9 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
 
     if report.is_empty:
         lines.append(_("No records for this period yet."))
+        if report.budgets and report.period is Period.MONTH:
+            lines += ["", _("<b>Budget</b>")]
+            lines += [budget_line(item, language) for item in report.budgets]
         return "\n".join(lines)
 
     currency = report.currency
@@ -264,6 +274,9 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
                 f"{category_label(line.category, language)} — "
                 f"{format_minor(line.total_minor, currency)}"
             )
+    if report.budgets and report.period is Period.MONTH:
+        lines += ["", _("<b>Budget</b>")]
+        lines += [budget_line(item, language) for item in report.budgets]
     if report.by_member:
         lines += ["", _("<b>Expenses by member</b>")]
         lines += member_lines(report.by_member, report.expense_minor, currency)
@@ -282,6 +295,25 @@ def report_text(report: Report, language: Language, tz: ZoneInfo) -> str:
             ),
         ]
     return "\n".join(lines)
+
+
+def budget_label(progress: BudgetProgress, language: Language) -> str:
+    if progress.category is None:
+        return _("🎯 Whole space")
+    return category_label(progress.category, language)
+
+
+def budget_line(progress: BudgetProgress, language: Language) -> str:
+    """'🟡 🍔 Food — 850 000 of 1 000 000 so'm (85%)'."""
+    percent = progress.percent
+    icon = "🔴" if percent >= 100 else "🟡" if percent >= 80 else "🟢"
+    return f"{icon} {budget_label(progress, language)} — " + _(
+        "{spent} of {limit} ({percent}%)"
+    ).format(
+        spent=format_minor(progress.spent_minor, progress.currency),
+        limit=format_minor(progress.limit_minor, progress.currency),
+        percent=f"{percent:f}".removesuffix(".0"),
+    )
 
 
 def member_lines(lines: list[MemberLine], total_minor: int, currency: str) -> list[str]:

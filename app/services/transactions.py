@@ -74,6 +74,7 @@ class TransactionView:
     category: Category | None
     role: Role
     # Who added the record — filled for shared spaces only (CLAUDE.md §2.1).
+    # None in a shared space: the author deleted their account.
     author: User | None = None
 
     @property
@@ -86,6 +87,10 @@ class TransactionView:
             return False
         is_own = self.transaction.created_by == user_id
         return can_modify_record(self.role, is_own=is_own, delete=delete)
+
+    @property
+    def author_deleted(self) -> bool:
+        return self.transaction.created_by is None
 
     @property
     def rate_pending(self) -> bool:
@@ -270,10 +275,15 @@ class TransactionService:
     def _author(space: Space, user: User | None) -> User | None:
         return None if space.type is SpaceType.PERSONAL else user
 
-    async def _authors(self, space: Space, user_ids: set[int]) -> dict[int, User]:
+    async def _authors(self, space: Space, user_ids: set[int | None]) -> dict[int | None, User]:
         if space.type is SpaceType.PERSONAL:
             return {}
-        return {u.id: u for u in await self.users.list_by_ids(sorted(user_ids))}
+        return await self._users_by_id(user_ids)
+
+    async def _users_by_id(self, user_ids: set[int | None]) -> dict[int | None, User]:
+        """`None` (the author deleted their account) is simply not in the result."""
+        known = sorted(i for i in user_ids if i is not None)
+        return {u.id: u for u in await self.users.list_by_ids(known)}
 
     # ------------------------------------------------------------------ undo / delete
     async def undo(self, user: User, transaction_id: int) -> Draft | None:
@@ -454,12 +464,7 @@ class TransactionService:
         shared = {
             sid for sid, (space, _role) in spaces.items() if space.type is not SpaceType.PERSONAL
         }
-        authors = {
-            u.id: u
-            for u in await self.users.list_by_ids(
-                sorted({t.created_by for t in rows if t.space_id in shared})
-            )
-        }
+        authors = await self._users_by_id({t.created_by for t in rows if t.space_id in shared})
         items = [
             TransactionView(
                 t,

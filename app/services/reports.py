@@ -33,6 +33,7 @@ from app.repositories import (
     TransactionRepository,
     UserRepository,
 )
+from app.services.budgets import BudgetProgress, BudgetService
 from app.services.drafts import Clock, user_tz, utcnow
 from app.services.errors import InvalidInputError, NotFoundError
 from app.services.spaces import SpaceService
@@ -49,7 +50,7 @@ class CategoryLine:
 
 @dataclass(frozen=True, slots=True)
 class MemberLine:
-    user: User | None  # None: the user no longer exists
+    user: User | None  # None: deleted accounts (their records stay, anonymized)
     total_minor: int
     count: int
 
@@ -78,6 +79,8 @@ class Report:
     count: int = 0
     # Expenses per member who added them — shared spaces only.
     by_member: list[MemberLine] = field(default_factory=list)
+    # Progress of the space's budgets in the *current calendar month*, whatever the period.
+    budgets: list[BudgetProgress] = field(default_factory=list)
 
     @property
     def currency(self) -> str:
@@ -119,6 +122,7 @@ class ReportService:
         self.categories = CategoryRepository(session)
         self.users = UserRepository(session)
         self.spaces = SpaceService(session)
+        self.budgets = BudgetService(session, clock=clock)
         self.clock = clock
 
     async def member_lines(self, space: Space, start: datetime, end: datetime) -> list[MemberLine]:
@@ -126,8 +130,14 @@ class ReportService:
         if space.type is SpaceType.PERSONAL:
             return []
         totals = await self.transactions.totals_by_member(space.id, start, end)
-        users = {u.id: u for u in await self.users.list_by_ids([t.user_id for t in totals])}
-        return [MemberLine(users.get(t.user_id), t.total_minor, t.count) for t in totals]
+        known = [t.user_id for t in totals if t.user_id is not None]
+        users = {u.id: u for u in await self.users.list_by_ids(known)}
+        return [
+            MemberLine(
+                users.get(t.user_id) if t.user_id is not None else None, t.total_minor, t.count
+            )
+            for t in totals
+        ]
 
     async def _space(self, user: User, space_id: int | None) -> Space:
         target = space_id or user.active_space_id
@@ -200,4 +210,5 @@ class ReportService:
             ),
             count=sum(t.count for t in totals),
             by_member=await self.member_lines(space, current.start, current.end),
+            budgets=(await self.budgets.progress_for_space(space))[0],
         )

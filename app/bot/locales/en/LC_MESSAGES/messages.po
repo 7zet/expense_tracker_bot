@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: expense-tracker-ai VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 22:12+0500\n"
+"POT-Creation-Date: 2026-12-12 14:09+0500\n"
 "PO-Revision-Date: 2026-12-10 20:55+0500\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -27,6 +27,9 @@ msgstr "/cancel — stop"
 
 msgid "/cancel — stop editing"
 msgstr "/cancel — stop editing"
+
+msgid "<b>Budget</b>"
+msgstr "<b>Budget</b>"
 
 msgid "<b>Expenses by category</b>"
 msgstr "<b>Expenses by category</b>"
@@ -124,7 +127,8 @@ msgstr "<b>Top places</b>"
 msgid ""
 "<b>What I store</b>\n"
 "• Your Telegram id, name, username, language and time zone.\n"
-"• Your spaces, their members, categories and records.\n"
+"• Your spaces, their members, categories, budgets, recurring rules and "
+"records.\n"
 "• What you sent to create a record: the message text, the text of a voice"
 " message (its transcript), or for a photo only the data read from it "
 "(amount, place, date, receipt items) and its caption, for a forwarded "
@@ -133,7 +137,8 @@ msgid ""
 msgstr ""
 "<b>What I store</b>\n"
 "• Your Telegram id, name, username, language and time zone.\n"
-"• Your spaces, their members, categories and records.\n"
+"• Your spaces, their members, categories, budgets, recurring rules and "
+"records.\n"
 "• What you sent to create a record: the message text, the text of a voice"
 " message (its transcript), or for a photo only the data read from it "
 "(amount, place, date, receipt items) and its caption, for a forwarded "
@@ -146,18 +151,29 @@ msgid ""
 " don't send photos or English voice messages.\n"
 "• Records you delete (/last → 🗑 Delete) disappear from lists and reports."
 "\n"
-"• A command to delete all of your data is planned."
+"• /export sends you a space's records as a CSV file.\n"
+"• /delete_me deletes your account: your personal space, the spaces only "
+"you are in, your messages, transcripts, drafts, recurring records and "
+"profile. Records you added to other people's shared spaces stay there "
+"without your name."
 msgstr ""
 "<b>Your control</b>\n"
 "• To keep everything on our server, type records in the simple format and"
 " don't send photos or English voice messages.\n"
 "• Records you delete (/last → 🗑 Delete) disappear from lists and reports."
 "\n"
-"• A command to delete all of your data is planned."
+"• /export sends you a space's records as a CSV file.\n"
+"• /delete_me deletes your account: your personal space, the spaces only "
+"you are in, your messages, transcripts, drafts, recurring records and "
+"profile. Records you added to other people's shared spaces stay there "
+"without your name."
 
 #, python-brace-format
 msgid "Active space: {name}"
 msgstr "Active space: {name}"
+
+msgid "All time"
+msgstr "All time"
 
 msgid "Central Bank of Uzbekistan (cbu.uz)"
 msgstr "Central Bank of Uzbekistan (cbu.uz)"
@@ -168,6 +184,14 @@ msgstr "Dashboard"
 msgid "Dashboard: charts and history"
 msgstr "Dashboard: charts and history"
 
+#, python-brace-format
+msgid "Every month on day {day}"
+msgstr "Every month on day {day}"
+
+#, python-brace-format
+msgid "Every month on day {day} (or the last day of a shorter month)"
+msgstr "Every month on day {day} (or the last day of a shorter month)"
+
 msgid ""
 "Every notification becomes a draft card — nothing is saved until you "
 "confirm it. Forwarding the same notification twice won't create a second "
@@ -177,8 +201,15 @@ msgstr ""
 "confirm it. Forwarding the same notification twice won't create a second "
 "record. Codes, declined operations and ads are skipped."
 
+#, python-brace-format
+msgid "Every week: {day}"
+msgstr "Every week: {day}"
+
 msgid "Exchange rates (CBU)"
 msgstr "Exchange rates (CBU)"
+
+msgid "Export records to CSV"
+msgstr "Export records to CSV"
 
 msgid ""
 "For example: <i>bugun</i>, <i>ertaga</i>, <i>20.12</i> or "
@@ -189,6 +220,9 @@ msgstr ""
 
 msgid "Frankfurter (a mirror of the CBU rates)"
 msgstr "Frankfurter (a mirror of the CBU rates)"
+
+msgid "Friday"
+msgstr "Friday"
 
 msgid "How to forward card notifications"
 msgstr "How to forward card notifications"
@@ -211,6 +245,13 @@ msgstr "Language: {language}"
 msgid "Last 10 records"
 msgstr "Last 10 records"
 
+msgid "Last month"
+msgstr "Last month"
+
+#, python-brace-format
+msgid "Left: {amount}"
+msgstr "Left: {amount}"
+
 msgid "Main menu"
 msgstr "Main menu"
 
@@ -222,6 +263,12 @@ msgstr "Make member"
 
 msgid "Make viewer"
 msgstr "Make viewer"
+
+msgid "Monday"
+msgstr "Monday"
+
+msgid "Monthly budgets"
+msgstr "Monthly budgets"
 
 msgid "My spaces"
 msgstr "My spaces"
@@ -238,6 +285,9 @@ msgstr "New shared space"
 
 msgid "No active invite links."
 msgstr "No active invite links."
+
+msgid "No budget is set for this space yet."
+msgstr "No budget is set for this space yet."
 
 msgid "No category"
 msgstr "No category"
@@ -260,6 +310,20 @@ msgstr "OK, editing stopped."
 msgid "OK, no new space."
 msgstr "OK, no new space."
 
+msgid "OK, the record stays a one-time one."
+msgstr "OK, the record stays a one-time one."
+
+msgid ""
+"On the due date I'll send you a draft to confirm — nothing is saved by "
+"itself. Manage the rules with /recurring."
+msgstr ""
+"On the due date I'll send you a draft to confirm — nothing is saved by "
+"itself. Manage the rules with /recurring."
+
+#, python-brace-format
+msgid "Over the limit by {amount}"
+msgstr "Over the limit by {amount}"
+
 msgid "Personal"
 msgstr "Personal"
 
@@ -276,8 +340,22 @@ msgid "Project"
 msgstr "Project"
 
 #, python-brace-format
+msgid ""
+"Records you added there stay for the other members, but without your "
+"name: {count}"
+msgstr ""
+"Records you added there stay for the other members, but without your "
+"name: {count}"
+
+msgid "Recurring records"
+msgstr "Recurring records"
+
+#, python-brace-format
 msgid "Removed: {name}"
 msgstr "Removed: {name}"
+
+msgid "Saturday"
+msgstr "Saturday"
 
 msgid "Save them all at once, or review each card one by one."
 msgstr "Save them all at once, or review each card one by one."
@@ -291,6 +369,10 @@ msgstr ""
 "<i>taksi 25k</i> · <i>obed 45 ming</i> · <i>kofe 3$</i> · <i>1.5 mln "
 "oylik</i>"
 
+#, python-format
+msgid "Set a limit and I'll warn you when 80% and 100% of it is spent."
+msgstr "Set a limit and I'll warn you when 80% and 100% of it is spent."
+
 msgid "Settings"
 msgstr "Settings"
 
@@ -301,20 +383,35 @@ msgstr "Something went wrong — please start again with /newspace."
 msgid "Source: {source}"
 msgstr "Source: {source}"
 
+msgid "Sunday"
+msgstr "Sunday"
+
 msgid "Tap a member to change their role or remove them."
 msgstr "Tap a member to change their role or remove them."
 
 msgid "Tap a number to edit or delete a record."
 msgstr "Tap a number to edit or delete a record."
 
+msgid "Tap a number to pause, resume or delete a rule."
+msgstr "Tap a number to pause, resume or delete a rule."
+
 msgid "Team"
 msgstr "Team"
+
+msgid "That's too many records for one file. Choose a shorter period."
+msgstr "That's too many records for one file. Choose a shorter period."
 
 msgid "There is nobody to transfer the space to yet. Invite someone first."
 msgstr "There is nobody to transfer the space to yet. Invite someone first."
 
 msgid "These records have already been handled or have expired."
 msgstr "These records have already been handled or have expired."
+
+msgid "These spaces will be deleted with all their records:"
+msgstr "These spaces will be deleted with all their records:"
+
+msgid "This budget can't be changed anymore."
+msgstr "This budget can't be changed anymore."
 
 msgid "This draft has already been handled."
 msgstr "This draft has already been handled."
@@ -349,6 +446,12 @@ msgstr "This week"
 msgid "This week's report"
 msgstr "This week's report"
 
+msgid "This year"
+msgstr "This year"
+
+msgid "Thursday"
+msgstr "Thursday"
+
 msgid "Today"
 msgstr "Today"
 
@@ -362,9 +465,15 @@ msgstr "Today's report"
 msgid "Trip"
 msgstr "Trip"
 
+msgid "Tuesday"
+msgstr "Tuesday"
+
 #, python-brace-format
 msgid "Type: {type} · your role: {role}"
 msgstr "Type: {type} · your role: {role}"
+
+msgid "Wednesday"
+msgstr "Wednesday"
 
 msgid "What kind of space is it?"
 msgstr "What kind of space is it?"
@@ -379,6 +488,20 @@ msgid ""
 msgstr ""
 "You have only one space you can add records to. Create a shared one with "
 "/newspace."
+
+msgid "You will leave these spaces:"
+msgstr "You will leave these spaces:"
+
+msgid ""
+"Your messages, transcripts, drafts, recurring records, invite links, "
+"settings and profile will be deleted too.\n"
+"\n"
+"To keep a copy of your records, use /export first."
+msgstr ""
+"Your messages, transcripts, drafts, recurring records, invite links, "
+"settings and profile will be deleted too.\n"
+"\n"
+"To keep a copy of your records, use /export first."
 
 msgid "a former member"
 msgstr "a former member"
@@ -398,6 +521,12 @@ msgstr "freelance or a small business: income and expenses"
 msgid "friend"
 msgstr "friend"
 
+msgid "its author can't add records to the space"
+msgstr "its author can't add records to the space"
+
+msgid "its author is no longer in the space"
+msgstr "its author is no longer in the space"
+
 msgid "member"
 msgstr "member"
 
@@ -416,6 +545,9 @@ msgstr "pong 🏓"
 
 msgid "so'm"
 msgstr "UZS"
+
+msgid "the space is archived"
+msgstr "the space is archived"
 
 msgid "viewer"
 msgstr "viewer"
@@ -460,6 +592,10 @@ msgstr ""
 "<code>{link}</code>"
 
 #, python-brace-format
+msgid "{spent} of {limit} ({percent}%)"
+msgstr "{spent} of {limit} ({percent}%)"
+
+#, python-brace-format
 msgid "… and {count} more"
 msgstr "… and {count} more"
 
@@ -477,6 +613,10 @@ msgstr "⌛ This draft has expired. Please send it again."
 
 msgid "⌛ This invite link has expired. Ask for a new one."
 msgstr "⌛ This invite link has expired. Ask for a new one."
+
+#, python-brace-format
+msgid "⏭ Next draft: {when}"
+msgstr "⏭ Next draft: {when}"
 
 msgid "⏭ Skip"
 msgstr "⏭ Skip"
@@ -506,9 +646,22 @@ msgstr ""
 "⏳ You're sending messages faster than my AI can keep up. Wait a minute, "
 "please."
 
+msgid "⏸ Pause"
+msgstr "⏸ Pause"
+
+msgid "⏸ Paused"
+msgstr "⏸ Paused"
+
+#, python-brace-format
+msgid "⏸ Paused: {reason}"
+msgstr "⏸ Paused: {reason}"
+
 #, python-brace-format
 msgid "▲/▼ — change since {date}"
 msgstr "▲/▼ — change since {date}"
+
+msgid "▶️ Resume"
+msgstr "▶️ Resume"
 
 #, python-brace-format
 msgid ""
@@ -524,6 +677,19 @@ msgstr ""
 
 msgid "⚙️ Settings"
 msgstr "⚙️ Settings"
+
+msgid ""
+"⚠️ <b>Are you sure?</b>\n"
+"\n"
+"This can't be undone: nobody can restore the data."
+msgstr ""
+"⚠️ <b>Are you sure?</b>\n"
+"\n"
+"This can't be undone: nobody can restore the data."
+
+#, python-brace-format, python-format
+msgid "⚠️ <b>{space}</b>: 80% of the monthly budget is spent"
+msgstr "⚠️ <b>{space}</b>: 80% of the monthly budget is spent"
 
 msgid "⚠️ My AI helper is not available at the moment."
 msgstr "⚠️ My AI helper is not available at the moment."
@@ -570,12 +736,27 @@ msgstr ""
 "join, so share it privately. You can revoke it any time in 🔗 Invite "
 "links."
 
+msgid "✅ <b>Recurring record created</b>"
+msgstr "✅ <b>Recurring record created</b>"
+
 #, python-brace-format
 msgid "✅ <b>Saved {count} records</b>"
 msgstr "✅ <b>Saved {count} records</b>"
 
 msgid "✅ <b>Saved</b>"
 msgstr "✅ <b>Saved</b>"
+
+msgid ""
+"✅ <b>Your data has been deleted.</b>\n"
+"\n"
+"If you ever come back, send /start — you'll begin from scratch."
+msgstr ""
+"✅ <b>Your data has been deleted.</b>\n"
+"\n"
+"If you ever come back, send /start — you'll begin from scratch."
+
+msgid "✅ Budget saved."
+msgstr "✅ Budget saved."
 
 #, python-brace-format
 msgid "✅ Language changed: {language}"
@@ -607,6 +788,16 @@ msgstr "✅ This is your active space."
 
 msgid "✅ Updated."
 msgstr "✅ Updated."
+
+msgid ""
+"✋ You own shared spaces with other members. Transfer the ownership or "
+"delete each of them first (/spaces → ⚙️), then send /delete_me again:"
+msgstr ""
+"✋ You own shared spaces with other members. Transfer the ownership or "
+"delete each of them first (/spaces → ⚙️), then send /delete_me again:"
+
+msgid "✏️ Change the space budget"
+msgstr "✏️ Change the space budget"
 
 msgid "✏️ Edit"
 msgstr "✏️ Edit"
@@ -680,11 +871,35 @@ msgid "🎧 Listening…"
 msgstr "🎧 Listening…"
 
 #, python-brace-format
+msgid "🎯 <b>Monthly budget</b> · {space}"
+msgstr "🎯 <b>Monthly budget</b> · {space}"
+
+#, python-brace-format
+msgid ""
+"🎯 Send the monthly limit for <b>{name}</b> in {currency}, e.g. <i>2 "
+"mln</i>."
+msgstr ""
+"🎯 Send the monthly limit for <b>{name}</b> in {currency}, e.g. <i>2 "
+"mln</i>."
+
+msgid "🎯 Set the space budget"
+msgstr "🎯 Set the space budget"
+
+msgid "🎯 Whole space"
+msgstr "🎯 Whole space"
+
+#, python-brace-format
 msgid "🏁 <b>The trip is over: {name}</b>"
 msgstr "🏁 <b>The trip is over: {name}</b>"
 
 msgid "🏷 Category"
 msgstr "🏷 Category"
+
+msgid "🏷 Category budget"
+msgstr "🏷 Category budget"
+
+msgid "🏷 Choose a category for the budget:"
+msgstr "🏷 Choose a category for the budget:"
 
 msgid "🏷 Choose a category:"
 msgstr "🏷 Choose a category:"
@@ -733,6 +948,9 @@ msgstr "👋 {name} joined <b>{space}</b> as {role}."
 #, python-brace-format
 msgid "👌 You are already a member of <b>{space}</b>. Switch to it in /spaces."
 msgstr "👌 You are already a member of <b>{space}</b>. Switch to it in /spaces."
+
+msgid "👍 Nothing was deleted."
+msgstr "👍 Nothing was deleted."
 
 #, python-brace-format
 msgid ""
@@ -863,6 +1081,9 @@ msgstr "📅 Date"
 msgid "📅 Dates: {start} – {end}"
 msgstr "📅 Dates: {start} – {end}"
 
+msgid "📅 Every week"
+msgstr "📅 Every week"
+
 msgid ""
 "📅 Send the date: <i>bugun</i>, <i>kecha</i>, <i>05.12</i> or "
 "<i>05.12.2026</i>."
@@ -931,8 +1152,31 @@ msgstr ""
 msgid "📝 {description}"
 msgstr "📝 {description}"
 
+msgid ""
+"📤 <b>Export to CSV</b>\n"
+"\n"
+"Which space?"
+msgstr ""
+"📤 <b>Export to CSV</b>\n"
+"\n"
+"Which space?"
+
+#, python-brace-format
+msgid ""
+"📤 <b>Export to CSV</b> · {space}\n"
+"\n"
+"For which period?"
+msgstr ""
+"📤 <b>Export to CSV</b> · {space}\n"
+"\n"
+"For which period?"
+
 msgid "📤 Share the link"
 msgstr "📤 Share the link"
+
+#, python-brace-format
+msgid "📤 {space} · {period} · records: {count}"
+msgstr "📤 {space} · {period} · records: {count}"
 
 msgid "📨 <b>How to forward card notifications</b>"
 msgstr "📨 <b>How to forward card notifications</b>"
@@ -956,6 +1200,35 @@ msgid ""
 msgstr ""
 "📷 Reading photos and screenshots needs the AI features, and they are "
 "switched off on this bot right now. You can type the record instead."
+
+msgid "🔁 <b>Recurring record</b> — save it if it happened."
+msgstr "🔁 <b>Recurring record</b> — save it if it happened."
+
+msgid "🔁 <b>Recurring records</b>"
+msgstr "🔁 <b>Recurring records</b>"
+
+msgid "🔁 How often?"
+msgstr "🔁 How often?"
+
+msgid "🔁 Make recurring"
+msgstr "🔁 Make recurring"
+
+msgid ""
+"🔁 No recurring records yet.\n"
+"\n"
+"Save a record (rent, a subscription…) and tap “🔁 Make recurring”, or open"
+" it from /last."
+msgstr ""
+"🔁 No recurring records yet.\n"
+"\n"
+"Save a record (rent, a subscription…) and tap “🔁 Make recurring”, or open"
+" it from /last."
+
+msgid "🔁 On which day of the month?"
+msgstr "🔁 On which day of the month?"
+
+msgid "🔁 On which day of the week?"
+msgstr "🔁 On which day of the week?"
 
 msgid "🔁 This notification is already saved as a record (see /last)."
 msgstr "🔁 This notification is already saved as a record (see /last)."
@@ -987,6 +1260,9 @@ msgstr ""
 #, python-brace-format
 msgid "🔑 Your role in <b>{space}</b> is now: {role}."
 msgstr "🔑 Your role in <b>{space}</b> is now: {role}."
+
+msgid "🔒 Only the owner and admins can change budgets."
+msgstr "🔒 Only the owner and admins can change budgets."
 
 msgid "🔒 Only the owner or an admin can change the base currency."
 msgstr "🔒 Only the owner or an admin can change the base currency."
@@ -1098,6 +1374,9 @@ msgstr "🗄 Yes, archive"
 msgid "🗄 You have no archived spaces."
 msgstr "🗄 You have no archived spaces."
 
+msgid "🗑 <b>Delete your account?</b>"
+msgstr "🗑 <b>Delete your account?</b>"
+
 #, python-brace-format
 msgid ""
 "🗑 <b>Delete {space} for good?</b>\n"
@@ -1112,11 +1391,23 @@ msgstr ""
 "\n"
 "To keep the history, archive the space instead."
 
+msgid "🗑 Budget removed"
+msgstr "🗑 Budget removed"
+
 msgid "🗑 Delete"
 msgstr "🗑 Delete"
 
+msgid "🗑 Delete my data"
+msgstr "🗑 Delete my data"
+
 msgid "🗑 Delete this record?"
 msgstr "🗑 Delete this record?"
+
+msgid "🗑 Delete this rule? Records already saved stay."
+msgstr "🗑 Delete this rule? Records already saved stay."
+
+msgid "🗑 Delete your account and data: /delete_me"
+msgstr "🗑 Delete your account and data: /delete_me"
 
 msgid "🗑 Deleted"
 msgstr "🗑 Deleted"
@@ -1124,6 +1415,12 @@ msgstr "🗑 Deleted"
 #, python-brace-format
 msgid "🗑 Deleted: {space}"
 msgstr "🗑 Deleted: {space}"
+
+msgid "🗑 Remove a budget"
+msgstr "🗑 Remove a budget"
+
+msgid "🗑 Which budget should I remove?"
+msgstr "🗑 Which budget should I remove?"
 
 msgid "🗑 Yes, delete"
 msgstr "🗑 Yes, delete"
@@ -1135,8 +1432,26 @@ msgstr "🗑 Yes, delete everything"
 msgid "🗑 {owner} deleted the space <b>{space}</b>."
 msgstr "🗑 {owner} deleted the space <b>{space}</b>."
 
+msgid "🗓 Every month"
+msgstr "🗓 Every month"
+
+msgid ""
+"😔 Something went wrong on my side and the action was not completed. "
+"Please try again in a moment."
+msgstr ""
+"😔 Something went wrong on my side and the action was not completed. "
+"Please try again in a moment."
+
 msgid "😕 Exchange rates are not available right now. Please try again later."
 msgstr "😕 Exchange rates are not available right now. Please try again later."
+
+#, python-brace-format
+msgid "🚨 <b>{space}</b>: the monthly budget is exceeded"
+msgstr "🚨 <b>{space}</b>: the monthly budget is exceeded"
+
+#, python-brace-format
+msgid "🚨 <b>{space}</b>: the monthly budget is used up"
+msgstr "🚨 <b>{space}</b>: the monthly budget is used up"
 
 #, python-brace-format
 msgid ""
@@ -1187,6 +1502,14 @@ msgstr "🤔 I didn't understand that date."
 
 msgid "🤔 I didn't understand that."
 msgstr "🤔 I didn't understand that."
+
+#, python-brace-format
+msgid ""
+"🤔 I didn't understand that. Send one amount in {currency}, e.g. <i>2 "
+"mln</i> or <i>500k</i>."
+msgstr ""
+"🤔 I didn't understand that. Send one amount in {currency}, e.g. <i>2 "
+"mln</i> or <i>500k</i>."
 
 msgid "🤔 That name doesn't fit."
 msgstr "🤔 That name doesn't fit."

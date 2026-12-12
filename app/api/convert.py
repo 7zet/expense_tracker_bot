@@ -6,6 +6,8 @@ from decimal import Decimal
 
 from app.api.schemas import (
     AuthorOut,
+    BudgetOut,
+    CategoryBudgetOut,
     CategoryOut,
     CategoryTotalOut,
     DayOut,
@@ -141,7 +143,28 @@ def summary_out(report: Report, daily: list[DayLine]) -> SummaryOut:
             )
             for line in report.by_member
         ],
-        budget=None,  # budgets arrive in Phase 9 (CLAUDE.md §2.6)
+        budget=next(
+            (
+                BudgetOut(
+                    limit_minor=minor(b.limit_minor),
+                    spent_minor=minor(b.spent_minor),
+                    currency=b.currency,
+                )
+                for b in report.budgets
+                if b.category is None
+            ),
+            None,
+        ),
+        category_budgets=[
+            CategoryBudgetOut(
+                category=category_out(b.category),
+                limit_minor=minor(b.limit_minor),
+                spent_minor=minor(b.spent_minor),
+                currency=b.currency,
+            )
+            for b in report.budgets
+            if b.category is not None
+        ],
     )
 
 

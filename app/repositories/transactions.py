@@ -105,7 +105,7 @@ class MerchantTotal:
 
 @dataclass(frozen=True, slots=True)
 class MemberTotal:
-    user_id: int
+    user_id: int | None  # None: records of a deleted account
     total_minor: int
     count: int
 
@@ -154,6 +154,23 @@ class TransactionRepository(Repository):
             Transaction.space_id == space_id, Transaction.deleted_at.is_(None)
         )
         return int((await self.session.execute(stmt)).scalar_one())
+
+    async def count_by_author_outside(self, user_id: int, space_ids: Sequence[int]) -> int:
+        """Live records the user added to spaces other than `space_ids`."""
+        stmt = select(func.count()).where(
+            Transaction.created_by == user_id,
+            Transaction.deleted_at.is_(None),
+            Transaction.space_id.not_in(list(space_ids)),
+        )
+        return int((await self.session.execute(stmt)).scalar_one())
+
+    async def purge_deleted_by_author(self, user_id: int) -> None:
+        """Hard delete the records the user had already (soft-)deleted."""
+        await self.session.execute(
+            delete(Transaction)
+            .where(Transaction.created_by == user_id, Transaction.deleted_at.is_not(None))
+            .execution_options(synchronize_session=False)
+        )
 
     async def list_needing_fx(self, limit: int) -> list[tuple[Transaction, str]]:
         """Live records with a pending or stale FX snapshot, with their space's base currency."""
@@ -235,7 +252,10 @@ class TransactionRepository(Repository):
         )
         stmt = stmt.group_by(Transaction.created_by).order_by(total.desc(), Transaction.created_by)
         rows = (await self.session.execute(stmt)).all()
-        return [MemberTotal(int(r[0]), int(r[1] or 0), int(r[2])) for r in rows]
+        return [
+            MemberTotal(None if r[0] is None else int(r[0]), int(r[1] or 0), int(r[2]))
+            for r in rows
+        ]
 
     async def count_pending_fx(self, space_id: int, start: datetime, end: datetime) -> int:
         stmt = self._in_range(select(func.count()), space_id, start, end).where(
@@ -257,6 +277,20 @@ class TransactionRepository(Repository):
         stmt = stmt.group_by(day, Transaction.kind).order_by(day)
         rows = (await self.session.execute(stmt)).all()
         return [DayTotal(r[0], r[1], int(r[2] or 0)) for r in rows]
+
+    async def list_for_export(
+        self, space_id: int, start: datetime | None, end: datetime | None, limit: int
+    ) -> Sequence[Transaction]:
+        """Live records of a space, oldest first (CSV export)."""
+        stmt = select(Transaction).where(
+            Transaction.space_id == space_id, Transaction.deleted_at.is_(None)
+        )
+        if start is not None:
+            stmt = stmt.where(Transaction.occurred_at >= start)
+        if end is not None:
+            stmt = stmt.where(Transaction.occurred_at < end)
+        stmt = stmt.order_by(Transaction.occurred_at, Transaction.id).limit(limit)
+        return (await self.session.scalars(stmt)).all()
 
     async def list_filtered(self, flt: TransactionFilter, limit: int) -> Sequence[Transaction]:
         """Live records, newest first (keyset pagination on occurred_at, id)."""

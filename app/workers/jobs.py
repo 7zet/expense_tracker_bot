@@ -11,11 +11,15 @@ from __future__ import annotations
 from typing import Any, ClassVar, Final
 
 from aiogram import Bot
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardMarkup
+from aiogram.utils.i18n import I18n
 from arq import cron
 
 from app.bot.cards import trip_summary_text
+from app.bot.delivery import BotTarget, deliver_draft_cards
 from app.bot.i18n import create_i18n
 from app.bot.notify import send_localized
 from app.config import get_settings
@@ -23,15 +27,33 @@ from app.db import create_engine, create_session_factory
 from app.domain.fx import CBU_TIMEZONE
 from app.logging import get_logger, setup_logging
 from app.models import User
-from app.services import DraftService, TransactionService, TripService, TripSummary
+from app.repositories import UserRepository
+from app.services import (
+    DraftService,
+    RecurringService,
+    TransactionService,
+    TripService,
+    TripSummary,
+)
 from app.services.drafts import user_tz
-from app.services.fx import FetchFailureTracker, FxFetchError
-from app.workers.common import JOBS_QUEUE, create_fx_context, redis_settings
+from app.services.errors import ServiceError
+from app.services.fx import FetchFailureTracker, FxContext, FxFetchError
+from app.services.recurring import DueDraft
+from app.workers.common import (
+    JOBS_QUEUE,
+    SHUTDOWN_WAIT_SEC,
+    close_worker_resources,
+    create_fx_context,
+    redis_settings,
+)
 
 log = get_logger(__name__)
 
 # Trips end at local midnight after their last day; checking every 15 minutes is plenty.
 TRIP_CHECK_MINUTES: Final = frozenset({1, 16, 31, 46})
+
+# Rules are due at 09:00 in their own time zone (most zones are whole, half or quarter hours).
+RECURRING_CHECK_MINUTES: Final = frozenset({1, 16, 31, 46})
 
 # 00:05, 09:05, 13:05, 18:05 Asia/Tashkent (CLAUDE.md §2.5).
 FX_FETCH_HOURS: Final = frozenset({0, 9, 13, 18})
@@ -76,6 +98,51 @@ async def archive_finished_trips(ctx: dict[str, Any]) -> dict[str, int]:
         delivered += await send_trip_summary(ctx, summary)
     log.info("jobs.trips_archived", trips=len(summaries), delivered=delivered)
     return {"archived": len(summaries), "delivered": delivered}
+
+
+async def send_due_draft(ctx: dict[str, Any], bot: Bot, due: DueDraft) -> bool:
+    """The confirmation card of a recurring draft, in the creator's language. Best effort: an
+    undelivered draft just expires like any other."""
+    i18n: I18n = ctx["i18n"]
+    fx: FxContext = ctx["fx"]
+    async with ctx["session_factory"]() as session:
+        user = await UserRepository(session).get(due.user.id)
+        if user is None:
+            return False
+        try:
+            view = await DraftService(session, fx=fx.service(session)).get_pending_view(
+                user, due.draft_id
+            )
+            with i18n.context(), i18n.use_locale(user.language.value):
+                await deliver_draft_cards(BotTarget(bot, user.tg_id), [view], user, session, fx)
+        except (TelegramAPIError, ServiceError) as exc:
+            log.info("jobs.recurring_card_failed", rule_id=due.rule_id, error=type(exc).__name__)
+            return False
+        await session.commit()
+    return True
+
+
+async def create_recurring_drafts(ctx: dict[str, Any]) -> dict[str, int]:
+    """Turn due recurring rules into drafts and send their cards. Idempotent: a rule moves to
+    its next date in the transaction that creates the draft; cards go out after the commit."""
+    bot: Bot | None = ctx.get("bot")
+    if bot is None:
+        # A draft nobody can see would silently expire: leave the rules due.
+        log.warning("jobs.recurring_skipped", reason="no BOT_TOKEN")
+        return {"drafts": 0, "delivered": 0}
+    drafts = delivered = 0
+    async with ctx["session_factory"]() as session:
+        created = await RecurringService(session).run_due()
+        await session.commit()
+    for due in created:
+        drafts += 1
+        try:
+            delivered += await send_due_draft(ctx, bot, due)
+        except Exception as exc:  # the other cards still have to go out
+            log.exception("jobs.recurring_card_error", rule_id=due.rule_id, error=str(exc))
+    if drafts:
+        log.info("jobs.recurring_drafts", drafts=drafts, delivered=delivered)
+    return {"drafts": drafts, "delivered": delivered}
 
 
 async def notify_admin(ctx: dict[str, Any], text: str) -> bool:
@@ -158,7 +225,9 @@ async def on_startup(ctx: dict[str, Any]) -> None:
     ctx["fx"], ctx["http"] = create_fx_context(settings, ctx["redis"])
     ctx["fx_failures"] = FetchFailureTracker(ctx["redis"], settings.fx_alert_after_failures)
     token = settings.bot_token.get_secret_value()
-    ctx["bot"] = Bot(token=token) if token else None
+    ctx["bot"] = (
+        Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML)) if token else None
+    )
     ctx["admin_tg_id"] = settings.admin_tg_id
     ctx["i18n"] = create_i18n()
     log.info(
@@ -169,13 +238,7 @@ async def on_startup(ctx: dict[str, Any]) -> None:
 
 
 async def on_shutdown(ctx: dict[str, Any]) -> None:
-    if (http := ctx.get("http")) is not None:
-        await http.aclose()
-    if (bot := ctx.get("bot")) is not None:
-        await bot.session.close()
-    engine = ctx.get("engine")
-    if engine is not None:
-        await engine.dispose()
+    await close_worker_resources(ctx)
     log.info("worker_jobs.stopped")
 
 
@@ -186,12 +249,19 @@ class WorkerSettings:
         fetch_fx_rates,
         backfill_fx_rates,
         archive_finished_trips,
+        create_recurring_drafts,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(cleanup_expired_drafts, minute=7, run_at_startup=True, unique=True),
         cron(
             archive_finished_trips,
             minute=set(TRIP_CHECK_MINUTES),
+            run_at_startup=True,
+            unique=True,
+        ),
+        cron(
+            create_recurring_drafts,
+            minute=set(RECURRING_CHECK_MINUTES),
             run_at_startup=True,
             unique=True,
         ),
@@ -207,5 +277,6 @@ class WorkerSettings:
     queue_name = JOBS_QUEUE
     redis_settings = redis_settings(get_settings())
     timezone = CBU_TIMEZONE
+    job_completion_wait = SHUTDOWN_WAIT_SEC  # SIGTERM: let running jobs finish first
     on_startup = on_startup
     on_shutdown = on_shutdown

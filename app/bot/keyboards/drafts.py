@@ -36,6 +36,7 @@ BTN_DATE: Final = N_("📅 Date")
 BTN_BACK: Final = N_("⬅️ Back")
 BTN_UNDO: Final = N_("↩️ Undo")
 BTN_DELETE: Final = N_("🗑 Delete")
+BTN_RECURRING: Final = N_("🔁 Make recurring")
 BTN_DELETE_CONFIRM: Final = N_("🗑 Yes, delete")
 
 
@@ -116,9 +117,14 @@ def category_picker(
     return b.as_markup()
 
 
-def saved_keyboard(tx_id: int) -> InlineKeyboardMarkup:
+def saved_keyboard(tx_id: int, *, can_repeat: bool = True) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     b.button(text=_(BTN_UNDO), callback_data=TxCallback(action=TxAction.UNDO, tx_id=tx_id))
+    if can_repeat:
+        b.button(
+            text=_(BTN_RECURRING), callback_data=TxCallback(action=TxAction.RECURRING, tx_id=tx_id)
+        )
+    b.adjust(1)
     return b.as_markup()
 
 
@@ -131,7 +137,9 @@ def recent_keyboard(views: list[TransactionView]) -> InlineKeyboardMarkup:
     return b.as_markup()
 
 
-def transaction_keyboard(tx_id: int, *, can_edit: bool, can_delete: bool) -> InlineKeyboardMarkup:
+def transaction_keyboard(
+    tx_id: int, *, can_edit: bool, can_delete: bool, can_repeat: bool = False
+) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
     sizes = []
     if can_edit:
@@ -143,6 +151,11 @@ def transaction_keyboard(tx_id: int, *, can_edit: bool, can_delete: bool) -> Inl
         ):
             b.button(text=_(label), callback_data=TxCallback(action=action, tx_id=tx_id))
         sizes += [3, 1]
+    if can_repeat:
+        b.button(
+            text=_(BTN_RECURRING), callback_data=TxCallback(action=TxAction.RECURRING, tx_id=tx_id)
+        )
+        sizes.append(1)
     if can_delete:
         b.button(text=_(BTN_DELETE), callback_data=TxCallback(action=TxAction.DELETE, tx_id=tx_id))
         sizes.append(1)

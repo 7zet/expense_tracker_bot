@@ -22,4 +22,7 @@ class UserLocaleMiddleware(I18nMiddleware):
         else:
             tg_user: TgUser | None = data.get("event_from_user")
             locale = guess_language(tg_user.language_code if tg_user else None).value
-        return locale if locale in self.i18n.available_locales else self.i18n.default_locale
+        if locale not in self.i18n.available_locales:
+            locale = self.i18n.default_locale
+        data["locale"] = locale  # for the error handler, which runs outside this middleware
+        return locale
