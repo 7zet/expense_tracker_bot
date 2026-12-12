@@ -1,0 +1,22 @@
+[project]
+name = "videograf-agent"
+version = "0.1.0"
+description = "Videograflar uchun AI yordamchi (Telegram bot)"
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.20",
+    "python-dotenv>=1.0",
+    "tzdata",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
