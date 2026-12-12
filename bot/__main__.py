@@ -36,7 +36,7 @@ async def main() -> None:
 
     transcriber = make_transcriber(config.openai_api_key, config.transcribe_model)
     if transcriber is None:
-        log.warning("OPENAI_API_KEY yo'q: ovozli xabarlar ishlamaydi, matn va rasm ishlaydi")
+        log.warning("OPENAI_API_KEY yo'q yoki noto'g'ri: ovozli xabarlar ishlamaydi, matn va rasm ishlaydi")
 
     db = Database(config.db_path)
     log.info("baza versiyasi: %s", await db.migrate())

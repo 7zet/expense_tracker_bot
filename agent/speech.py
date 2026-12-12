@@ -68,4 +68,8 @@ def make_transcriber(api_key: str, model: str) -> Transcriber | None:
     """Kalit bo'lmasa None: bot matn va rasm bilan ishlayveradi."""
     if not api_key:
         return None
+    if api_key.startswith("sk-ant-"):
+        # Adashib qo'yilgan Anthropic kaliti begona serverga yuborilmasin
+        log.warning("OPENAI_API_KEY qatorida Anthropic kaliti turibdi, u ishlatilmaydi")
+        return None
     return OpenAITranscriber(openai.AsyncOpenAI(api_key=api_key, timeout=60.0, max_retries=2), model)

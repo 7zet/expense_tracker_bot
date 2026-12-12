@@ -195,4 +195,5 @@ async def test_transcription_errors(status, expected):
 
 def test_no_key_means_no_transcriber():
     assert make_transcriber("", "gpt-transcribe") is None
+    assert make_transcriber("sk-ant-api03-x", "gpt-transcribe") is None  # OpenAI'ga yuborilmaydi
     assert make_transcriber("k", "gpt-transcribe") is not None
