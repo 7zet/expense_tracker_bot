@@ -16,7 +16,7 @@ from app.bot.formatting import (
     format_percent,
     format_when,
 )
-from app.domain.enums import Language, SpaceType, TransactionKind
+from app.domain.enums import Language, Source, SpaceType, TransactionKind
 from app.domain.periods import Period, PeriodRange
 from app.services import DraftPayload, Report
 from app.services.drafts import DraftView
@@ -75,7 +75,7 @@ def _view(**payload: Any) -> DraftView:
         emoji="🍔", name=lambda lang: "Kafe va restoran" if lang is Language.UZ else "Cafes"
     )
     return DraftView(
-        draft=SimpleNamespace(id=5),  # type: ignore[arg-type]
+        draft=SimpleNamespace(id=5, source=Source.TEXT),  # type: ignore[arg-type]
         payload=DraftPayload(**data),
         space=space,  # type: ignore[arg-type]
         category=category if payload.get("category_id") else None,  # type: ignore[arg-type]

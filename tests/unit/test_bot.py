@@ -140,6 +140,9 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
         "hafta",
         "oy",
         "last",
+        "byudjet",
+        "takroriy",
+        "eksport",
         "panel",
         "kurs",
         "spaces",
@@ -158,12 +161,23 @@ async def test_set_bot_commands_per_language(i18n: I18n) -> None:
 
 
 def test_report_commands_cover_every_alias() -> None:
-    from app.bot.commands import ALIASES, DASHBOARD_COMMANDS, RATES_COMMANDS, REPORT_COMMANDS
+    from app.bot.commands import (
+        ALIASES,
+        BUDGET_COMMANDS,
+        DASHBOARD_COMMANDS,
+        EXPORT_COMMANDS,
+        RATES_COMMANDS,
+        RECURRING_COMMANDS,
+        REPORT_COMMANDS,
+    )
 
     names = (
         {name for names in REPORT_COMMANDS.values() for name in names}
         | set(RATES_COMMANDS)
         | set(DASHBOARD_COMMANDS)
+        | set(BUDGET_COMMANDS)
+        | set(RECURRING_COMMANDS)
+        | set(EXPORT_COMMANDS)
     )
     for aliases in ALIASES.values():
         assert set(aliases.values()) <= names

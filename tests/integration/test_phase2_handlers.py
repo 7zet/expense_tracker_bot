@@ -173,7 +173,7 @@ async def test_save_undo_and_save_again(db_session: AsyncSession, ctx: I18n) -> 
     assert text.startswith("✅ <b>Saqlandi</b>")
     assert "❓" not in text
     markup = callback.message.edit_text.await_args.kwargs["reply_markup"]
-    assert buttons(markup) == ["↩️ Bekor qilish"]
+    assert buttons(markup) == ["↩️ Bekor qilish", "🔁 Takroriy qilish"]
     callback.answer.assert_awaited_once_with("✅ Saqlandi")
     assert draft.transaction_id is not None
     tx_id = draft.transaction_id
@@ -340,6 +340,7 @@ async def test_last_open_edit_delete(
         "📝 Izoh",
         "📅 Sana",
         "🏷 Kategoriya",
+        "🔁 Takroriy qilish",
         "🗑 O'chirish",
         "⬅️ Orqaga",
     ]

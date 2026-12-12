@@ -402,7 +402,8 @@ def test_privacy_text_both_locales(locale: str) -> None:
         assert "discarded right after processing" in on
         assert "<b>on</b>" in on
         assert "<b>off</b>" in off
-    assert "/delete_me" not in on  # not built yet — don't promise it
+    assert "/delete_me" in on
+    assert "/export" in on or "/eksport" in on
 
 
 async def test_cmd_privacy_reports_ai_state(en: I18n) -> None:
