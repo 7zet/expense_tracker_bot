@@ -18,6 +18,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import EditMessageText
 from aiogram.utils.i18n import I18n
+from aiohttp import ClientConnectionError
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import select
@@ -540,6 +541,28 @@ async def test_unexpected_failure_still_answers(
     ctx["session_factory"] = broken
     assert await run_job(ctx, user) == "error"
     assert ctx["bot"].last_text().startswith("⚠️")
+
+
+async def test_lost_connection_during_download_is_friendly(
+    db_session: AsyncSession, redis: Redis, i18n: I18n, tmp_path: Path
+) -> None:
+    """aiohttp errors of the file download are not wrapped by aiogram."""
+    user = await make_onboarded_user(db_session)
+    ctx = worker_ctx(db_session, i18n, redis, tmp_path, provider=FakeSpeech(heard("x")))
+    token = "1234567890:" + "AbCdEf-_12" * 4  # synthetic
+
+    async def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise ClientConnectionError(f"https://api.telegram.org/file/bot{token}/voice.oga")
+
+    ctx["bot"].download = broken
+    assert await run_job(ctx, user) == "error"
+    assert ctx["bot"].last_text().startswith("⚠️")
+    assert token not in (ctx["stt"].last_error or "")  # shown in /stt_status
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_finished_jobs_leave_no_user_data_in_redis() -> None:
+    assert stt_worker.WorkerSettings.keep_result == 0
 
 
 async def test_without_bot_token_the_job_is_skipped(

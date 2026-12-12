@@ -13,8 +13,10 @@ from typing import Annotated, Final
 
 from fastapi import Depends, Request, Security
 from fastapi.security import APIKeyHeader
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.ai.rate_limit import API_SCOPE, Limit, RateLimiter
 from app.api.errors import ApiError
 from app.api.init_data import WebAppInitData, validate_init_data
 from app.config import Settings, get_settings
@@ -23,6 +25,7 @@ from app.services import UserService
 from app.services.fx import FxContext, FxService
 
 AUTH_SCHEME: Final = "tma"
+API_WINDOW_SEC: Final = 60
 
 # `Authorization: tma <initData>` — the raw `Telegram.WebApp.initData` string.
 authorization_header = APIKeyHeader(
@@ -59,8 +62,23 @@ def get_init_data(
     )
 
 
-async def get_current_user(
+async def get_throttled_init_data(
+    request: Request,
     init_data: Annotated[WebAppInitData, Depends(get_init_data)],
+    settings: Annotated[Settings, Depends(get_api_settings)],
+) -> WebAppInitData:
+    """Per-user limit, counted after the signature check and before any database query."""
+    redis: Redis | None = getattr(request.app.state, "redis", None)
+    if redis is not None:
+        limit = Limit(settings.api_rate_limit_per_minute, API_WINDOW_SEC)
+        limiter = RateLimiter(redis, [limit], scope=API_SCOPE)
+        if not await limiter.hit_or_open(init_data.user.id):
+            raise ApiError(429, "rate_limited", "too many requests, try again in a minute")
+    return init_data
+
+
+async def get_current_user(
+    init_data: Annotated[WebAppInitData, Depends(get_throttled_init_data)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
     """The user behind the *signed* Telegram id. Unknown or not yet onboarded → 403."""

@@ -15,6 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.domain.enums import Language, Role, Source, SpaceType, TransactionKind
 from app.services.drafts import NOTE_MAX_LENGTH
 
+# Our ids are PostgreSQL BIGINT; anything outside is invalid input, not a database error.
+Id = Annotated[int, Field(ge=1, le=2**63 - 1)]
+# Days the dashboard may ask for (far-off dates overflow time-zone arithmetic).
+Day = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))]
+
 MinorAmount = Annotated[
     str,
     Field(
@@ -187,8 +192,8 @@ class TransactionPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    space_id: int | None = Field(default=None, description="Own records only.")
-    category_id: int | None = None
+    space_id: Id | None = Field(default=None, description="Own records only.")
+    category_id: Id | None = None
     note: str | None = Field(default=None, max_length=NOTE_MAX_LENGTH)
 
     @model_validator(mode="after")

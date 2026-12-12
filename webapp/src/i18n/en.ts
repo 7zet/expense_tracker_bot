@@ -7,6 +7,7 @@ export const en = {
   error_forbidden: "You can't do that in this space.",
   error_not_found: "It doesn't exist anymore.",
   error_space_archived: "This space is archived (read-only).",
+  error_rate_limited: "Too many requests. Please try again in a minute.",
   open_in_telegram: "Open this page from the bot in Telegram.",
   not_registered: "Open the bot and press /start first.",
   session_expired: "The session has expired. Close and reopen the dashboard.",

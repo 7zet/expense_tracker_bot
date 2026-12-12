@@ -9,6 +9,7 @@ export const uz: Readonly<Record<MessageKey, string>> = {
   error_forbidden: "Bu spaceda buni qila olmaysiz.",
   error_not_found: "Bu endi mavjud emas.",
   error_space_archived: "Bu space arxivlangan (faqat ko'rish).",
+  error_rate_limited: "So'rovlar juda ko'p. Bir daqiqadan keyin qayta urinib ko'ring.",
   open_in_telegram: "Bu sahifani Telegramdagi bot orqali oching.",
   not_registered: "Avval botni ochib /start bosing.",
   session_expired: "Sessiya muddati tugadi. Panelni yopib, qayta oching.",

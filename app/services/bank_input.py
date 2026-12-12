@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import Decimal
 from enum import StrEnum
 from typing import Final
 from zoneinfo import ZoneInfo
@@ -36,7 +35,8 @@ from app.bank_parsers import (
     sanitize_bank_text,
 )
 from app.domain.enums import DraftStatus, Source
-from app.domain.money import SUPPORTED_CURRENCIES, quantize
+from app.domain.money import MAX_AMOUNT, SUPPORTED_CURRENCIES, quantize
+from app.domain.privacy import clean_line
 from app.logging import get_logger
 from app.models import Draft, User
 from app.repositories import DraftRepository, TransactionRepository
@@ -45,7 +45,6 @@ from app.services.errors import NoWritableSpaceError
 from app.services.text_input import TextInputService, ordered_spaces
 
 MAX_FORWARD_LENGTH: Final = 2000
-MAX_AMOUNT: Final = Decimal("1e15")
 MAX_MERCHANT: Final = 128
 # A timestamp this far in the future is a parsing error, not a clock skew.
 FUTURE_TOLERANCE: Final = timedelta(minutes=5)
@@ -75,7 +74,7 @@ class ForwardResult:
 def _clean(value: str | None, limit: int) -> str | None:
     if value is None:
         return None
-    cleaned = " ".join(value.split())[:limit]
+    cleaned = clean_line(value)[:limit]
     return cleaned or None
 
 
@@ -88,8 +87,9 @@ def bank_to_parsed(
     if currency not in SUPPORTED_CURRENCIES:
         log.info("bank_parser.rejected", reason="currency", currency=currency[:8])
         return None
-    amount = quantize(item.amount, currency)
-    if amount <= 0 or amount > MAX_AMOUNT:
+    # The maximum first: `quantize` raises on numbers beyond Decimal's precision.
+    amount = quantize(item.amount, currency) if item.amount <= MAX_AMOUNT else None
+    if amount is None or amount <= 0:
         log.info("bank_parser.rejected", reason="amount")
         return None
     occurred = item.occurred_at

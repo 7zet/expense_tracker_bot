@@ -19,8 +19,9 @@ import hashlib
 import re
 from typing import Final
 
+from app.domain.privacy import MASK, mask_full_cards, strip_controls
+
 MASK_CHARS: Final = "*•xX"
-MASK: Final = "****"
 
 # Groups of four (4-4-4[-4][-1..3]) or Amex-like 4-6-5, separated by one space or dash.
 _GROUPED_PAN: Final = re.compile(
@@ -72,6 +73,19 @@ def sanitize_bank_text(text: str) -> str:
     """Mask card numbers to their last four digits and drop balance fragments."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace(" ", " ")
     return strip_balances(mask_card_numbers(text))
+
+
+def sanitize_user_text(text: str) -> str:
+    """Privacy filter for what people type, dictate or write under a photo.
+
+    Only complete card numbers are masked, so ordinary messages ("2x5000", "taksi 25k") stay
+    untouched. A text that mentions both a balance and a card is a pasted notification and
+    gets the full treatment of forwarded ones.
+    """
+    text = strip_controls(text)
+    if _BALANCE.search(text) and mask_card_numbers(text) != text:
+        return sanitize_bank_text(text) or MASK
+    return mask_full_cards(text)
 
 
 def normalize_for_hash(sanitized: str) -> str:

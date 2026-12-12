@@ -7,7 +7,11 @@ real anonymized samples in ``tests/fixtures/bank_messages/<source>/`` (none yet)
 from app.bank_parsers.base import BankParser, BankTransaction, ForwardOrigin, OriginType
 from app.bank_parsers.origin import origin_from_message
 from app.bank_parsers.registry import BankParserRegistry, ParserMatch, default_registry
-from app.bank_parsers.sanitize import notification_hash, sanitize_bank_text
+from app.bank_parsers.sanitize import (
+    notification_hash,
+    sanitize_bank_text,
+    sanitize_user_text,
+)
 
 __all__ = [
     "BankParser",
@@ -20,4 +24,5 @@ __all__ = [
     "notification_hash",
     "origin_from_message",
     "sanitize_bank_text",
+    "sanitize_user_text",
 ]

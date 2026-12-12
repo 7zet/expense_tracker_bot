@@ -14,6 +14,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import GetFile
 from aiogram.utils.i18n import I18n
+from aiohttp import ClientConnectionError
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -285,6 +286,20 @@ async def test_download_error_is_friendly(db_session: AsyncSession, ctx: I18n) -
         db_session, user, AIParser(FakeProvider(), None), bot=FakeBot(error=error)
     )
     assert "juda katta" in message.sent[0].edit_text.await_args.args[0]
+    assert all(buffer.closed for buffer in bot.buffers)
+
+
+async def test_lost_connection_does_not_leave_the_placeholder(
+    db_session: AsyncSession, en_ctx: I18n
+) -> None:
+    user = await make_onboarded_user(db_session)
+    error = ClientConnectionError("reset")  # not wrapped by aiogram
+    message, bot = await send_photo(
+        db_session, user, AIParser(FakeProvider(), None), bot=FakeBot(error=error)
+    )
+    text = message.sent[0].edit_text.await_args.args[0]
+    assert "Reading" not in text
+    assert "too large" not in text
     assert all(buffer.closed for buffer in bot.buffers)
 
 

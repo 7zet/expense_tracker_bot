@@ -15,7 +15,9 @@ from typing import Final
 
 from app.ai.parser import ParseOutcome, ParseStatus
 from app.ai.schemas import ImageInput
+from app.bank_parsers.sanitize import sanitize_user_text
 from app.domain.enums import Source
+from app.domain.privacy import mask_full_cards
 from app.domain.suggestion import find_space_mention
 from app.models import User
 from app.services.errors import NoWritableSpaceError
@@ -27,20 +29,21 @@ MAX_CAPTION_LENGTH: Final = 500
 def raw_input_json(caption: str, outcome: ParseOutcome) -> str:
     """What is kept in `raw_inputs.text` for a photo: caption + the model's (untrusted) JSON."""
     result = outcome.raw_image_result
-    return json.dumps(
+    raw = json.dumps(
         {
             "caption": caption or None,
             "extracted": result.model_dump(mode="json") if result is not None else None,
         },
         ensure_ascii=False,
     )
+    return mask_full_cards(raw)  # a receipt may show a card number the model copied
 
 
 class ImageInputService(TextInputService):
     async def handle_image(
         self, user: User, image: ImageInput, *, caption: str | None = None
     ) -> TextInputResult:
-        caption = (caption or "").strip()[:MAX_CAPTION_LENGTH]
+        caption = sanitize_user_text((caption or "").strip()[:MAX_CAPTION_LENGTH])
         writable = await self.drafts.writable_spaces(user)
         if not writable:
             raise NoWritableSpaceError(f"user {user.id} cannot add records anywhere")

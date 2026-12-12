@@ -162,9 +162,10 @@ class ReportService:
         space = await self._space(user, space_id)
         try:
             current = day_range(first, last, user_tz(user))
-        except ValueError as exc:
+            previous = preceding_range(current)
+        except (ValueError, OverflowError) as exc:
             raise InvalidInputError("date range") from exc
-        return await self._compose(space, None, current, preceding_range(current))
+        return await self._compose(space, None, current, previous)
 
     async def daily(self, report: Report, tz: ZoneInfo) -> list[DayLine]:
         """Expense/income per local day of the report's range (days without records = 0)."""

@@ -18,6 +18,8 @@ from app.stt.base import SttError
 
 SAMPLE_RATE: Final = 16_000
 FFMPEG_TIMEOUT_SEC: Final = 60.0
+# Containers Telegram voice messages, video notes and audio come in (ffmpeg demuxer names).
+INPUT_FORMATS: Final = "ogg,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,wav,mp3,aac"
 # Telegram reports whole seconds; allow this much over the limit before calling a file too long.
 DURATION_TOLERANCE_SEC: Final = 1.0
 
@@ -55,7 +57,10 @@ def wav_duration(path: Path) -> float:
 def ffmpeg_command(
     src: Path, dst: Path, *, max_duration_sec: float | None = None, ffmpeg: str = "ffmpeg"
 ) -> list[str]:
-    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src)]
+    cmd = [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
+    # The file comes from a stranger: without these a crafted playlist (HLS, concat) could make
+    # ffmpeg open other local files or URLs.
+    cmd += ["-protocol_whitelist", "file", "-format_whitelist", INPUT_FORMATS, "-i", str(src)]
     # First audio stream only (video notes carry video too); mono, 16 kHz, 16-bit PCM.
     cmd += ["-vn", "-map", "0:a:0", "-ac", "1", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le"]
     if max_duration_sec is not None:

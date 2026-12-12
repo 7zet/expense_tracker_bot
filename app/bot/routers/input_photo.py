@@ -10,9 +10,10 @@ from __future__ import annotations
 from io import BytesIO
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import Message
 from aiogram.utils.i18n import gettext as _
+from aiohttp import ClientError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.parser import AIParser, ParseStatus
@@ -109,8 +110,12 @@ async def on_document(
     )
 
 
+class ImageDownloadError(Exception):
+    """Telegram's file server could not be reached (the user may simply try again)."""
+
+
 async def download_image(bot: Bot, file_id: str, max_bytes: int) -> bytes | None:
-    """The file's bytes (in memory only); None if the download fails or is too large."""
+    """The file's bytes (in memory only); None if it is too large."""
     buffer = BytesIO()
     try:
         await bot.download(file_id, destination=buffer)
@@ -119,6 +124,8 @@ async def download_image(bot: Bot, file_id: str, max_bytes: int) -> bytes | None
     except TelegramBadRequest as exc:  # e.g. "file is too big" (> 20 MB)
         log.info("photo.download_failed", error=str(exc)[:200])
         return None
+    except (TelegramAPIError, ClientError, TimeoutError) as exc:
+        raise ImageDownloadError(type(exc).__name__) from exc
     finally:
         buffer.close()
 
@@ -147,7 +154,12 @@ async def process_image(
         return
 
     placeholder = await message.answer(_("🔎 Reading the image…"))
-    data = await download_image(bot, file_id, settings.image_max_bytes)
+    try:
+        data = await download_image(bot, file_id, settings.image_max_bytes)
+    except ImageDownloadError as exc:
+        log.warning("photo.download_failed", error=str(exc))
+        await placeholder.edit_text(photo_status_message(ParseStatus.AI_ERROR))
+        return
     if data is None:
         await placeholder.edit_text(too_large_text(settings.image_max_mb))
         return

@@ -113,7 +113,7 @@ def validate_init_data(
     if len(fields) != len(pairs):
         raise InitDataError(InitDataErrorCode.INVALID, "duplicate fields")
     received = fields.get("hash", "")
-    if not hmac.compare_digest(sign(fields, bot_token), received):
+    if not hmac.compare_digest(sign(fields, bot_token).encode(), received.encode()):
         raise InitDataError(InitDataErrorCode.INVALID, "bad signature")
 
     try:

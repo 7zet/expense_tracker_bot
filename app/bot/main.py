@@ -23,7 +23,13 @@ from app.bot.commands import set_bot_commands, set_menu_button
 from app.bot.errors import ErrorReporter, IgnoreStaleCallbackAnswers, on_error
 from app.bot.forward_batch import ForwardBatcher, ForwardDelivery
 from app.bot.i18n import create_i18n
-from app.bot.middlewares import DbSessionMiddleware, UserLocaleMiddleware, UserMiddleware
+from app.bot.middlewares import (
+    DbSessionMiddleware,
+    PrivateChatMiddleware,
+    ThrottleMiddleware,
+    UserLocaleMiddleware,
+    UserMiddleware,
+)
 from app.bot.routers import build_root_router
 from app.bot.voice import VoiceInput, voice_rate_limiter
 from app.config import get_settings
@@ -64,10 +70,15 @@ def create_dispatcher(
         redis=redis,
         error_reporter=error_reporter,
     )
-    # Order matters: session → user (needs session) → locale (needs user).
+    i18n = i18n or create_i18n()
+    # Order matters: cheap guards first, then session → user (needs session) → locale (needs user).
+    dp.update.outer_middleware(PrivateChatMiddleware())
+    if redis is not None:
+        per_minute = get_settings().bot_rate_limit_per_minute
+        dp.update.outer_middleware(ThrottleMiddleware(redis, per_minute, i18n))
     dp.update.outer_middleware(DbSessionMiddleware(session_factory))
     dp.update.outer_middleware(UserMiddleware())
-    dp.update.outer_middleware(UserLocaleMiddleware(i18n or create_i18n()))
+    dp.update.outer_middleware(UserLocaleMiddleware(i18n))
     dp.errors.register(on_error)
     dp.include_router(build_root_router())
     return dp

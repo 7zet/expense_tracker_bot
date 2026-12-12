@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.parser import AIParser, ParseStatus
 from app.ai.schemas import CategoryContext, ParsedTransaction, ParseRequest, SpaceContext
+from app.bank_parsers.sanitize import sanitize_user_text
 from app.domain.enums import Source
 from app.domain.merchant import merchant_normalize
 from app.domain.money import SUPPORTED_CURRENCIES
@@ -194,7 +195,7 @@ class TextInputService:
     ) -> TextInputResult:
         """Parse `text` (a message, or a voice transcript when `voice` is given) into drafts."""
         text = " ".join(text.split()) if voice is not None else text.strip()
-        text = text[:MAX_INPUT_LENGTH]
+        text = sanitize_user_text(text[:MAX_INPUT_LENGTH])  # before it is stored or sent anywhere
         writable = await self.drafts.writable_spaces(user)
         if not writable:
             raise NoWritableSpaceError(f"user {user.id} cannot add records anywhere")

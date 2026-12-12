@@ -14,7 +14,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Final
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +32,6 @@ from app.services.spaces import SpaceService
 from app.services.transactions import TransactionView
 
 # Far above any real budget, far below the BIGINT range.
-MAX_LIMIT: Final = Decimal("1e15")
 
 
 def budget_timezone() -> ZoneInfo:
@@ -191,8 +189,6 @@ class BudgetService:
         amount, currency = parse_amount_input(text, space.base_currency)
         if currency != space.base_currency:
             raise InvalidInputError("currency")
-        if amount > MAX_LIMIT:
-            raise InvalidInputError("amount")
         limit_minor = to_minor(amount, currency)
         budget, previous = await self.budgets.upsert(
             space.id, category_id, limit_minor, space.base_currency

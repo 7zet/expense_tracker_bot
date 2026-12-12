@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     bot_token: SecretStr = SecretStr("")
     bot_username: str = ""
     admin_tg_id: int | None = None
+    # Updates (messages, taps) per user and minute; a burst of 100 forwards must still fit.
+    bot_rate_limit_per_minute: int = Field(default=120, ge=1)
 
     # --- infrastructure
     database_url: str = (
@@ -55,6 +57,9 @@ class Settings(BaseSettings):
     api_base_url: str = ""
     # Mini App initData older than this is rejected (Telegram signs it when the app opens).
     webapp_auth_max_age_sec: int = Field(default=86_400, ge=60)
+
+    # Mini App API requests per user and minute (opening the dashboard takes about five).
+    api_rate_limit_per_minute: int = Field(default=120, ge=1)
 
     # --- AI
     ai_features_enabled: bool = True

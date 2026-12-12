@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
 
 from app.api.convert import transaction_out
 from app.api.deps import FxDep, SessionDep, UserDep
-from app.api.schemas import TransactionOut, TransactionPageOut, TransactionPatch
+from app.api.schemas import Day, Id, TransactionOut, TransactionPageOut, TransactionPatch
 from app.domain.enums import TransactionKind
 from app.services import TransactionService
 from app.services.transactions import PAGE_LIMIT_MAX, TransactionQuery
@@ -19,12 +18,12 @@ router = APIRouter(prefix="/transactions", tags=["transactions"])
 async def list_transactions(
     user: UserDep,
     session: SessionDep,
-    space_id: int | None = None,
-    category_id: int | None = None,
-    member_id: Annotated[int | None, Query(description="Who added the record")] = None,
+    space_id: Id | None = None,
+    category_id: Id | None = None,
+    member_id: Annotated[Id | None, Query(description="Who added the record")] = None,
     kind: TransactionKind | None = None,
-    date_from: Annotated[date | None, Query(description="Local day, inclusive")] = None,
-    date_to: Annotated[date | None, Query(description="Local day, inclusive")] = None,
+    date_from: Annotated[Day | None, Query(description="Local day, inclusive")] = None,
+    date_to: Annotated[Day | None, Query(description="Local day, inclusive")] = None,
     cursor: Annotated[str | None, Query(max_length=128)] = None,
     limit: Annotated[int, Query(ge=1, le=PAGE_LIMIT_MAX)] = 30,
 ) -> TransactionPageOut:
@@ -49,7 +48,7 @@ async def list_transactions(
 
 @router.patch("/{transaction_id}", response_model=TransactionOut, operation_id="patchTransaction")
 async def patch_transaction(
-    transaction_id: int, body: TransactionPatch, user: UserDep, session: SessionDep, fx: FxDep
+    transaction_id: Id, body: TransactionPatch, user: UserDep, session: SessionDep, fx: FxDep
 ) -> TransactionOut:
     """Change space (own records), category and/or note — same rules as editing in the bot."""
     service = TransactionService(session, fx=fx)
@@ -68,7 +67,7 @@ async def patch_transaction(
 @router.delete(
     "/{transaction_id}", status_code=204, response_class=Response, operation_id="deleteTransaction"
 )
-async def delete_transaction(transaction_id: int, user: UserDep, session: SessionDep) -> Response:
+async def delete_transaction(transaction_id: Id, user: UserDep, session: SessionDep) -> Response:
     """Soft delete: own records (member+) or anyone's (admin+)."""
     await TransactionService(session).delete(user, transaction_id)
     await session.commit()

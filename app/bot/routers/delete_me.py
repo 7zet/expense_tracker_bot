@@ -136,7 +136,7 @@ async def on_confirm(
     async def finish() -> None:
         await state.clear()
         if redis is not None:
-            await clear_user_keys(redis, user_id)
+            await clear_user_keys(redis, user_id, tg_id)
         await edit_callback_message(callback, "🗑")
         if bot is not None:
             await bot.send_message(tg_id, text, reply_markup=ReplyKeyboardRemove())

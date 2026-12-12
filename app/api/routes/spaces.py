@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
@@ -8,7 +7,7 @@ from fastapi import APIRouter, Query
 from app.api.convert import category_out, space_detail_out, space_out, summary_out
 from app.api.deps import SessionDep, UserDep
 from app.api.errors import ApiError
-from app.api.schemas import CategoryOut, SpaceDetailOut, SpaceOut, SummaryOut
+from app.api.schemas import CategoryOut, Day, Id, SpaceDetailOut, SpaceOut, SummaryOut
 from app.domain.periods import Period
 from app.services import ReportService, SpaceService
 from app.services.drafts import user_tz
@@ -26,7 +25,7 @@ async def list_spaces(
 
 
 @router.get("/{space_id}", response_model=SpaceDetailOut, operation_id="getSpace")
-async def get_space(space_id: int, user: UserDep, session: SessionDep) -> SpaceDetailOut:
+async def get_space(space_id: Id, user: UserDep, session: SessionDep) -> SpaceDetailOut:
     """Space settings and members (read-only here; members are managed in the bot)."""
     space, role, members = await SpaceService(session).list_members(user, space_id)
     return space_detail_out(space, role, members, user=user)
@@ -36,7 +35,7 @@ async def get_space(space_id: int, user: UserDep, session: SessionDep) -> SpaceD
     "/{space_id}/categories", response_model=list[CategoryOut], operation_id="listCategories"
 )
 async def list_categories(
-    space_id: int, user: UserDep, session: SessionDep, include_archived: bool = False
+    space_id: Id, user: UserDep, session: SessionDep, include_archived: bool = False
 ) -> list[CategoryOut]:
     items = await SpaceService(session).list_categories(
         user, space_id, include_archived=include_archived
@@ -46,12 +45,12 @@ async def list_categories(
 
 @router.get("/{space_id}/summary", response_model=SummaryOut, operation_id="getSummary")
 async def get_summary(
-    space_id: int,
+    space_id: Id,
     user: UserDep,
     session: SessionDep,
     period: Literal["today", "week", "month"] = "month",
-    date_from: Annotated[date | None, Query(description="Custom range start (local day)")] = None,
-    date_to: Annotated[date | None, Query(description="Custom range end, inclusive")] = None,
+    date_from: Annotated[Day | None, Query(description="Custom range start (local day)")] = None,
+    date_to: Annotated[Day | None, Query(description="Custom range end, inclusive")] = None,
 ) -> SummaryOut:
     """Totals in the base currency, by category, daily trend, budget, pending-FX count.
 

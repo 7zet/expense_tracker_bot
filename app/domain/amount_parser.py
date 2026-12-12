@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Final
 
 from app.domain.enums import TransactionKind
+from app.domain.money import MAX_AMOUNT
 
 MAX_MESSAGE_LENGTH: Final = 80
 MAX_DESCRIPTION_WORDS: Final = 5
@@ -258,7 +259,7 @@ def parse_simple_message(text: str) -> FastParse | None:
         return None
     if multiplier is not None:
         value *= MULTIPLIERS[multiplier]
-    if value <= 0:
+    if value <= 0 or value > MAX_AMOUNT:
         return None
 
     words = [t for i, t in enumerate(tokens) if i not in consumed]

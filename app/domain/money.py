@@ -32,6 +32,10 @@ MINOR_UNITS: Final = MappingProxyType(
 
 SUPPORTED_CURRENCIES: Final = frozenset(MINOR_UNITS)
 
+# Largest amount of one record, in its own currency. In every supported currency it still fits
+# BIGINT minor units after conversion into so'm (1e12 * ~17 000 * 100 < 9.2e18).
+MAX_AMOUNT: Final = Decimal(10) ** 12
+
 AmountLike = Decimal | int | str
 
 

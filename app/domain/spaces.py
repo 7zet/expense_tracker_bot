@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Final
 from zoneinfo import ZoneInfo
 
+from app.domain.privacy import clean_line
+
 SPACE_NAME_MAX_LENGTH: Final = 64
 
 
@@ -16,7 +18,7 @@ class InvalidSpaceNameError(ValueError):
 
 def normalize_space_name(name: str) -> str:
     """Collapse whitespace; a name must be 1..64 characters."""
-    normalized = " ".join(name.split())
+    normalized = clean_line(name)
     if not normalized:
         raise InvalidSpaceNameError("space name must not be empty")
     if len(normalized) > SPACE_NAME_MAX_LENGTH:
@@ -33,7 +35,7 @@ def normalize_description(text: str | None) -> str | None:
     """Collapse whitespace; '-' or empty clears it; cut to 300 characters."""
     if text is None:
         return None
-    value = " ".join(text.split())
+    value = clean_line(text)
     if not value or value in CLEAR_WORDS:
         return None
     return value[:SPACE_DESCRIPTION_MAX_LENGTH]

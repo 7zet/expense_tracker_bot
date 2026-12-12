@@ -13,6 +13,8 @@ export function errorKey(error: unknown): MessageKey {
       return "error_not_found";
     case "space_archived":
       return "error_space_archived";
+    case "rate_limited":
+      return "error_rate_limited";
     case "init_data_missing":
       return "open_in_telegram";
     case "init_data_expired":

@@ -149,7 +149,10 @@ def decode_cursor(cursor: str) -> tuple[datetime, int]:
         parsed = datetime.fromisoformat(moment)
         if parsed.tzinfo is None:
             raise ValueError("naive cursor")
-        return parsed, int(last_id)
+        before_id = int(last_id)
+        if not 1970 <= parsed.year <= 2200 or not 0 < before_id < 2**63:
+            raise ValueError("cursor out of range")
+        return parsed, before_id
     except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
         raise InvalidInputError("cursor") from exc
 

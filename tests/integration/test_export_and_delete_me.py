@@ -315,9 +315,12 @@ async def test_clear_user_keys_is_exact(redis: Redis) -> None:
     from app.bot.forward_batch import KEY_PREFIX as FORWARD
 
     mine = [f"{RATE}:llm:60:60:1", f"{RATE}:stt:60:86400:1", f"{FORWARD}:60:queue"]
+    # These scopes count per Telegram id (here 777), the others per internal id (60).
+    mine += [f"{RATE}:api:777:60:1", f"{RATE}:bot:777:60:1", f"{RATE}:bot:777:notice"]
     other = [f"{RATE}:llm:7:60:1", f"{RATE}:llm:160:60:1", f"{FORWARD}:160:queue"]
+    other += [f"{RATE}:api:60:60:1", f"{RATE}:llm:777:60:1"]
     for key in (*mine, *other):
         await redis.set(key, "1", ex=60)
-    assert await clear_user_keys(redis, 60) == 3
+    assert await clear_user_keys(redis, 60, 777) == 6
     assert await redis.exists(*mine) == 0
-    assert await redis.exists(*other) == 3
+    assert await redis.exists(*other) == 5

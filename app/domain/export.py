@@ -9,7 +9,7 @@ from typing import Final
 from app.domain.budgets import month_start, next_month_start
 
 # Spreadsheet apps run a cell starting with these as a formula ("CSV injection").
-_FORMULA_PREFIXES: Final = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES: Final = ("=", "+", "-", "@")
 
 
 class ExportPeriod(StrEnum):
@@ -45,4 +45,6 @@ def safe_cell(value: str | None) -> str:
     """Text cell that a spreadsheet will not evaluate (a leading `'` disarms formulas)."""
     if not value:
         return ""
-    return "'" + value if value.startswith(_FORMULA_PREFIXES) else value
+    # Spreadsheets skip leading whitespace, so " =1+1" is checked like "=1+1".
+    starts_formula = value.lstrip().startswith(_FORMULA_PREFIXES) or value[0] in "\t\r\n"
+    return "'" + value if starts_formula else value

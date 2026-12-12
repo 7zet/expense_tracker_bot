@@ -11,7 +11,6 @@ the admin. The alert never contains message texts or SQL parameters.
 from __future__ import annotations
 
 import hashlib
-import re
 import time
 import traceback
 from collections.abc import Callable
@@ -33,7 +32,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import APP_SLUG
-from app.logging import get_logger
+from app.logging import get_logger, redact
 
 log = get_logger(__name__)
 
@@ -41,7 +40,6 @@ ALERT_DEDUP_SEC: Final = 3600
 KEY_PREFIX: Final = f"{APP_SLUG}:erralert"
 MAX_MESSAGE: Final = 300
 _APP_DIR: Final = Path(__file__).resolve().parents[1]
-_BOT_TOKEN: Final = re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}")
 
 
 def error_location(exc: BaseException) -> str:
@@ -63,7 +61,7 @@ def safe_message(exc: BaseException) -> str:
         orig = getattr(exc, "orig", None)
         return f"database error ({type(orig).__name__})" if orig else "database error"
     first_line = next(iter(str(exc).splitlines()), "")
-    return _BOT_TOKEN.sub("<token>", first_line)[:MAX_MESSAGE]
+    return redact(first_line)[:MAX_MESSAGE]
 
 
 class ErrorReporter:

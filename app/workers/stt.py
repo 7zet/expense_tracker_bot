@@ -34,6 +34,7 @@ from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.utils.i18n import I18n
 from aiogram.utils.i18n import gettext as _
+from aiohttp import ClientError
 from redis.exceptions import RedisError
 
 from app.ai.factory import create_ai_parser
@@ -51,7 +52,7 @@ from app.bot.routers.input_voice import (
 from app.config import APP_SLUG, get_settings
 from app.db import create_engine, create_session_factory
 from app.domain.enums import DEFAULT_LANGUAGE, Language, Source
-from app.logging import get_logger, setup_logging
+from app.logging import get_logger, redact, setup_logging
 from app.repositories import UserRepository
 from app.services import TextInputService, VoiceMeta
 from app.services.errors import NoWritableSpaceError
@@ -102,7 +103,7 @@ class SttRuntime:
             self.jobs_ok += 1
 
     def record_error(self, message: str) -> None:
-        self.last_error = message[:300]
+        self.last_error = redact(message)[:300]
         self.last_error_at = utcnow()
 
     def snapshot(self) -> SttStatus:
@@ -228,8 +229,8 @@ async def _run_job(
         log.info("stt.too_long", duration=round(exc.duration_sec, 1), kind=kind)
         await _reply(target, too_long_text(settings.stt_max_duration_sec))
         return "too_long"
-    except (SttError, TelegramAPIError, TimeoutError) as exc:
-        error = f"{type(exc).__name__}: {exc}"
+    except (SttError, TelegramAPIError, ClientError, TimeoutError) as exc:
+        error = redact(f"{type(exc).__name__}: {exc}")
         log.error("stt.transcribe_failed", provider=provider.name, kind=kind, error=error[:300])
         runtime.record_error(error)
         await _reply(target, voice_failed_text())
@@ -389,6 +390,8 @@ class WorkerSettings:
     redis_settings = redis_settings(get_settings())
     max_jobs = get_settings().stt_max_jobs
     job_timeout = JOB_TIMEOUT_SEC
+    # arq would keep the arguments (user, chat and file id) in Redis for an hour; nobody reads them.
+    keep_result = 0
     job_completion_wait = SHUTDOWN_WAIT_SEC
     on_startup = on_startup
     on_shutdown = on_shutdown

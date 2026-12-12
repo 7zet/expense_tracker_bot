@@ -24,6 +24,7 @@ from app.domain.fx import fx_day
 from app.domain.money import quantize, to_minor
 from app.domain.periods import parse_user_date
 from app.domain.permissions import Action, ensure_allowed, is_allowed
+from app.domain.privacy import clean_line
 from app.models import Category, Draft, RawInput, Space, User
 from app.repositories import CategoryRepository, DraftRepository, RawInputRepository
 from app.services.errors import (
@@ -373,7 +374,7 @@ def parse_amount_input(text: str, current_currency: str) -> tuple[Decimal, str]:
 
 
 def clean_note(text: str) -> str | None:
-    note = " ".join(text.split())
+    note = clean_line(text)
     if not note or note in CLEAR_WORDS:
         return None
     return note[:NOTE_MAX_LENGTH]

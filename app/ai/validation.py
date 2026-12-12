@@ -30,14 +30,14 @@ from app.ai.schemas import (
     ParseRequest,
 )
 from app.domain.enums import TransactionKind
-from app.domain.money import quantize
+from app.domain.money import MAX_AMOUNT, quantize
+from app.domain.privacy import clean_line
 from app.logging import get_logger
 
 log = get_logger(__name__)
 
 MAX_TRANSACTIONS_PER_MESSAGE: Final = 10
 MAX_TEXT_FIELD: Final = 128
-MAX_AMOUNT: Final = Decimal("1e15")
 MAX_LINE_ITEMS: Final = 50
 MAX_ITEM_NAME: Final = 64
 MAX_QUANTITY: Final = Decimal(100_000)
@@ -46,7 +46,7 @@ MAX_QUANTITY: Final = Decimal(100_000)
 def _clean_text(value: str | None) -> str | None:
     if value is None:
         return None
-    cleaned = " ".join(value.split())[:MAX_TEXT_FIELD]
+    cleaned = clean_line(value)[:MAX_TEXT_FIELD]
     return cleaned or None
 
 

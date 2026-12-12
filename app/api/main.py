@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     redis = Redis.from_url(settings.redis_url)
     http = create_http_client(settings.fx_http_timeout_sec)
     app.state.engine = engine
+    app.state.redis = redis  # rate limits
     app.state.session_factory = create_session_factory(engine)
     # Moving a record to a space with another base currency retakes its FX snapshot.
     app.state.fx = FxContext(
@@ -56,15 +57,19 @@ def _operation_id(route: APIRoute) -> str:
     return route.operation_id or route.name
 
 
-def create_app() -> FastAPI:
+def create_app(*, docs: bool | None = None) -> FastAPI:
+    """`docs`: serve OpenAPI and Swagger UI (default: everywhere but in production — the page
+    loads scripts from a CDN on the Mini App's own origin)."""
+    if docs is None:
+        docs = not get_settings().is_prod
     app = FastAPI(
         title=f"{APP_NAME} API",
         version="0.1.0",
         description="Telegram Mini App API. Authenticate every request with "
         "`Authorization: tma <Telegram.WebApp.initData>`.",
         lifespan=lifespan,
-        openapi_url="/api/openapi.json",
-        docs_url="/api/docs",
+        openapi_url="/api/openapi.json" if docs else None,
+        docs_url="/api/docs" if docs else None,
         redoc_url=None,
         generate_unique_id_function=_operation_id,
     )
