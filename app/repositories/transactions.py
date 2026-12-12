@@ -21,8 +21,12 @@ class RawInputRepository(Repository):
 
 
 class DraftRepository(Repository):
-    async def get(self, draft_id: int) -> Draft | None:
-        return await self.session.get(Draft, draft_id)
+    async def get(self, draft_id: int, *, lock: bool = False) -> Draft | None:
+        """`lock=True`: `SELECT … FOR UPDATE` with fresh values, so two taps on one card are
+        handled one after the other and the second sees what the first did."""
+        if not lock:
+            return await self.session.get(Draft, draft_id)
+        return await self.session.get(Draft, draft_id, with_for_update=True, populate_existing=True)
 
     async def add(self, draft: Draft) -> Draft:
         self.session.add(draft)
@@ -49,12 +53,14 @@ class DraftRepository(Repository):
         key = int.from_bytes(bytes.fromhex(dedup_hash[:16]), "big", signed=True)
         await self.session.execute(select(func.pg_advisory_xact_lock(key)))
 
-    async def list_batch(self, user_id: int, batch_id: str) -> list[Draft]:
+    async def list_batch(self, user_id: int, batch_id: str, *, lock: bool = False) -> list[Draft]:
         stmt = (
             select(Draft)
             .where(Draft.user_id == user_id, Draft.batch_id == batch_id)
             .order_by(Draft.id)
         )
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         return list((await self.session.scalars(stmt)).all())
 
     async def set_batch(self, user_id: int, draft_ids: Sequence[int], batch_id: str) -> None:
@@ -131,8 +137,13 @@ class TransactionFilter:
 
 
 class TransactionRepository(Repository):
-    async def get(self, transaction_id: int) -> Transaction | None:
-        return await self.session.get(Transaction, transaction_id)
+    async def get(self, transaction_id: int, *, lock: bool = False) -> Transaction | None:
+        """`lock=True`: row lock + fresh values, for read-check-write use-cases."""
+        if not lock:
+            return await self.session.get(Transaction, transaction_id)
+        return await self.session.get(
+            Transaction, transaction_id, with_for_update=True, populate_existing=True
+        )
 
     async def add(self, transaction: Transaction) -> Transaction:
         self.session.add(transaction)
@@ -173,7 +184,10 @@ class TransactionRepository(Repository):
         )
 
     async def list_needing_fx(self, limit: int) -> list[tuple[Transaction, str]]:
-        """Live records with a pending or stale FX snapshot, with their space's base currency."""
+        """Live records with a pending or stale FX snapshot, with their space's base currency.
+
+        Row-locked; a record someone is editing right now is skipped (the next run gets it), so
+        a converted amount never belongs to an older version of the record."""
         stmt = (
             select(Transaction, Space.base_currency)
             .join(Space, Space.id == Transaction.space_id)
@@ -183,6 +197,8 @@ class TransactionRepository(Repository):
             )
             .order_by(Transaction.id)
             .limit(limit)
+            .with_for_update(of=Transaction, skip_locked=True)
+            .execution_options(populate_existing=True)
         )
         return [(row[0], row[1]) for row in (await self.session.execute(stmt)).all()]
 

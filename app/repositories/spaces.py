@@ -15,6 +15,13 @@ class SpaceRepository(Repository):
     async def get(self, space_id: int) -> Space | None:
         return await self.session.get(Space, space_id)
 
+    async def lock(self, space_id: int) -> None:
+        """`FOR NO KEY UPDATE`: blocks other member management, not new records (their foreign
+        key only needs a key share lock)."""
+        await self.session.get(
+            Space, space_id, with_for_update={"key_share": True}, populate_existing=True
+        )
+
     async def add(self, space: Space) -> Space:
         self.session.add(space)
         await self.session.flush()
@@ -90,6 +97,18 @@ class MembershipRepository(Repository):
     async def get(self, space_id: int, user_id: int) -> Membership | None:
         return await self.session.get(Membership, (space_id, user_id))
 
+    async def reload(self, space_id: int) -> None:
+        """Replace memberships of the space already loaded in this session by what is
+        committed now (including "no longer a member")."""
+        for known in list(self.session.sync_session.identity_map.values()):
+            if isinstance(known, Membership) and known.space_id == space_id:
+                self.session.expire(known)
+        await self.session.scalars(
+            select(Membership)
+            .where(Membership.space_id == space_id)
+            .execution_options(populate_existing=True)
+        )
+
     async def add(self, membership: Membership) -> Membership:
         self.session.add(membership)
         await self.session.flush()
@@ -154,6 +173,19 @@ class InviteRepository(Repository):
             .order_by(Invite.created_at.desc(), Invite.id.desc())
         )
         return (await self.session.scalars(stmt)).all()
+
+    async def revoke_by_creator(self, space_id: int, user_id: int, now: datetime) -> int:
+        result = await self.session.execute(
+            update(Invite)
+            .where(
+                Invite.space_id == space_id,
+                Invite.created_by == user_id,
+                Invite.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+            .execution_options(synchronize_session="evaluate")
+        )
+        return int(result.rowcount or 0)  # type: ignore[attr-defined]
 
     async def consume(self, invite_id: int, now: datetime) -> bool:
         """Atomically take one use. False when the invite is revoked, expired or used up.

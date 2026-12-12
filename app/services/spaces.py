@@ -16,12 +16,14 @@ from app.domain.permissions import (
     can_grant_role,
     can_manage_member,
     ensure_allowed,
+    is_allowed,
 )
 from app.domain.spaces import normalize_description, normalize_space_name
 from app.models import Category, Membership, Space, User
 from app.repositories import (
     BudgetRepository,
     DraftRepository,
+    InviteRepository,
     MembershipRepository,
     RecurringRuleRepository,
     SpaceRepository,
@@ -39,7 +41,7 @@ from app.services.errors import (
     SpaceArchivedError,
 )
 
-# Space types whose members get "X added a record" notifications (CLAUDE.md §2.1).
+# Space types whose members get "X added a record" notifications.
 NOTIFYING_SPACE_TYPES = frozenset({SpaceType.TEAM, SpaceType.TRIP})
 
 
@@ -280,6 +282,19 @@ class SpaceService:
     async def member_count(self, space_id: int) -> int:
         return await self.memberships.count(space_id)
 
+    async def _lock_membership(self, space_id: int) -> None:
+        """Serialize member management in one space and forget what was read before the lock.
+
+        Without it two concurrent ownership transfers leave two owners, and a role change can
+        be decided on a role the actor no longer has.
+        """
+        await self.spaces.lock(space_id)
+        await self.memberships.reload(space_id)
+
+    async def _revoke_invites_of(self, space_id: int, user_id: int) -> None:
+        """Links made by someone who may no longer invite must stop working."""
+        await InviteRepository(self.session).revoke_by_creator(space_id, user_id, datetime.now(UTC))
+
     async def _manageable(
         self, user: User, space_id: int, member_id: int, action: Action
     ) -> tuple[Space, Role, MemberView]:
@@ -291,6 +306,7 @@ class SpaceService:
 
     async def change_role(self, user: User, space_id: int, member_id: int, new_role: Role) -> Role:
         """Owner: anyone but themselves; admin: members and viewers, up to admin."""
+        await self._lock_membership(space_id)
         space, role, member = await self._manageable(user, space_id, member_id, Action.CHANGE_ROLES)
         self.unarchived_or_raise(space)
         if not can_grant_role(role, new_role):
@@ -299,10 +315,13 @@ class SpaceService:
         if membership is None:  # pragma: no cover - checked by get_member
             raise NotFoundError("membership vanished")
         membership.role = new_role
+        if not is_allowed(new_role, Action.INVITE_MEMBERS, space.type):
+            await self._revoke_invites_of(space.id, member.user.id)
         await self.session.flush()
         return new_role
 
     async def remove_member(self, user: User, space_id: int, member_id: int) -> MemberView:
+        await self._lock_membership(space_id)
         space, _role, member = await self._manageable(
             user, space_id, member_id, Action.REMOVE_MEMBERS
         )
@@ -311,6 +330,7 @@ class SpaceService:
 
     async def leave(self, user: User, space_id: int) -> Space:
         """Any member except the owner (who has to transfer ownership or delete first)."""
+        await self._lock_membership(space_id)
         space, role = await self.get_for_member(user, space_id)
         ensure_allowed(role, Action.LEAVE_SPACE, space.type)
         if role is Role.OWNER:
@@ -325,11 +345,13 @@ class SpaceService:
         await RecurringRuleRepository(self.session).pause_for_member(
             space_id, user_id, RecurringPauseReason.LEFT_SPACE
         )
+        await self._revoke_invites_of(space_id, user_id)
         await self.memberships.remove(space_id, user_id)
         await self.session.flush()
 
     async def transfer_ownership(self, user: User, space_id: int, new_owner_id: int) -> MemberView:
         """The owner hands the space to another member and becomes an admin."""
+        await self._lock_membership(space_id)
         space, role, member = await self.get_member(user, space_id, new_owner_id)
         ensure_allowed(role, Action.TRANSFER_OWNERSHIP, space.type)
         if member.user.id == user.id:

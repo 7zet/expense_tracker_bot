@@ -1,4 +1,4 @@
-"""Drafts from a burst of forwarded notifications, handled together (CLAUDE.md §2.2 item 4).
+"""Drafts from a burst of forwarded notifications, handled together.
 
 A batch is a short random id stored on each of its drafts (`drafts.batch_id`). The summary
 card's buttons carry it: "Save all" saves every draft of the batch that is still pending —
@@ -77,7 +77,8 @@ class ForwardBatchService:
         saved: list[TransactionView] = []
         expired = failed = 0
         now = self.drafts.clock()
-        for draft in await self.repo.list_batch(user.id, batch_id):
+        # All rows locked up front, in id order: no double save, no deadlock with a second tap.
+        for draft in await self.repo.list_batch(user.id, batch_id, lock=True):
             if draft.status is not DraftStatus.PENDING:
                 continue
             if draft.expires_at <= now:  # outside the savepoint: the expiry must stick

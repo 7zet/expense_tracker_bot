@@ -1,6 +1,6 @@
 """Transaction use-cases: save a draft, undo, soft delete, edit, list recent, FX backfill.
 
-FX snapshot (CLAUDE.md §2.5): on save (and when amount/currency/date change) the amount is
+FX snapshot: on save (and when amount/currency/date change) the amount is
 converted into the space's base currency with the rate of the CBU day of `occurred_at`; rate,
 rate date and source are stored and never recomputed. Exceptions:
 - no rate known at all (or no FX service) → FX fields stay NULL ("rate pending");
@@ -73,7 +73,7 @@ class TransactionView:
     space: Space
     category: Category | None
     role: Role
-    # Who added the record — filled for shared spaces only (CLAUDE.md §2.1).
+    # Who added the record — filled for shared spaces only.
     # None in a shared space: the author deleted their account.
     author: User | None = None
 
@@ -266,7 +266,7 @@ class TransactionService:
 
         view.draft.status = DraftStatus.SAVED
         view.draft.transaction_id = transaction.id
-        if merchant_key:  # learn from the user's choice (CLAUDE.md §2.4)
+        if merchant_key:  # learn from the user's choice
             await self.hints.record(user.id, merchant_key, space.id, transaction.category_id)
         await self.session.flush()
         return TransactionView(transaction, space, category, role, self._author(space, user))
@@ -288,7 +288,7 @@ class TransactionService:
     # ------------------------------------------------------------------ undo / delete
     async def undo(self, user: User, transaction_id: int) -> Draft | None:
         """Undo a save within the undo window. Returns the draft (pending again) if any."""
-        transaction = await self.transactions.get(transaction_id)
+        transaction = await self.transactions.get(transaction_id, lock=True)
         if transaction is None or transaction.created_by != user.id:
             raise NotFoundError(f"transaction {transaction_id} not found")
         if transaction.is_deleted or self.clock() - transaction.created_at > self.undo_window:
@@ -303,8 +303,10 @@ class TransactionService:
         await self.session.flush()
         return draft
 
-    async def _get_member_view(self, user: User, transaction_id: int) -> TransactionView:
-        transaction = await self.transactions.get(transaction_id)
+    async def _get_member_view(
+        self, user: User, transaction_id: int, *, lock: bool = False
+    ) -> TransactionView:
+        transaction = await self.transactions.get(transaction_id, lock=lock)
         if transaction is None or transaction.is_deleted:
             raise NotFoundError(f"transaction {transaction_id} not found")
         space, role = await self.spaces.get_for_member(user, transaction.space_id)
@@ -316,15 +318,15 @@ class TransactionService:
             transaction, space, category, role, authors.get(transaction.created_by)
         )
 
-    async def get(self, user: User, transaction_id: int) -> TransactionView:
-        view = await self._get_member_view(user, transaction_id)
+    async def get(self, user: User, transaction_id: int, *, lock: bool = False) -> TransactionView:
+        view = await self._get_member_view(user, transaction_id, lock=lock)
         ensure_allowed(view.role, Action.VIEW_SPACE, view.space.type)
         return view
 
     async def _get_modifiable(
         self, user: User, transaction_id: int, *, delete: bool = False
     ) -> TransactionView:
-        view = await self._get_member_view(user, transaction_id)
+        view = await self._get_member_view(user, transaction_id, lock=True)
         is_own = view.transaction.created_by == user.id
         if not can_modify_record(view.role, is_own=is_own, delete=delete):
             action = (
@@ -460,7 +462,7 @@ class TransactionService:
             c.id: c
             for c in await self.categories.list_by_ids(category_ids)  # incl. archived ones
         }
-        # Who added a record is shown in shared spaces only (CLAUDE.md §2.1).
+        # Who added a record is shown in shared spaces only.
         shared = {
             sid for sid, (space, _role) in spaces.items() if space.type is not SpaceType.PERSONAL
         }

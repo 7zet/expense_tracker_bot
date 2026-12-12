@@ -1,5 +1,5 @@
-"""Recurring rules (rent, subscriptions): a template that becomes a *draft* on every due date
-(CLAUDE.md §2.6). The user still confirms every record with one tap.
+"""Recurring rules (rent, subscriptions): a template that becomes a *draft* on every due date.
+The user still confirms every record with one tap.
 
 Who manages a rule: its creator, and the space's owner/admins (`Action.MANAGE_RECURRING`).
 A rule pauses itself (`paused_reason`) when its creator left the space, lost the right to add
@@ -101,7 +101,8 @@ class RecurringService:
         """
         if not is_valid_day(frequency, day):
             raise InvalidInputError("day")
-        view = await self.transactions.get(user, transaction_id)
+        # Locked: a double tap must find the first tap's rule instead of adding a second one.
+        view = await self.transactions.get(user, transaction_id, lock=True)
         space, _role = await self.drafts.writable_space(user, view.space.id)
         t = view.transaction
         tz = user_tz(user)

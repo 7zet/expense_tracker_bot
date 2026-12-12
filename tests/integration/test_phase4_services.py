@@ -490,6 +490,46 @@ async def test_same_user_double_join_costs_one_use(db_engine: AsyncEngine) -> No
             await session.commit()
 
 
+# ---------------------------------------------------------------- links and their creator's rights
+async def test_removed_admin_cannot_rejoin_with_their_own_link(db_session: AsyncSession) -> None:
+    space, owner, u = await team_with(db_session, {"Adam": Role.ADMIN})
+    invite = await InviteService(db_session).create(u["Adam"], space.id, role=Role.ADMIN)
+    await SpaceService(db_session).remove_member(owner, space.id, u["Adam"].id)
+    with pytest.raises(InviteRevokedError):
+        await InviteService(db_session).accept(u["Adam"], invite.token)
+    assert await role_of(db_session, space.id, u["Adam"].id) is None
+
+
+async def test_leaving_or_demotion_revokes_only_own_links(db_session: AsyncSession) -> None:
+    space, owner, u = await team_with(db_session, {"Adam": Role.ADMIN, "Bek": Role.ADMIN})
+    invites, spaces = InviteService(db_session), SpaceService(db_session)
+    kept = await invites.create(owner, space.id)
+    adams = await invites.create(u["Adam"], space.id)
+    beks = await invites.create(u["Bek"], space.id)
+    await spaces.leave(u["Adam"], space.id)
+    await spaces.change_role(owner, space.id, u["Bek"].id, Role.MEMBER)
+
+    guest = await make_onboarded_user(db_session)
+    for dead in (adams, beks):
+        with pytest.raises(InviteRevokedError):
+            await invites.accept(guest, dead.token)
+    _space, active = await invites.list_active(owner, space.id)
+    assert [i.id for i in active] == [kept.id]
+    assert (await invites.accept(guest, kept.token)).role is Role.MEMBER
+
+
+async def test_link_needs_its_creators_rights_when_used(db_session: AsyncSession) -> None:
+    """Second layer: refused even when the link itself was never revoked."""
+    space, _owner, u = await team_with(db_session, {"Adam": Role.ADMIN})
+    invite = await InviteService(db_session).create(u["Adam"], space.id)
+    membership = await db_session.get(Membership, (space.id, u["Adam"].id))
+    assert membership is not None
+    membership.role = Role.VIEWER
+    await db_session.flush()
+    with pytest.raises(InviteRevokedError):
+        await InviteService(db_session).accept(await make_onboarded_user(db_session), invite.token)
+
+
 # ============================================================================ trips
 async def test_trip_auto_archive_and_summary_is_idempotent(db_session: AsyncSession) -> None:
     clock = Clock(datetime(2026, 12, 20, 12, 0, tzinfo=UTC))

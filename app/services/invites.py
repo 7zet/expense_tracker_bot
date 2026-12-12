@@ -1,4 +1,4 @@
-"""Invite links into shared spaces (CLAUDE.md §2.1): create, list, revoke, accept."""
+"""Invite links into shared spaces: create, list, revoke, accept."""
 
 from __future__ import annotations
 
@@ -129,6 +129,11 @@ class InviteService:
         if await self.memberships.get(space.id, user.id) is not None:
             raise AlreadyMemberError(space.id, space.name)
         self._check_usable(invite)
+        # The link is only as good as its creator's rights *today*: someone who was removed or
+        # demoted must not let people (or themselves) back in.
+        creator = await self.memberships.get(space.id, invite.created_by)
+        if not can_grant_role(creator.role if creator else None, invite.role):
+            raise InviteRevokedError(f"invite {invite.id}: its creator may no longer invite")
 
         try:
             async with self.session.begin_nested():

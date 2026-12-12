@@ -1,4 +1,4 @@
-"""Draft use-cases: create from a ParsedTransaction, edit, cancel, expire (CLAUDE.md §2.3).
+"""Draft use-cases: create from a ParsedTransaction, edit, cancel, expire.
 
 A draft belongs to the user who sent the input. Every space change is checked against the
 permission matrix: a draft can only target a space where the user may add records.
@@ -173,14 +173,16 @@ class DraftService:
             conversion=await self._conversion(payload, space),
         )
 
-    async def _get_own(self, user: User, draft_id: int) -> Draft:
-        draft = await self.drafts.get(draft_id)
+    async def _get_own(self, user: User, draft_id: int, *, lock: bool = False) -> Draft:
+        draft = await self.drafts.get(draft_id, lock=lock)
         if draft is None or draft.user_id != user.id:
             raise NotFoundError(f"draft {draft_id} not found")
         return draft
 
     async def _get_pending(self, user: User, draft_id: int) -> tuple[Draft, DraftPayload]:
-        draft = await self._get_own(user, draft_id)
+        # Locked until the transaction ends: without it two concurrent "Save" taps both see a
+        # pending draft and create two records.
+        draft = await self._get_own(user, draft_id, lock=True)
         if draft.status is DraftStatus.PENDING and draft.expires_at <= self.clock():
             draft.status = DraftStatus.EXPIRED
             await self.session.flush()
