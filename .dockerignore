@@ -2,6 +2,9 @@
 .github
 .venv
 .env
+.env.*
+backups
+*.dump
 **/__pycache__
 **/*.pyc
 .mypy_cache

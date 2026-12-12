@@ -8,7 +8,7 @@ POT := $(LOCALES)/messages.pot
 BABEL_KEYWORDS := -k __ -k N_
 
 .DEFAULT_GOAL := help
-.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov test-stt shell psql i18n-extract i18n-update i18n-compile i18n-check i18n stt-models stt-benchmark webapp-install webapp-dev webapp-build webapp-lint webapp-test webapp-init-data
+.PHONY: help up up-prod down logs ps migrate makemigration services lint format typecheck test test-cov test-stt shell psql i18n-extract i18n-update i18n-compile i18n-check i18n stt-models stt-benchmark webapp-install webapp-dev webapp-build webapp-lint webapp-test webapp-init-data audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -72,6 +72,11 @@ shell: ## Python shell inside the bot container
 
 psql: ## psql inside the postgres container
 	$(COMPOSE) exec postgres psql -U $${POSTGRES_USER:-expense_tracker} $${POSTGRES_DB:-expense_tracker}
+
+audit: ## Known vulnerabilities in the Python and npm dependencies (needs network)
+	uv export --frozen --no-dev --no-hashes --no-emit-project -q -o .audit-requirements.txt
+	uvx pip-audit -r .audit-requirements.txt --no-deps --disable-pip; s=$$?; rm -f .audit-requirements.txt; exit $$s
+	$(WEBAPP) npm audit
 
 i18n-extract: ## Extract gettext messages from app/ into the .pot template
 	$(UV) pybabel extract -F babel.cfg $(BABEL_KEYWORDS) --no-location --sort-output \

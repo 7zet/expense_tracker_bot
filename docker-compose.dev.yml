@@ -1,7 +1,10 @@
 # Local development overrides: source mounted, hot reload, DB/Redis exposed on the host
-# (on 55432/56379 so they don't clash with locally installed services).
+# (on 55432/56379 so they don't clash with locally installed services). Every port is bound to
+# 127.0.0.1: the dev database has a default password and Redis has none, and whoever can write to
+# the arq queues in Redis can run code in the workers.
 services:
   migrate:
+    environment: { APP_ENV: dev }
     volumes: &src
       - ./app:/app/app:ro
       - ./alembic:/app/alembic:ro
@@ -14,7 +17,7 @@ services:
   api:
     environment: { APP_ENV: dev }
     volumes: *src
-    ports: ["8100:8000"]
+    ports: ["127.0.0.1:8100:8000"]
     command: ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
 
   worker-jobs:
@@ -30,12 +33,12 @@ services:
     command: ["arq", "--watch", "app", "app.workers.stt.WorkerSettings"]
 
   postgres:
-    ports: ["55432:5432"]
+    ports: ["127.0.0.1:55432:5432"]
 
   redis:
-    ports: ["56379:6379"]
+    ports: ["127.0.0.1:56379:6379"]
 
   caddy:
     ports: !override
-      - "8180:80"
-      - "8543:443"
+      - "127.0.0.1:8180:80"
+      - "127.0.0.1:8543:443"
