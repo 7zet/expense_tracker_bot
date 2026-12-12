@@ -7,8 +7,8 @@ from itertools import count
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import SendMessage
-from aiogram.types import Chat, Message, Update
+from aiogram.methods import GetFile, SendMessage
+from aiogram.types import Chat, File, Message, Update
 
 from agent.types import Attachment, Confirmation, Reply
 from bot.__main__ import main
@@ -25,15 +25,20 @@ class FakeTelegram(BaseSession):
     def __init__(self):
         super().__init__()
         self.calls = []
+        self.file = b"fayl"
 
     async def make_request(self, bot, method, timeout=None):
         self.calls.append(method)
         if isinstance(method, SendMessage):
             return Message(message_id=1, date=datetime.now(), chat=Chat(id=method.chat_id, type="private"))
+        if isinstance(method, GetFile):
+            return File(file_id=method.file_id, file_unique_id="u", file_path="voice/file_1.oga")
         return True
 
-    async def stream_content(self, *args, **kwargs):
-        yield b""
+    async def stream_content(self, url, *args, **kwargs):
+        if isinstance(self.file, Exception):
+            raise self.file
+        yield self.file
 
     async def close(self):
         pass
@@ -47,11 +52,11 @@ class FakeTelegram(BaseSession):
 
 
 class Stand:
-    def __init__(self, db, *script, allowed=frozenset(), agent=None):
+    def __init__(self, db, *script, allowed=frozenset(), agent=None, transcriber=None):
         self.telegram = FakeTelegram()
         self.bot = Bot("1:test", session=self.telegram)
         self.agent, self.claude = make_agent(*script)
-        self.dispatcher = Dispatcher(agent=agent or self.agent)
+        self.dispatcher = Dispatcher(agent=agent or self.agent, transcriber=transcriber)
         self.dispatcher.include_router(
             build_router(UserMiddleware(db, "Asia/Tashkent", allowed, clock=lambda: NOW))
         )

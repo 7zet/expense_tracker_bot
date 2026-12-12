@@ -14,6 +14,12 @@ class Attachment:
 
 
 @dataclass(frozen=True)
+class Image:
+    data: bytes
+    media_type: str
+
+
+@dataclass(frozen=True)
 class Confirmation:
     """O'chirish so'rovi. Token faqat bot qatlamiga beriladi, modelga hech qachon."""
 

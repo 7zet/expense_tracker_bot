@@ -1,6 +1,7 @@
 """Agent sikli: Claude -> tool'lar -> Claude -> yakuniy javob."""
 
 import asyncio
+import base64
 import json
 import logging
 import time
@@ -13,7 +14,7 @@ from jsonschema import Draft202012Validator
 
 from agent.prompt import RULES, dynamic_context
 from agent.tools import TOOLS
-from agent.types import Reply, Run, Tool
+from agent.types import Image, Reply, Run, Tool
 from services import records, users
 from services.context import Ctx
 from services.errors import Ambiguous, ServiceError
@@ -30,12 +31,23 @@ YES = frozenset({"ha", "xa", "ha ochir", "xa ochir", "ochir", "tasdiqlayman"})
 NO = frozenset({"yoq", "yoq ochirma", "ochirma", "bekor", "bekor qil"})
 
 
+# Tarixda ham qoladi: rasmning o'zi saqlanmaydi, lekin model u bo'lganini biladi
+IMAGE_NOTE = "[rasm yuborildi]"
+VOICE_NOTE = "[ovozdan yozildi]"
+
+
 class AgentFailure(Exception):
     """Sikl yakuniga yetmadi. Matni foydalanuvchiga ko'rsatiladi."""
 
 
 def make_client(api_key: str) -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=api_key, timeout=90.0, max_retries=2)
+
+
+def _with_image(text: str, image: Image) -> list[dict]:
+    data = base64.standard_b64encode(image.data).decode()
+    source = {"type": "base64", "media_type": image.media_type, "data": data}
+    return [{"type": "image", "source": source}, {"type": "text", "text": text}]
 
 
 def _compact(value: Any) -> Any:
@@ -67,13 +79,21 @@ class Agent:
         self._validators = {t.name: Draft202012Validator(t.schema) for t in tools}
         self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
-    async def handle(self, ctx: Ctx, text: str) -> Reply:
-        """Bitta foydalanuvchi xabari. Doim bo'sh bo'lmagan javob qaytaradi."""
+    async def handle(
+        self, ctx: Ctx, text: str, *, image: Image | None = None, voice: bool = False
+    ) -> Reply:
+        """Bitta foydalanuvchi xabari. Doim bo'sh bo'lmagan javob qaytaradi.
+        image bo'lsa text uning izohi (bo'sh bo'lishi mumkin); voice: matn ovozdan olingan."""
+        if image:
+            text = f"{IMAGE_NOTE} {text}".strip()
+        elif voice:
+            text = f"{VOICE_NOTE} {text}"
         lock = self._locks.setdefault(ctx.user_id, asyncio.Lock())
         async with lock:
-            reply = await self._answer_confirmation(ctx, text)
+            answer = "" if image else text.removeprefix(VOICE_NOTE)
+            reply = await self._answer_confirmation(ctx, answer)
             if reply is None:
-                reply = await self._run(ctx, text)
+                reply = await self._run(ctx, text, image)
             # Alohida yuborilgan matnlar ham tarixga kiradi: "yumshoqroq yoz" desa tushunsin
             await users.save_exchange(ctx, text, "\n\n".join([reply.text, *reply.forwards]))
             return reply
@@ -108,11 +128,11 @@ class Agent:
             return Reply("Xo'p, o'chirmadim.") if answer in NO else None
         return Reply("\n".join([await self._settle(ctx, item["token"]) for item in pending]))
 
-    async def _run(self, ctx: Ctx, text: str) -> Reply:
+    async def _run(self, ctx: Ctx, text: str, image: Image | None) -> Reply:
         run = Run(ctx)
         saved: list[str] = []
         try:
-            run.reply.text = await self._loop(run, text, saved)
+            run.reply.text = await self._loop(run, text, image, saved)
         except AgentFailure as error:
             run.reply.text = str(error)
         except anthropic.APIError as error:
@@ -134,7 +154,7 @@ class Agent:
         run.reply.text = run.reply.text.strip()
         return run.reply
 
-    async def _loop(self, run: Run, text: str, saved: list[str]) -> str:
+    async def _loop(self, run: Run, text: str, image: Image | None, saved: list[str]) -> str:
         ctx = run.ctx
         settings = await users.get_settings(ctx)
         # Birinchi blok hamma uchun bir xil: tools bilan birga keshlanadi. Ikkinchisi o'zgaruvchan.
@@ -146,7 +166,7 @@ class Agent:
         for exchange in await users.get_history(ctx):
             messages.append({"role": "user", "content": exchange["user"]})
             messages.append({"role": "assistant", "content": exchange["assistant"]})
-        messages.append({"role": "user", "content": text})
+        messages.append({"role": "user", "content": _with_image(text, image) if image else text})
 
         for step in range(1, MAX_ITERATIONS + 1):
             response = await self._client.messages.create(

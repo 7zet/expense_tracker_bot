@@ -10,7 +10,7 @@ from aiogram.types import CallbackQuery, ErrorEvent, Message
 from aiogram.utils.chat_action import ChatActionSender
 
 from agent.loop import Agent
-from bot import render
+from bot import media, render
 from bot.middleware import UserMiddleware
 from bot.sending import CONFIRM, REJECT, send_reply, send_text
 from services import assets, finance, overview, users
@@ -82,7 +82,7 @@ async def chat(message: Message, bot: Bot, ctx: Ctx, agent: Agent) -> None:
 
 
 async def unsupported(message: Message) -> None:
-    await message.answer("Hozircha faqat matnli xabarlarni tushunaman.")
+    await message.answer("Buni tushunmadim. Matn, ovozli xabar yoki chek rasmini yuboring.")
 
 
 async def decide(query: CallbackQuery, bot: Bot, ctx: Ctx, agent: Agent) -> None:
@@ -133,6 +133,8 @@ def build_router(middleware: UserMiddleware) -> Router:
     router.message.register(help_, Command("help"))
     router.message.register(unknown_command, F.text.startswith("/"))
     router.message.register(chat, F.text)
+    router.message.register(media.voice, F.voice | F.audio)
+    router.message.register(media.photo, F.photo | F.document.mime_type.startswith("image/"))
     router.message.register(unsupported)
     router.callback_query.register(decide, F.data.startswith(CONFIRM) | F.data.startswith(REJECT))
     return router

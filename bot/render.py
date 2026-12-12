@@ -19,6 +19,8 @@ Menga oddiy gapiring, men yozib boraman. Masalan:
 • Yo'q, 45 emas 54 ming edi
 • Oxirgisini o'chir
 
+Ovozli xabar ham yuborsangiz bo'ladi. Chek rasmini yuborsangiz, o'zim o'qib harajatga yozaman.
+
 Tez buyruqlar:
 /bugun - bugungi ishlar
 /hafta - 7 kunlik jadval

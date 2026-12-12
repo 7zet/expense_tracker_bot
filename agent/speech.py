@@ -1,0 +1,71 @@
+"""Ovozni matnga aylantirish. Boshqa provayderga o'tish uchun Transcriber'ga mos
+yangi klass yozib, make_transcriber() da tanlash kifoya."""
+
+import logging
+from typing import Any, Protocol
+
+import openai
+
+log = logging.getLogger(__name__)
+
+LANGUAGE = "uz"
+KEYWORDS = ["so'm", "ming", "mln", "avans", "to'y", "s'yomka", "montaj", "deadline", "mijoz", "qarz"]
+
+
+class TranscriptionError(Exception):
+    """Matni foydalanuvchiga ko'rsatiladi."""
+
+
+class Transcriber(Protocol):
+    async def transcribe(self, audio: bytes, filename: str) -> str:
+        """Matn, nutq topilmasa bo'sh satr. Xatoda TranscriptionError."""
+        ...
+
+
+class OpenAITranscriber:
+    def __init__(self, client: Any, model: str):
+        self._client = client
+        self._model = model
+        # gpt-transcribe "languages" va "keywords" oladi, oldingi modellar bitta "language"
+        self._hints: dict[str, Any] = (
+            {"languages": [LANGUAGE], "keywords": KEYWORDS}
+            if model.startswith("gpt-transcribe")
+            else {"language": LANGUAGE}
+        )
+
+    async def transcribe(self, audio: bytes, filename: str) -> str:
+        try:
+            try:
+                return await self._request(audio, filename, self._hints)
+            except openai.BadRequestError as error:
+                if not self._hints:
+                    raise
+                # O'zbek tili kodi rasman tasdiqlanmagan: rad etilsa, til avtomatik aniqlanadi
+                log.warning("transkripsiya ko'rsatmalarsiz qayta yuborilmoqda: %s", error)
+                text = await self._request(audio, filename, {})
+                self._hints = {}
+                return text
+        except openai.APIError as error:
+            log.exception("transkripsiya xatosi")
+            raise TranscriptionError(_error_text(error)) from error
+
+    async def _request(self, audio: bytes, filename: str, hints: dict[str, Any]) -> str:
+        result = await self._client.audio.transcriptions.create(
+            model=self._model, file=(filename, audio), **hints
+        )
+        return result.text.strip()
+
+
+def _error_text(error: openai.APIError) -> str:
+    if isinstance(error, openai.AuthenticationError | openai.PermissionDeniedError):
+        return "Ovozni matnga aylantirish kaliti ishlamayapti. Bot egasi sozlamalarni tekshirishi kerak."
+    if isinstance(error, openai.BadRequestError):
+        return "Bu ovozni o'qib bo'lmadi. Qayta yuborib ko'ring yoki matn bilan yozing."
+    return "Ovozni hozir matnga aylantirib bo'lmadi. Birozdan keyin yuboring yoki matn bilan yozing."
+
+
+def make_transcriber(api_key: str, model: str) -> Transcriber | None:
+    """Kalit bo'lmasa None: bot matn va rasm bilan ishlayveradi."""
+    if not api_key:
+        return None
+    return OpenAITranscriber(openai.AsyncOpenAI(api_key=api_key, timeout=60.0, max_retries=2), model)

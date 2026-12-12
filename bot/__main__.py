@@ -9,6 +9,7 @@ from aiogram.exceptions import TelegramUnauthorizedError
 from aiogram.types import BotCommand
 
 from agent.loop import Agent, make_client
+from agent.speech import make_transcriber
 from bot.handlers import COMMANDS, build_router
 from bot.middleware import UserMiddleware
 from config import load_config
@@ -32,11 +33,15 @@ async def main() -> None:
     if not config.allowed_users:
         log.warning("ALLOWED_USERS bo'sh: botdan hamma foydalana oladi, API xarajati sizdan ketadi")
 
+    transcriber = make_transcriber(config.openai_api_key, config.transcribe_model)
+    if transcriber is None:
+        log.warning("OPENAI_API_KEY yo'q: ovozli xabarlar ishlamaydi, matn va rasm ishlaydi")
+
     db = Database(config.db_path)
     log.info("baza versiyasi: %s", await db.migrate())
 
     async with make_client(config.anthropic_api_key) as client, Bot(config.telegram_token) as bot:
-        dispatcher = Dispatcher(agent=Agent(client, config.claude_model))
+        dispatcher = Dispatcher(agent=Agent(client, config.claude_model), transcriber=transcriber)
         dispatcher.include_router(
             build_router(UserMiddleware(db, config.default_tz, config.allowed_users))
         )
