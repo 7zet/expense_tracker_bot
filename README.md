@@ -27,6 +27,7 @@ make logs s=bot               # follow bot logs
 - Bot: `/start` (pick a language → personal space is created), `/spaces`, `/settings`,
   send `taksi 25k` → confirmation card → ✅ Save (↩️ Undo for 10 min), `/last`,
   `/today` `/week` `/month` (Uzbek aliases `/bugun` `/hafta` `/oy`), `/rates` (`/kurs`), `/privacy`,
+  `/budget` (`/byudjet`), `/recurring` (`/takroriy`), `/export` (`/eksport`), `/delete_me`,
   `/dashboard` (`/panel`, the Mini App — see [Mini App](#mini-app-dashboard));
   send a payment screenshot or a receipt photo (needs `GEMINI_API_KEY`); send a voice message or
   a video note (Uzbek: `make stt-models` once; English: `GROQ_API_KEY`); forward card
@@ -172,11 +173,22 @@ length, job counters and the last error.
 
 Results on the project's own recordings will be added here (`make stt-benchmark`).
 
+## Budgets, recurring records, export
+
+- **Budgets** (`/budget`): a monthly limit per space and optionally per expense category, in the
+  space's base currency (owner / admins). At 80 % and 100 % the author of the record and the
+  owner / admins get one warning per month. Progress is shown in `/month` and the Mini App.
+- **Recurring records** (`/recurring`): tap "🔁 Make recurring" on a saved record and pick a day of
+  the month or week. On the due date (09:00) the bot sends a draft to confirm — it never saves by
+  itself. The 31st means the last day of a shorter month.
+- **CSV export** (`/export`): one space and period as a UTF-8 CSV that opens in Excel; built in
+  memory, available to every member of the space.
+
 ## Mini App (dashboard)
 
 A Telegram Mini App (React + Vite + TypeScript in `webapp/`) opened from the bot's menu button or
 `/dashboard`: **Overview** (period totals, change vs the same span of the previous period, daily
-trend, budget progress once budgets exist, top places, expenses per member), **Categories**
+trend, budget progress, top places, expenses per member), **Categories**
 (donut + table, tap a row to see its records), **Records** (infinite list with category / member
 / kind / date filters; tap to change category, space or note, or delete) and **Space** (settings
 and members, read-only — management stays in the bot). A space switcher sits on top; the UI
@@ -241,7 +253,11 @@ itself at startup (`setChatMenuButton`).
   when the local models are unavailable and `GROQ_API_KEY` is set); English is transcribed by
   **Groq**. The transcript then follows the text path (fast path, else Gemini).
 - `AI_FEATURES_ENABLED=false` turns off every AI call (text LLM, photos, unknown notification
-  formats). A command to delete all of a user's data is planned.
+  formats).
+- **`/delete_me`** (two confirmations) deletes the personal space, every owned space without other
+  members, memberships, drafts, raw messages / transcripts, hints, recurring rules and the profile.
+  Records added to other people's spaces stay in the group's totals without an author. It is
+  refused while the user owns a shared space with other members.
 
 ## Exchange rates
 
