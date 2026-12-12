@@ -1,8 +1,8 @@
-import sqlite3
 
 import pytest
 
 from db import crud
+from db.database import IntegrityError
 from services import assets, clients, fields, finance, planner, projects, records
 from services.errors import InvalidInput, NotFound
 from tests.conftest import later
@@ -149,7 +149,7 @@ async def test_cannot_link_to_other_users_records(ctx, other):
 
 async def test_database_itself_blocks_cross_user_link(ctx, other):
     ids = await fill(ctx)
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(IntegrityError):
         async with ctx.db.transaction() as conn:
             await crud.insert(conn, "payments", other.user_id, {
                 "project_id": ids["project"], "amount": 1, "paid_on": "2026-12-12",

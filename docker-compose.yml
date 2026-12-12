@@ -1,18 +1,48 @@
+x-app: &app
+  build: .
+  init: true
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    # .env dagi qiymatdan ustun: konteynerlar doim shu yerdagi bazaga ulanadi
+    DATABASE_URL: postgresql://bot:${POSTGRES_PASSWORD:-bot}@postgres:5432/bot
+    BACKUP_DIR: /app/data/backups
+  volumes:
+    - data:/app/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
 services:
-  bot:
-    build: .
-    init: true
+  postgres:
+    image: pgvector/pgvector:pg17
     restart: unless-stopped
-    env_file: .env
-    environment:
-      DB_PATH: /app/data/bot.db # .env dagi qiymatdan ustun: baza doim volume ichida
+    environment: # port tashqariga ochilmaydi: bazaga faqat shu fayldagi konteynerlar ulana oladi
+      POSTGRES_USER: bot
+      POSTGRES_DB: bot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bot}
+      POSTGRES_INITDB_ARGS: --locale=C.UTF-8
     volumes:
-      - data:/app/data
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U bot -d bot
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  bot: # xabarlarga javob beradi
+    <<: *app
+
+  worker: # eslatma, brif, hisobot va kunlik zaxira nusxa: bot to'xtasa ham ishlaydi
+    <<: *app
+    command: python -m scheduler
 
 volumes:
-  data:
+  data: # zaxira nusxalar
+  pgdata: # baza

@@ -73,13 +73,13 @@ async def update_settings(
         values["brief_enabled"] = fields.flag(brief_enabled)
     if not values:
         raise InvalidInput("O'zgartirish uchun hech narsa berilmadi")
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         await queries.update_user(conn, ctx.user_id, values)
     return await get_settings(ctx)
 
 
 async def save_exchange(ctx: Ctx, user_text: str, assistant_text: str) -> None:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         await crud.insert(
             conn,
             "messages",
@@ -97,5 +97,5 @@ async def get_history(ctx: Ctx) -> list[dict]:
 
 
 async def reset_history(ctx: Ctx) -> None:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         await queries.clear_messages(conn, ctx.user_id)

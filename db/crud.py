@@ -6,7 +6,7 @@ foydalanuvchi yoki modeldan emas.
 
 from typing import Any
 
-from aiosqlite import Connection
+from db.database import Connection
 
 USER_TABLES = frozenset(
     {
@@ -23,35 +23,40 @@ def _check(table: str, columns: Any = ()) -> None:
 
 async def fetch_all(conn: Connection, sql: str, params: Any = ()) -> list[dict]:
     cursor = await conn.execute(sql, params)
-    return [dict(row) for row in await cursor.fetchall()]
+    return await cursor.fetchall()
 
 
 async def fetch_one(conn: Connection, sql: str, params: Any = ()) -> dict | None:
     cursor = await conn.execute(sql, params)
-    row = await cursor.fetchone()
-    return dict(row) if row else None
+    return await cursor.fetchone()
 
 
-async def insert(conn: Connection, table: str, user_id: int, values: dict) -> int:
+def _clean(values: dict) -> tuple:
+    """Postgres matnda NUL belgisini qabul qilmaydi."""
+    return tuple(v.replace("\x00", "") if isinstance(v, str) else v for v in values.values())
+
+
+async def insert(conn: Connection, table: str, user_id: int, values: dict) -> int | None:
     _check(table, values)
     data = {**values, "user_id": user_id}
-    cursor = await conn.execute(
-        f"INSERT INTO {table} ({', '.join(data)}) VALUES ({', '.join('?' * len(data))})",
-        tuple(data.values()),
+    row = await fetch_one(
+        conn,
+        f"INSERT INTO {table} ({', '.join(data)}) VALUES ({', '.join(['%s'] * len(data))}) RETURNING *",
+        _clean(data),
     )
-    return cursor.lastrowid
+    return row.get("id")  # pending_actions kaliti token
 
 
 async def get(conn: Connection, table: str, user_id: int, record_id: int) -> dict | None:
     _check(table)
     return await fetch_one(
-        conn, f"SELECT * FROM {table} WHERE user_id = ? AND id = ?", (user_id, record_id)
+        conn, f"SELECT * FROM {table} WHERE user_id = %s AND id = %s", (user_id, record_id)
     )
 
 
 async def list_rows(conn: Connection, table: str, user_id: int) -> list[dict]:
     _check(table)
-    return await fetch_all(conn, f"SELECT * FROM {table} WHERE user_id = ? ORDER BY id", (user_id,))
+    return await fetch_all(conn, f"SELECT * FROM {table} WHERE user_id = %s ORDER BY id", (user_id,))
 
 
 async def update(
@@ -59,8 +64,8 @@ async def update(
 ) -> bool:
     _check(table, values)
     cursor = await conn.execute(
-        f"UPDATE {table} SET {', '.join(f'{c} = ?' for c in values)} WHERE user_id = ? AND id = ?",
-        (*values.values(), user_id, record_id),
+        f"UPDATE {table} SET {', '.join(f'{c} = %s' for c in values)} WHERE user_id = %s AND id = %s",
+        (*_clean(values), user_id, record_id),
     )
     return cursor.rowcount > 0
 
@@ -68,7 +73,7 @@ async def update(
 async def delete(conn: Connection, table: str, user_id: int, record_id: int) -> bool:
     _check(table)
     cursor = await conn.execute(
-        f"DELETE FROM {table} WHERE user_id = ? AND id = ?", (user_id, record_id)
+        f"DELETE FROM {table} WHERE user_id = %s AND id = %s", (user_id, record_id)
     )
     return cursor.rowcount > 0
 
@@ -77,6 +82,6 @@ async def recent(conn: Connection, table: str, user_id: int, limit: int) -> list
     _check(table)
     return await fetch_all(
         conn,
-        f"SELECT * FROM {table} WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+        f"SELECT * FROM {table} WHERE user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s",
         (user_id, limit),
     )

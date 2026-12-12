@@ -33,29 +33,24 @@ cp .env.example .env
 | `CLAUDE_MODEL` | Claude modeli. O'zgartirish shart emas |
 | `TRANSCRIBE_MODEL` | Ovozni matnga aylantiradigan OpenAI modeli. O'zgartirish shart emas |
 | `DEFAULT_TZ` | Yangi foydalanuvchining vaqt zonasi |
-| `DB_PATH` | Baza fayli. Docker'da e'tiborga olinmaydi |
+| `OWNER_ID` | Bot egasining Telegram ID'si. `/backup` faqat unga ishlaydi |
+| `POSTGRES_PASSWORD` | Baza paroli: faqat harf va raqam. Birinchi ishga tushirishdan oldin qo'ying, keyin o'zgartirish ta'sir qilmaydi |
 
 **`ALLOWED_USERS` ni albatta to'ldiring.** Bo'sh bo'lsa, botni topgan har kim sizning hisobingizdan foydalanadi. ID'ingizni bilmasangiz, vaqtincha `ALLOWED_USERS=1` deb yozing, botni ishga tushirib, unga xabar yuboring: u ID'ingizni aytadi.
 
 ## 3. Kompyuterda ishga tushirish
 
-[Docker](https://docs.docker.com/get-started/get-docker/) bilan:
+[Docker](https://docs.docker.com/get-started/get-docker/) kerak:
 
 ```bash
-docker compose up -d --build     # ishga tushirish
-docker compose logs -f bot       # loglarni ko'rish (chiqish: Ctrl+C)
-docker compose stop              # to'xtatish
+docker compose up -d --build          # ishga tushirish
+docker compose logs -f bot worker     # loglarni ko'rish (chiqish: Ctrl+C)
+docker compose stop                   # to'xtatish
 ```
 
-Yoki Docker'siz, [uv](https://docs.astral.sh/uv/getting-started/installation/) bilan:
-
-```bash
-uv run python -m bot
-```
+Uchta konteyner ishga tushadi: `postgres` (baza), `bot` (javob beradi) va `worker` (eslatma, brif, hisobot va kunlik zaxira nusxani o'zi yuboradi).
 
 Botga Telegram'da `/start` yozing.
-
-Bu ikki usulning bazasi alohida: Docker'da `data` nomli volume, uv bilan `data/bot.db` fayli.
 
 ## 4. Serverga qo'yish
 
@@ -76,46 +71,51 @@ Eslatmalar doim kelishi uchun bot o'chmaydigan kompyuterda turishi kerak. Ubuntu
    cd videograf-bot
    chmod 600 .env
    docker compose up -d --build
-   docker compose logs -f bot
+   docker compose logs -f bot worker
    ```
 
-Server qayta yonsa, bot o'zi ishga tushadi. Kodni yangilash uchun 2-qadam va `docker compose up -d --build` ni takrorlang, ma'lumotlar saqlanib qoladi.
+Server qayta yonsa, bot o'zi ishga tushadi. Kodni yangilash uchun 2-qadam va `docker compose up -d --build` ni takrorlang. Ma'lumotlar saqlanib qoladi, baza tuzilishi o'zgarsa, oldin avtomatik nusxa olinadi.
 
 ## 5. Zaxira nusxa
 
-Barcha ma'lumot bitta bazada. Nusxa olish (bot ishlab turganda ham mumkin):
+`worker` har kuni bir marta nusxa oladi, oxirgi 14 tasi saqlanadi. Qo'lda olish:
+
+- Telegram'da `/backup` yozing (faqat `OWNER_ID` uchun), nusxa fayl bo'lib keladi. Yoki:
+- ```bash
+  docker compose exec bot python -m scripts.backup
+  docker compose cp bot:/app/data/backups ./backups     # o'zingizga ko'chirib olish
+  ```
+
+Server buzilsa, ichidagi nusxalar ham yo'qoladi, shuning uchun ularni vaqti-vaqti bilan boshqa joyga ko'chiring. Nusxada barcha mijoz va pul yozuvlari bor, uni hech kimga bermang.
+
+Nusxadan tiklash yoki ma'lumotni boshqa kompyuterdan ko'chirish (`nusxa.dump` o'rniga fayl nomini yozing):
 
 ```bash
-docker compose exec bot python -m scripts.backup
-docker compose cp bot:/app/data/backups ./backups     # o'zingizga ko'chirib olish
+docker compose stop bot worker
+docker compose run --rm -v "$PWD:/nusxa:ro" bot python -m scripts.backup restore /nusxa/nusxa.dump
+docker compose up -d
 ```
 
-Oxirgi 14 ta nusxa saqlanadi. Server buzilsa, ichidagi nusxalar ham yo'qoladi, shuning uchun ularni vaqti-vaqti bilan boshqa joyga ko'chiring.
-
-Serverda har kecha soat 3 da avtomatik olish uchun `crontab -e` ga qo'shing:
-
-```
-0 3 * * * cd ~/videograf-bot && docker compose exec -T bot python -m scripts.backup
-```
-
-Nusxadan tiklash yoki ma'lumotni boshqa kompyuterdan ko'chirish (`nusxa.db` o'rniga fayl nomini yozing):
-
-```bash
-docker compose stop bot
-docker compose cp ./nusxa.db bot:/app/data/nusxa.db
-docker compose run --rm bot python -m scripts.backup restore data/nusxa.db
-docker compose start bot
-```
-
-Tiklashdan oldingi holatning nusxasi ham `backups` ichida qoladi.
+Tiklashdan oldingi holatning nusxasi ham `backups` ichida qoladi. Fayl buzuq bo'lsa, hozirgi ma'lumotga tegilmaydi.
 
 **`docker compose down -v` ni ishlatmang:** `-v` barcha ma'lumotni va ichidagi nusxalarni o'chiradi.
 
-Docker'siz: `uv run python -m scripts.backup` va `uv run python -m scripts.backup restore FAYL`.
+### Eski (SQLite) versiyadan o'tish
+
+Bir marta bajariladi. Eski baza `data/bot.db` faqat o'qiladi va joyida qoladi.
+
+```bash
+docker compose stop
+docker compose build
+docker compose run --rm bot python -m scripts.import_sqlite data/bot.db
+docker compose up -d
+```
+
+Yozuvlar soni, summalar va har bir maydon eski baza bilan solishtiriladi. Farq chiqsa, hech narsa yozilmaydi.
 
 ## 6. Muammo bo'lsa
 
-Avval loglarga qarang: `docker compose logs --tail 50 bot`
+Avval loglarga qarang: `docker compose logs --tail 50 bot worker`
 
 | Belgi | Sabab va yechim |
 |---|---|
@@ -125,6 +125,8 @@ Avval loglarga qarang: `docker compose logs --tail 50 bot`
 | "Bu shaxsiy bot" | ID'ingizni `ALLOWED_USERS` ga qo'shing |
 | "Claude API kaliti ishlamayapti" | `ANTHROPIC_API_KEY` ni tekshiring |
 | "AI xizmatida vaqtinchalik xato" qayta-qayta chiqsa | Aniq sabab logda. Hisobda pul tugagan bo'lishi ham mumkin |
+| Bot javob beradi, lekin eslatmalar kelmaydi | `docker compose ps`: `worker` ishlab turganini tekshiring |
+| `password authentication failed` | `POSTGRES_PASSWORD` birinchi ishga tushirishdan keyin o'zgartirilgan. Eski qiymatni qaytaring |
 | "Ovozli xabarlar hali sozlanmagan" | `OPENAI_API_KEY` ni kiriting |
 
 `.env` o'zgargandan keyin `docker compose up -d` ni qayta bering.
@@ -137,17 +139,19 @@ Mijozlar va pul haqidagi yozuvlar sizning bazangizda turadi. Lekin har bir xabar
 
 ```bash
 uv sync
-uv run pytest
+uv run pytest     # Docker kerak: testlar o'ziga vaqtinchalik Postgres ochadi
 ```
+
+Docker'siz ishga tushirish: `DATABASE_URL` ni `pgvector` o'rnatilgan PostgreSQL 17 ga yo'naltiring, keyin `uv run python -m bot` va `uv run python -m scheduler`. Testlarga tayyor baza berish: `TEST_DATABASE_URL` (superuser).
 
 | Papka | Vazifasi |
 |---|---|
 | `services/` | Biznes logika. Telegram va Claude'ga bog'liq emas |
-| `db/` | Barcha SQL va migratsiyalar. Yangi migratsiya: `db/migrations/002_nomi.sql` |
+| `db/` | Barcha SQL va migratsiyalar. Yangi migratsiya: `uv run alembic revision -m nomi`, uni bot yonganda o'zi qo'llaydi |
 | `agent/` | Prompt, agent sikli, tool'lar, ovozni matnga aylantirish |
 | `bot/` | Telegram handlerlari va matnlar |
-| `scheduler/` | Avtomatik xabarlar |
+| `scheduler/` | Avtomatik xabarlar (`worker`). Navbat: `jobs` jadvali |
 | `reports/` | Grafik va Excel |
-| `scripts/` | Zaxira nusxa |
+| `scripts/` | Zaxira nusxa va eski bazadan ko'chirish |
 
 Ovoz uchun boshqa provayderga o'tish: `agent/speech.py` da `Transcriber` ga mos klass yozib, `make_transcriber()` da tanlang.

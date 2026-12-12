@@ -1,12 +1,14 @@
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS build
+FROM ghcr.io/astral-sh/uv:python3.12-trixie-slim AS build
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-trixie
 WORKDIR /app
-ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 DB_PATH=/app/data/bot.db MPLCONFIGDIR=/tmp/matplotlib
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 BACKUP_DIR=/app/data/backups MPLCONFIGDIR=/tmp/matplotlib
+# pg_dump versiyasi docker-compose.yml dagi Postgres'nikidan eski bo'lmasligi kerak (ikkalasi 17)
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 1000 --create-home bot && mkdir data && chown bot:bot data
 COPY --from=build /app/.venv .venv
 COPY config.py ./

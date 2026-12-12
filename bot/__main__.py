@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sys
+from datetime import datetime
 
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramUnauthorizedError
@@ -12,9 +13,9 @@ from agent.loop import Agent, make_client
 from agent.speech import make_transcriber
 from bot.handlers import COMMANDS, build_router
 from bot.middleware import UserMiddleware
-from config import load_config
+from config import load_config, setup_logging
 from db.database import Database
-from scheduler.notifier import Notifier, start_scheduler
+from db.migrate import migrate
 
 log = logging.getLogger("bot")
 
@@ -38,11 +39,17 @@ async def main() -> None:
     if transcriber is None:
         log.warning("OPENAI_API_KEY yo'q yoki noto'g'ri: ovozli xabarlar ishlamaydi, matn va rasm ishlaydi")
 
-    db = Database(config.db_path)
-    log.info("baza versiyasi: %s", await db.migrate())
+    version = await asyncio.to_thread(migrate, config.database_url, config.backup_dir, datetime.now())
+    log.info("baza versiyasi: %s", version)
 
-    async with make_client(config.anthropic_api_key) as client, Bot(config.telegram_token) as bot:
-        dispatcher = Dispatcher(agent=Agent(client, config.claude_model), transcriber=transcriber)
+    async with (
+        Database(config.database_url) as db,
+        make_client(config.anthropic_api_key) as client,
+        Bot(config.telegram_token) as bot,
+    ):
+        dispatcher = Dispatcher(
+            agent=Agent(client, config.claude_model), transcriber=transcriber, config=config
+        )
         dispatcher.include_router(
             build_router(UserMiddleware(db, config.default_tz, config.allowed_users))
         )
@@ -50,15 +57,10 @@ async def main() -> None:
             await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS.items()])
         except TelegramUnauthorizedError:
             sys.exit("TELEGRAM_TOKEN noto'g'ri. @BotFather bergan tokenni .env faylga qayta kiriting")
-        scheduler = start_scheduler(Notifier(db, bot, config.allowed_users))
-        try:
-            await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
-        finally:
-            scheduler.shutdown(wait=False)
+        # Avtomatik xabarlarni alohida jarayon yuboradi: python -m scheduler
+        await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    for noisy in ("httpx", "httpx2", "aiogram.event", "apscheduler"):
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+    setup_logging()
     asyncio.run(main())

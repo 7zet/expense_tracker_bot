@@ -1,8 +1,7 @@
 """Mijozlar."""
 
-from aiosqlite import Connection
-
 from db import crud, queries
+from db.database import Connection
 from services import fields, records
 from services.context import Ctx
 from services.errors import Ambiguous
@@ -53,7 +52,7 @@ async def add_client(
     force_new: bool = False,
 ) -> dict:
     """Natijadagi created=False: bunday mijoz oldindan bor edi."""
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         client, created = await resolve(
             conn, ctx, name, phone=phone, notes=notes, force_new=force_new
         )

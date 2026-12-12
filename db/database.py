@@ -1,62 +1,47 @@
-"""Ulanish, tranzaksiya va migratsiyalar."""
+"""Ulanishlar va tranzaksiyalar (PostgreSQL)."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
+from typing import Any, Self
 
-import aiosqlite
+from psycopg import AsyncConnection
+from psycopg.errors import IntegrityError
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
-MIGRATIONS = Path(__file__).parent / "migrations"
+__all__ = ["Connection", "Database", "IntegrityError"]
+
+type Connection = AsyncConnection[dict[str, Any]]
 
 
 class Database:
-    """Har bir ish birligi o'z ulanishini ochadi, shunda parallel
+    """Har bir ish birligi puldan o'z ulanishini oladi, shunda parallel
     foydalanuvchilarning tranzaksiyalari bir-biriga aralashmaydi."""
 
-    def __init__(self, path: str | Path):
-        self.path = Path(path)
+    def __init__(self, url: str):
+        self.url = url
+        self._pool = AsyncConnectionPool(
+            url,
+            min_size=1,
+            max_size=10,
+            open=False,
+            check=AsyncConnectionPool.check_connection,  # Postgres qayta yonsa, uzilgan ulanish berilmaydi
+            kwargs={"autocommit": True, "row_factory": dict_row},
+        )
+
+    async def __aenter__(self) -> Self:
+        await self._pool.open(wait=True)
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self._pool.close()
 
     @asynccontextmanager
-    async def read(self) -> AsyncIterator[aiosqlite.Connection]:
-        async with aiosqlite.connect(self.path, isolation_level=None) as conn:
-            conn.row_factory = aiosqlite.Row
-            await conn.execute("PRAGMA foreign_keys = ON")
-            await conn.execute("PRAGMA busy_timeout = 5000")
+    async def read(self) -> AsyncIterator[Connection]:
+        async with self._pool.connection() as conn:
             yield conn
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncIterator[aiosqlite.Connection]:
-        async with self.read() as conn:
-            await conn.execute("BEGIN IMMEDIATE")
-            try:
-                yield conn
-            except BaseException:
-                await conn.rollback()
-                raise
-            await conn.commit()
-
-    async def migrate(self) -> int:
-        """Yangi migratsiyalarni qo'llaydi, yakuniy versiyani qaytaradi."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        async with self.read() as conn:
-            await conn.execute("PRAGMA journal_mode = WAL")
-            await conn.execute(
-                "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)"
-            )
-            cursor = await conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_version")
-            current = (await cursor.fetchone())[0]
-            for file in sorted(MIGRATIONS.glob("*.sql")):
-                version = int(file.name.split("_")[0])
-                if version <= current:
-                    continue
-                try:
-                    await conn.executescript(
-                        f"BEGIN;\n{file.read_text(encoding='utf-8')}\n"
-                        f"INSERT INTO schema_version VALUES ({version});\nCOMMIT;"
-                    )
-                except BaseException:
-                    if conn.in_transaction:
-                        await conn.rollback()
-                    raise
-                current = version
-            return current
+    async def transaction(self) -> AsyncIterator[Connection]:
+        async with self._pool.connection() as conn, conn.transaction():
+            yield conn

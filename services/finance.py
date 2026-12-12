@@ -41,7 +41,7 @@ async def add_payment(
     notes: str | None = None,
 ) -> dict:
     """overpaid: narxdan ortiq to'langan summa (xato yozilgan bo'lishi mumkin)."""
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         payment = await records.insert(
             conn,
             ctx,

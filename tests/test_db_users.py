@@ -1,26 +1,22 @@
 import asyncio
-import sqlite3
 from datetime import UTC, datetime
 
 import pytest
 
 from db import crud
-from services import finance, users
+from services import clients, finance, users
 from services.errors import InvalidInput
 
 
-async def test_migrate_is_repeatable(db):
-    assert await db.migrate() == await db.migrate() == 1
+async def test_same_user_writes_one_after_another(ctx, other):
+    """Ikki jarayon bir vaqtda "Aziz" desa, bitta mijoz yaratiladi."""
+    found = await asyncio.gather(*(clients.add_client(c, "Aziz") for c in (ctx, ctx, ctx, other)))
+    assert sorted(f["created"] for f in found) == [False, False, True, True]
 
 
-async def test_failed_migration_leaves_nothing(db, tmp_path, monkeypatch):
-    (tmp_path / "002_bad.sql").write_text("CREATE TABLE half (id INTEGER); SELECT nonsense;")
-    monkeypatch.setattr("db.database.MIGRATIONS", tmp_path)
-    with pytest.raises(sqlite3.OperationalError):
-        await db.migrate()
-    async with db.read() as conn:
-        assert await crud.fetch_one(conn, "SELECT 1 FROM sqlite_master WHERE name = 'half'") is None
-        assert await crud.fetch_one(conn, "SELECT MAX(version) AS v FROM schema_version") == {"v": 1}
+async def test_nul_character_is_dropped(ctx):
+    await users.save_exchange(ctx, "a\x00b", "c")
+    assert (await users.get_history(ctx))[0]["user"] == "ab"
 
 
 async def test_transaction_rolls_back(ctx):

@@ -21,7 +21,7 @@ async def was_sent(ctx: Ctx, key: str, *, cooldown: timedelta | None = None) -> 
 
 
 async def mark_sent(ctx: Ctx, *keys: str) -> None:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         for key in keys:
             await queries.save_notification(conn, ctx.user_id, key, ctx.stamp)
 

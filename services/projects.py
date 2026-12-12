@@ -2,9 +2,8 @@
 
 from datetime import date, timedelta
 
-from aiosqlite import Connection
-
 from db import crud, queries
+from db.database import Connection
 from services import clients, fields, records
 from services.context import Ctx
 from services.errors import InvalidInput, NotFound
@@ -51,7 +50,7 @@ async def create_project(
     Natijadagi conflicts: shu kungi boshqa s'yomkalar (loyiha baribir saqlanadi)."""
     if (client_id is None) == (client_name is None):
         raise InvalidInput("client_id yoki client_name dan bittasi kerak")
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         if client_id is not None:
             client, created = await records.require(conn, ctx, "client", client_id), False
         else:
@@ -121,7 +120,7 @@ async def set_project_status(
     """changed_on: "kecha topshirdim" kabi holatlar uchun, default bugun."""
     status = fields.one_of(fields.PROJECT_STATUSES)(status, ctx)
     changed = fields.past_day(changed_on or ctx.today, ctx)
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         project = await load(conn, ctx, project_id)
         if project["status"] != status:
             await crud.update(conn, "projects", ctx.user_id, project_id, {"status": status})

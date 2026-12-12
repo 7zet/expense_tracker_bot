@@ -1,14 +1,19 @@
-"""Bot o'zi yuboradigan xabarlar. Har daqiqada tick() chaqiriladi va har bir
-foydalanuvchi uchun uning mahalliy vaqtida nima yuborish kerakligini hal qiladi.
+"""Bot o'zi yuboradigan xabarlar. Har daqiqada tick() ikki ish qiladi: har bir foydalanuvchining
+mahalliy vaqtiga qarab kerakli ishlarni navbatga qo'yadi, keyin vaqti kelgan ishlarni bajaradi.
 
-Xabar yuborilgandan KEYIN belgilanadi: aloqa uzilsa, keyingi daqiqada qayta uriniladi."""
+Navbat bazada (services/jobs.py): restartda yo'qolmaydi, aloqa uzilsa qayta uriniladi."""
 
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, time, timedelta
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from agent.types import Attachment
@@ -16,7 +21,7 @@ from bot import render
 from bot.sending import send_attachment, send_text
 from db.database import Database
 from reports.build import report_chart
-from services import assets, notifications, overview, planner, users
+from services import assets, jobs, notifications, overview, planner, users
 from services.context import Ctx
 
 log = logging.getLogger(__name__)
@@ -28,122 +33,163 @@ PERMANENT = (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound)
 
 
 class Notifier:
-    def __init__(self, db: Database, bot: Bot, allowed: frozenset[int] = frozenset()):
+    def __init__(
+        self,
+        db: Database,
+        bot: Bot,
+        allowed: frozenset[int] = frozenset(),
+        *,
+        system: dict[str, Callable[[datetime], Awaitable[None]]] | None = None,
+    ):
+        """system: foydalanuvchisiz kunlik ishlar (masalan zaxira nusxa), nomi bo'yicha."""
         self._db = db
         self._bot = bot
         self._allowed = allowed
+        self._system = system or {}
 
     async def tick(self, now: datetime) -> None:
-        for ctx, settings in await users.all_contexts(self._db, now):
-            if self._allowed and ctx.user_id not in self._allowed:
-                continue
-            for job in (self._reminders, self._brief, self._weekly, self._monthly, self._alerts, self._checklist):
-                try:
-                    await job(ctx, settings)
-                except Exception:
-                    # Bitta xabar yoki foydalanuvchidagi xato qolganlarini to'xtatmasin
-                    log.exception("avtomatik xabar xatosi user=%s job=%s", ctx.user_id, job.__name__)
+        people = {
+            ctx.user_id: (ctx, settings)
+            for ctx, settings in await users.all_contexts(self._db, now)
+            if not self._allowed or ctx.user_id in self._allowed
+        }
+        for ctx, settings in people.values():
+            try:
+                await self._plan(ctx, settings)
+            except Exception:
+                # Bitta foydalanuvchidagi xato qolganlarini to'xtatmasin
+                log.exception("rejalash xatosi user=%s", ctx.user_id)
+        for kind in self._system:
+            day = now.astimezone(UTC).date()
+            await jobs.enqueue(
+                self._db, user_id=None, kind=kind, key=f"{kind}:{day}", now=now,
+                run_at=datetime.combine(day, time(), UTC),
+            )
+        await jobs.clean(self._db, now)
+        while job := await jobs.claim(self._db, now):
+            await self._run(job, people, now)
 
-    # --- yordamchilar ---
+    # --- navbatga qo'yish ---
 
-    def _due(self, ctx: Ctx, settings: dict, at: time, hours: int) -> bool:
-        """Vaqti keldimi. Bot o'chib turgan bo'lsa, hours soatgacha kechikib ham yuboriladi.
-        Shu vaqtdan keyin ro'yxatdan o'tgan odamga o'sha kungi xabar bormaydi."""
-        planned = datetime.combine(ctx.today, at, ctx.tz)
-        created = datetime.fromisoformat(settings["created_at"])
-        return created <= planned <= ctx.now < planned + timedelta(hours=hours)
-
-    async def _once(
-        self, ctx: Ctx, key: str, build: Callable[[], Awaitable[str | None]]
-    ) -> bool:
-        """Xabarni bir marta yuboradi. build None qaytarsa, yuboradigan narsa yo'q."""
-        if await notifications.was_sent(ctx, key):
-            return False
-        text = await build()
-        sent = text is not None and await self._send(ctx, text)
-        await notifications.mark_sent(ctx, key)
-        return sent
-
-    async def _send(self, ctx: Ctx, text: str) -> bool:
-        """False: yetkazib bo'lmaydi. Vaqtinchalik xatoda exception chiqadi va qayta uriniladi."""
-        try:
-            await send_text(self._bot, ctx.user_id, text)
-        except PERMANENT as error:
-            log.warning("xabar yetkazilmadi user=%s: %s", ctx.user_id, type(error).__name__)
-            return False
-        log.info("avtomatik xabar yuborildi user=%s", ctx.user_id)
-        # "Uni ertaga yana eslat" desa, agent nima haqidaligini bilsin
-        await users.save_exchange(ctx, AUTO, text)
-        return True
-
-    # --- xabarlar ---
-
-    async def _reminders(self, ctx: Ctx, settings: dict) -> None:
+    async def _plan(self, ctx: Ctx, settings: dict) -> None:
         for reminder in await planner.get_user_due_reminders(ctx):
-            await self._send(ctx, render.reminder(reminder))
+            # Vaqt kalitga kiradi: eslatma ko'chirilsa, yangidan ishlaydi
+            await jobs.enqueue(
+                self._db, user_id=ctx.user_id, kind="reminder", now=ctx.now, run_at=ctx.now,
+                key=f"reminder:{reminder['id']}:{reminder['remind_at']}", payload={"id": reminder["id"]},
+            )
+        if settings["brief_enabled"]:
+            await self._daily(ctx, settings, "brief", time.fromisoformat(settings["brief_time"]), 3)
+        if ctx.today.weekday() == 0:
+            await self._daily(ctx, settings, "weekly", WEEKLY_AT, 12)
+        if ctx.today.day == 1:
+            await self._daily(ctx, settings, "monthly", MONTHLY_AT, 12)
+            await self._daily(ctx, settings, "monthly_chart", MONTHLY_AT, 12)
+        await self._daily(ctx, settings, "alerts", ALERTS_AT, 8)
+        # S'yomka bo'lmasa navbatga qo'yilmaydi: u kechqurun qo'shilsa ham checklist boradi
+        tomorrow = ctx.today + timedelta(days=1)
+        if self._window(ctx, settings, CHECKLIST_AT, 4) and (await assets.get_shoot_checklist(ctx))["shoots"]:
+            await self._daily(ctx, settings, "checklist", CHECKLIST_AT, 4, day=tomorrow)
+
+    def _window(self, ctx: Ctx, settings: dict, at: time, hours: int) -> tuple[datetime, datetime] | None:
+        """Vaqti kelgan bo'lsa (boshi, oxiri). Bot o'chib turgan bo'lsa, hours soatgacha kechikib ham
+        yuboriladi, lekin yarim tundan o'tmaydi: matn bugungi kun haqida.
+        Shu vaqtdan keyin ro'yxatdan o'tgan odamga o'sha kungi xabar bormaydi."""
+        start = datetime.combine(ctx.today, at, ctx.tz)
+        midnight = datetime.combine(ctx.today + timedelta(days=1), time(), ctx.tz)
+        end = min(start + timedelta(hours=hours), midnight)
+        created = datetime.fromisoformat(settings["created_at"])
+        return (start, end) if created <= start <= ctx.now < end else None
+
+    async def _daily(
+        self, ctx: Ctx, settings: dict, kind: str, at: time, hours: int, *, day: object = None
+    ) -> None:
+        if window := self._window(ctx, settings, at, hours):
+            await jobs.enqueue(
+                self._db, user_id=ctx.user_id, kind=kind, key=f"{kind}:{day or ctx.today}",
+                now=ctx.now, run_at=window[0], expires_at=window[1],
+            )
+
+    # --- bajarish ---
+
+    async def _run(self, job: dict, people: dict[int, tuple[Ctx, dict]], now: datetime) -> None:
+        name = f"{job['kind']} #{job['id']} user={job['user_id']}"
+        try:
+            if job["user_id"] is None:
+                if job["kind"] in self._system:
+                    await self._system[job["kind"]](now)
+            elif job["user_id"] not in people:
+                return await jobs.finish(self._db, job, now, status="cancelled", error="ruxsat olib tashlangan")
+            else:
+                await getattr(self, f"_{job['kind']}")(*people[job["user_id"]], job["payload"])
+        except PERMANENT as error:
+            log.warning("xabar yetkazilmadi %s: %s", name, type(error).__name__)
+            await jobs.finish(self._db, job, now, status="failed", error=_describe(error))
+        except Exception as error:
+            delay = timedelta(seconds=error.retry_after) if isinstance(error, TelegramRetryAfter) else None
+            again = await jobs.retry(self._db, job, now, _describe(error), delay=delay)
+            log.exception("ish xatosi %s urinish=%s %s", name, job["attempts"],
+                          "qayta uriniladi" if again else "urinishlar tugadi")
+        else:
+            await jobs.finish(self._db, job, now)
+            log.info("ish bajarildi %s", name)
+
+    async def _send(self, ctx: Ctx, text: str) -> None:
+        await send_text(self._bot, ctx.user_id, text)
+        try:
+            # "Uni ertaga yana eslat" desa, agent nima haqidaligini bilsin
+            await users.save_exchange(ctx, AUTO, text)
+        except Exception:
+            # Xabar yetib bordi: tarixga yozilmagani uni takror yuborishga sabab bo'lmaydi
+            log.exception("tarixga yozilmadi user=%s", ctx.user_id)
+
+    async def _reminder(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        # Navbatda turganda bekor qilingan yoki ko'chirilgan bo'lishi mumkin
+        found = [r for r in await planner.get_user_due_reminders(ctx) if r["id"] == payload["id"]]
+        for reminder in found:
+            try:
+                await self._send(ctx, render.reminder(reminder))
+            except PERMANENT:
+                await planner.mark_reminder_sent(ctx, reminder["id"])
+                raise
             await planner.mark_reminder_sent(ctx, reminder["id"])
 
-    async def _brief(self, ctx: Ctx, settings: dict) -> None:
-        if not settings["brief_enabled"] or not self._due(ctx, settings, time.fromisoformat(settings["brief_time"]), 3):
-            return
+    async def _brief(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        data = await overview.get_day_overview(ctx)
+        await self._send(ctx, render.brief(data, settings["name"], settings["brief_time"]))
 
-        async def build() -> str:
-            return render.brief(await overview.get_day_overview(ctx), settings["name"], settings["brief_time"])
+    async def _weekly(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        data = await overview.get_last_week_report(ctx)
+        if not _empty(data["current"]):
+            await self._send(ctx, render.summary(data["current"], data["previous"], title="Haftalik hisobot"))
 
-        await self._once(ctx, f"brief:{ctx.today}", build)
-
-    async def _weekly(self, ctx: Ctx, settings: dict) -> None:
-        if ctx.today.weekday() != 0 or not self._due(ctx, settings, WEEKLY_AT, 12):
-            return
-
-        async def build() -> str | None:
-            data = await overview.get_last_week_report(ctx)
-            return None if _empty(data["current"]) else render.summary(
-                data["current"], data["previous"], title="Haftalik hisobot")
-
-        await self._once(ctx, f"weekly:{ctx.today}", build)
-
-    async def _monthly(self, ctx: Ctx, settings: dict) -> None:
-        if ctx.today.day != 1 or not self._due(ctx, settings, MONTHLY_AT, 12):
-            return
+    async def _monthly(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await overview.get_last_month_report(ctx)
-        current = data["current"]
+        if not _empty(data["current"]):
+            await self._send(ctx, render.summary(data["current"], data["previous"], title="Oylik hisobot"))
 
-        async def build() -> str | None:
-            return None if _empty(current) else render.summary(current, data["previous"], title="Oylik hisobot")
+    async def _monthly_chart(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        """Alohida ish: grafikdagi xato hisobot matnini takror yuborishga sabab bo'lmaydi."""
+        current = (await overview.get_last_month_report(ctx))["current"]
+        if image := await report_chart(ctx, current["start"], current["end"]):
+            name = f"hisobot_{current['start']}_{current['end']}.png"
+            await send_attachment(self._bot, ctx.user_id, Attachment(name, image))
 
-        if await self._once(ctx, f"monthly:{ctx.today}", build):
-            # Matn yetib bordi: grafikdagi xato uni takror yuborishga sabab bo'lmaydi
-            image = await report_chart(ctx, current["start"], current["end"])
-            if image:
-                name = f"hisobot_{current['start']}_{current['end']}.png"
-                await send_attachment(self._bot, ctx.user_id, Attachment(name, image))
-
-    async def _alerts(self, ctx: Ctx, settings: dict) -> None:
+    async def _alerts(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         """Brif yoqilgan bo'lsa, deadline, ijara va fayllar har kuni brifda bor: bu yerda faqat qarz."""
-        if not self._due(ctx, settings, ALERTS_AT, 8):
-            return
-        keys: list[str] = []
+        data = await notifications.get_alerts(ctx, only_debts=settings["brief_enabled"])
+        if data["keys"]:
+            await self._send(ctx, render.alerts(data))
+            await notifications.mark_sent(ctx, *data["keys"])
 
-        async def build() -> str | None:
-            data = await notifications.get_alerts(ctx, only_debts=settings["brief_enabled"])
-            keys.extend(data["keys"])
-            return render.alerts(data) if keys else None
-
-        if await self._once(ctx, f"alerts:{ctx.today}", build):
-            await notifications.mark_sent(ctx, *keys)
-
-    async def _checklist(self, ctx: Ctx, settings: dict) -> None:
-        if not self._due(ctx, settings, CHECKLIST_AT, 4):
-            return
+    async def _checklist(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await assets.get_shoot_checklist(ctx)
-        if not data["shoots"]:
-            return  # belgilanmaydi: s'yomka kechqurun qo'shilsa ham checklist boradi
+        if data["shoots"]:
+            await self._send(ctx, render.checklist(data))
 
-        async def build() -> str:
-            return render.checklist(data)
 
-        await self._once(ctx, f"checklist:{data['date']}", build)
+def _describe(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}"[:500]
 
 
 def _empty(summary: dict) -> bool:

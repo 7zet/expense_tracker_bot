@@ -1,7 +1,9 @@
 """Telegram handlerlari. Buyruqlar agentsiz, to'g'ridan-to'g'ri servislardan javob beradi."""
 
+import asyncio
 import logging
 from contextlib import suppress
+from datetime import datetime
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -14,11 +16,15 @@ from agent.types import Attachment
 from bot import media, render
 from bot.middleware import UserMiddleware
 from bot.sending import CONFIRM, REJECT, send_attachment, send_reply, send_text
+from config import Config
+from db.backup import backup
 from reports.build import excel_file, report_chart
 from services import assets, finance, overview, users
 from services.context import Ctx
 
 log = logging.getLogger(__name__)
+
+SEND_LIMIT = 49 * 1024 * 1024  # Telegram botlar 50 MB gacha fayl yubora oladi
 
 COMMANDS = {
     "bugun": "Bugungi ishlar",
@@ -85,6 +91,21 @@ async def reset(message: Message, ctx: Ctx) -> None:
     await message.answer("Suhbat xotirasi tozalandi. Yozuvlaringiz joyida turibdi.")
 
 
+async def backup_now(message: Message, bot: Bot, ctx: Ctx, config: Config) -> None:
+    """Nusxada hamma foydalanuvchining ma'lumoti bor, shuning uchun faqat bot egasiga beriladi."""
+    if ctx.user_id != config.owner_id:
+        await message.answer("Zaxira nusxani faqat bot egasi olishi mumkin (.env dagi OWNER_ID).")
+        return
+    async with ChatActionSender.upload_document(chat_id=message.chat.id, bot=bot):
+        file = await asyncio.to_thread(backup, config.database_url, config.backup_dir, datetime.now())
+    size = file.stat().st_size
+    if size > SEND_LIMIT:
+        await message.answer(f"Nusxa olindi: {file.name}. Telegram orqali yuborish uchun katta, serverdan oling.")
+        return
+    await send_attachment(bot, message.chat.id, Attachment(file.name, file.read_bytes()))
+    await message.answer("Zaxira nusxa tayyor. Ichida barcha ma'lumot bor, uni hech kimga yubormang.")
+
+
 async def unknown_command(message: Message) -> None:
     await message.answer("Bunday buyruq yo'q. Ro'yxat: /yordam")
 
@@ -142,6 +163,7 @@ def build_router(middleware: UserMiddleware) -> Router:
     for name, handler in (
         ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("excel", excel), ("texnika", equipment),
         ("sozlamalar", settings), ("yordam", help_), ("reset", reset),
+        ("backup", backup_now),
     ):
         router.message.register(handler, Command(name))
     router.message.register(help_, Command("help"))

@@ -52,11 +52,11 @@ class FakeTelegram(BaseSession):
 
 
 class Stand:
-    def __init__(self, db, *script, allowed=frozenset(), agent=None, transcriber=None):
+    def __init__(self, db, *script, allowed=frozenset(), agent=None, transcriber=None, config=None):
         self.telegram = FakeTelegram()
         self.bot = Bot("1:test", session=self.telegram)
         self.agent, self.claude = make_agent(*script)
-        self.dispatcher = Dispatcher(agent=agent or self.agent, transcriber=transcriber)
+        self.dispatcher = Dispatcher(agent=agent or self.agent, transcriber=transcriber, config=config)
         self.dispatcher.include_router(
             build_router(UserMiddleware(db, "Asia/Tashkent", allowed, clock=lambda: NOW))
         )

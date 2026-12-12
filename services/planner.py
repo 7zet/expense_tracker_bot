@@ -15,7 +15,7 @@ from services.text import human_date, matches, money, name_key
 async def save_template(ctx: Ctx, name: str, body: str) -> dict:
     """Shu nomli shablon bo'lsa matnini yangilaydi (created=False)."""
     data = fields.clean(ctx, "template", {"name": name, "body": body})
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         old = await queries.get_template(conn, ctx.user_id, name_key(data["name"]))
         if old is None:
             return {**await records.insert(conn, ctx, "template", data), "created": True}
@@ -76,7 +76,7 @@ async def add_task(
 
 
 async def complete_task(ctx: Ctx, task_id: int, *, done: bool = True) -> dict:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         task = await records.require(conn, ctx, "task", task_id)
         if bool(task["done_at"]) != done:
             await crud.update(
@@ -120,7 +120,7 @@ async def list_reminders(ctx: Ctx) -> list[dict]:
 
 
 async def cancel_reminder(ctx: Ctx, reminder_id: int) -> dict:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         row = await records.require(conn, ctx, "reminder", reminder_id)
         if row["sent_at"]:
             raise NotFound(f"Eslatma #{reminder_id} allaqachon yuborilgan")
@@ -139,5 +139,5 @@ async def get_user_due_reminders(ctx: Ctx) -> list[dict]:
 
 
 async def mark_reminder_sent(ctx: Ctx, reminder_id: int) -> None:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         await crud.update(conn, "reminders", ctx.user_id, reminder_id, {"sent_at": ctx.stamp})

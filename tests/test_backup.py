@@ -1,53 +1,86 @@
+import shutil
 from datetime import timedelta
-from pathlib import Path
+from types import SimpleNamespace
 
+import psycopg
 import pytest
 
+from db.backup import KEEP, backup, restore
 from db.database import Database
-from scripts.backup import KEEP, backup, restore
+from db.migrate import migrate
 from services import finance
 from services.users import open_context
 from tests.conftest import NOW
+from tests.test_bot import Stand
+
+pytestmark = pytest.mark.skipif(not shutil.which("pg_dump"), reason="pg_dump o'rnatilmagan")
 
 
-async def test_backup_taken_while_db_is_open_can_be_restored(ctx):
-    async with ctx.db.read() as open_connection:
-        await open_connection.execute("SELECT * FROM users")
-        await finance.add_expense(ctx, 45_000, "transport")
-        copy = backup(ctx.db.path, NOW)
-    assert [f.name for f in copy.parent.iterdir()] == ["bot_2026-12-12_15-00-00.db"]
-    restored = await open_context(Database(copy), 1, NOW)
-    assert (await finance.get_summary(restored, ctx.today, ctx.today))["expense"] == 45_000
+@pytest.fixture
+def url(empty_url, tmp_path):
+    migrate(empty_url, tmp_path, NOW)
+    return empty_url
 
 
-async def test_only_recent_backups_are_kept(ctx):
-    for day in range(KEEP + 3):
-        last = backup(ctx.db.path, NOW + timedelta(days=day))
-    files = sorted(last.parent.iterdir())
-    assert len(files) == KEEP and files[-1] == last
+async def spend(url, amount=0) -> int:
+    """Harajat qo'shadi va jami harajatni qaytaradi."""
+    async with Database(url) as db:
+        ctx = await open_context(db, 1, NOW)
+        if amount:
+            await finance.add_expense(ctx, amount, "ovqat")
+        return (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"]
 
 
-def test_missing_database():
-    with pytest.raises(FileNotFoundError):
-        backup(Path("/yoq/bot.db"), NOW)
+async def test_restore_returns_old_state_and_keeps_a_safety_copy(url, tmp_path):
+    await spend(url, 1000)
+    copy = backup(url, tmp_path, NOW)
+    await spend(url, 500)
+    safety = restore(url, tmp_path, copy, NOW + timedelta(minutes=1))
+    assert await spend(url) == 1000
+    restore(url, tmp_path, safety, NOW + timedelta(minutes=2))
+    assert await spend(url, 1) == 1501  # yangi ID'lar ham to'g'ri davom etadi
 
 
-async def test_restore_returns_old_state_and_keeps_a_safety_copy(ctx):
-    await finance.add_expense(ctx, 1000, "ovqat")
-    copy = backup(ctx.db.path, NOW)
-    await finance.add_expense(ctx, 500, "ovqat")
-    safety = restore(ctx.db.path, copy, NOW + timedelta(minutes=1))
-    totals = [
-        (await finance.get_summary(await open_context(Database(p), 1, NOW), ctx.today, ctx.today))["expense"]
-        for p in (ctx.db.path, safety)
-    ]
-    assert totals == [1000, 1500]
+async def test_restore_refuses_while_bot_is_running(url, tmp_path):
+    await spend(url, 1000)
+    copy = backup(url, tmp_path, NOW)
+    await spend(url, 500)
+    with psycopg.connect(url), pytest.raises(ValueError, match="to'xtating"):
+        restore(url, tmp_path, copy, NOW + timedelta(minutes=1))
+    assert await spend(url) == 1500
 
 
-async def test_restore_rejects_foreign_file(ctx, tmp_path):
-    await finance.add_expense(ctx, 1000, "ovqat")
+async def test_restore_rejects_foreign_file(url, tmp_path):
+    await spend(url, 1000)
     bad = tmp_path / "rasm.jpg"
     bad.write_bytes(b"bu baza emas" * 100)
     with pytest.raises(ValueError):
-        restore(ctx.db.path, bad, NOW)
-    assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 1000
+        restore(url, tmp_path, bad, NOW)
+    with pytest.raises(FileNotFoundError):
+        restore(url, tmp_path, tmp_path / "yoq.dump", NOW)
+    assert await spend(url) == 1000
+
+
+def test_only_recent_backups_are_kept(url, tmp_path):
+    folder = tmp_path / "nusxalar"
+    for day in range(KEEP + 2):
+        last = backup(url, folder, NOW + timedelta(days=day))
+    files = sorted(folder.iterdir())
+    assert len(files) == KEEP and files[-1] == last
+
+
+def test_failed_backup_leaves_no_file(tmp_path):
+    with pytest.raises(RuntimeError):
+        backup("postgresql://x:y@127.0.0.1:1/yoq", tmp_path, NOW)
+    assert list(tmp_path.iterdir()) == []
+
+
+async def test_backup_command_only_for_owner(db, migrated, tmp_path):
+    config = SimpleNamespace(owner_id=1, database_url=migrated, backup_dir=tmp_path)
+    stand = Stand(db, config=config)
+    await stand.text("/backup")
+    (sent,) = stand.telegram.named("SendDocument")
+    assert sent.document.data.startswith(b"PGDMP")
+    config.owner_id = None
+    await stand.text("/backup")
+    assert len(stand.telegram.named("SendDocument")) == 1 and "egasi" in stand.telegram.texts[-1]

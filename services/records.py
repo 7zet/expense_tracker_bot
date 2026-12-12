@@ -1,13 +1,11 @@
 """Barcha yozuv turlari uchun umumiy amallar: qo'shish, tahrirlash, oxirgilar, o'chirish."""
 
 import secrets
-import sqlite3
 from datetime import timedelta
 from typing import Any
 
-from aiosqlite import Connection
-
 from db import crud, queries
+from db.database import Connection, IntegrityError
 from services import fields
 from services.context import Ctx, utc_iso
 from services.errors import InvalidInput, NotFound
@@ -49,7 +47,7 @@ async def insert(conn: Connection, ctx: Ctx, kind: str, values: dict, **extra: A
 
 
 async def add(ctx: Ctx, kind: str, values: dict) -> dict:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         return await insert(conn, ctx, kind, values)
 
 
@@ -57,12 +55,12 @@ async def update(ctx: Ctx, kind: str, record_id: int, changes: dict) -> dict:
     """None qiymati ixtiyoriy maydonni tozalaydi."""
     if not changes:
         raise InvalidInput("O'zgartirish uchun hech narsa berilmadi")
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         await require(conn, ctx, kind, record_id)
         data = await _prepare(conn, ctx, kind, fields.clean(ctx, kind, changes, partial=True))
         try:
             await crud.update(conn, fields.KINDS[kind].table, ctx.user_id, record_id, data)
-        except sqlite3.IntegrityError:
+        except IntegrityError:
             if kind != "template":
                 raise
             raise InvalidInput("Bu nomli shablon allaqachon bor") from None
@@ -117,7 +115,7 @@ async def get_recent(ctx: Ctx, limit: int = 5, kind: str | None = None) -> list[
 async def request_delete(ctx: Ctx, kind: str, record_id: int) -> dict:
     """Hech narsani o'chirmaydi: nima o'chishini aytadi va tasdiq tokenini beradi.
     Tokenni modelga ko'rsatmaslik kerak, tasdiq faqat foydalanuvchidan keladi."""
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         row = await require(conn, ctx, kind, record_id)
         description = describe(ctx, kind, row)
         if kind == "client":
@@ -154,7 +152,7 @@ async def pending_deletes(ctx: Ctx) -> list[dict]:
 
 
 async def confirm_delete(ctx: Ctx, token: str) -> str:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         pending = await queries.get_pending(conn, ctx.user_id, token, ctx.stamp)
         if pending is None:
             raise NotFound("Tasdiqlash muddati o'tgan yoki so'rov topilmadi")
@@ -170,7 +168,7 @@ async def confirm_delete(ctx: Ctx, token: str) -> str:
 
 
 async def cancel_delete(ctx: Ctx, token: str) -> bool:
-    async with ctx.db.transaction() as conn:
+    async with ctx.transaction() as conn:
         return await queries.drop_pending(conn, ctx.user_id, token)
 
 

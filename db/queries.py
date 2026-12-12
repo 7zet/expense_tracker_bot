@@ -1,19 +1,22 @@
 """Maxsus so'rovlar. Loyihadagi qolgan barcha SQL shu yerda."""
 
-from aiosqlite import Connection
+from datetime import datetime
+
+from psycopg.types.json import Jsonb
 
 from db.crud import fetch_all, fetch_one
+from db.database import Connection
 
 # --- foydalanuvchilar ---
 
 
 async def get_user(conn: Connection, user_id: int) -> dict | None:
-    return await fetch_one(conn, "SELECT * FROM users WHERE id = ?", (user_id,))
+    return await fetch_one(conn, "SELECT * FROM users WHERE id = %s", (user_id,))
 
 
 async def create_user(conn: Connection, user_id: int, name: str | None, tz: str, now: str) -> None:
     await conn.execute(
-        "INSERT OR IGNORE INTO users (id, name, tz, created_at) VALUES (?, ?, ?, ?)",
+        "INSERT INTO users (id, name, tz, created_at) VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
         (user_id, name, tz, now),
     )
 
@@ -22,7 +25,7 @@ async def update_user(conn: Connection, user_id: int, values: dict) -> None:
     if not set(values) <= {"name", "tz", "brief_time", "brief_enabled"}:
         raise ValueError("Noto'g'ri ustun")
     await conn.execute(
-        f"UPDATE users SET {', '.join(f'{c} = ?' for c in values)} WHERE id = ?",
+        f"UPDATE users SET {', '.join(f'{c} = %s' for c in values)} WHERE id = %s",
         (*values.values(), user_id),
     )
 
@@ -35,9 +38,9 @@ async def all_users(conn: Connection) -> list[dict]:
 
 PROJECT_SELECT = """
 SELECT p.*, c.name AS client_name, c.phone AS client_phone,
-       (SELECT COALESCE(SUM(amount), 0) FROM payments
+       (SELECT COALESCE(SUM(amount), 0)::bigint FROM payments
          WHERE user_id = p.user_id AND project_id = p.id) AS paid,
-       (SELECT COALESCE(SUM(amount), 0) FROM expenses
+       (SELECT COALESCE(SUM(amount), 0)::bigint FROM expenses
          WHERE user_id = p.user_id AND project_id = p.id) AS spent,
        CASE WHEN p.status = 'topshirildi' THEN
          (SELECT changed_on FROM project_status_history
@@ -45,12 +48,12 @@ SELECT p.*, c.name AS client_name, c.phone AS client_phone,
            ORDER BY id DESC LIMIT 1) END AS delivered_on
   FROM projects p
   JOIN clients c ON c.user_id = p.user_id AND c.id = p.client_id
- WHERE p.user_id = ?
+ WHERE p.user_id = %s
 """
 
 
 async def get_project(conn: Connection, user_id: int, project_id: int) -> dict | None:
-    return await fetch_one(conn, PROJECT_SELECT + " AND p.id = ?", (user_id, project_id))
+    return await fetch_one(conn, PROJECT_SELECT + " AND p.id = %s", (user_id, project_id))
 
 
 async def list_projects(
@@ -65,11 +68,11 @@ async def list_projects(
 ) -> list[dict]:
     sql, params = PROJECT_SELECT, [user_id]
     for clause, value in (
-        ("p.client_id = ?", client_id),
-        ("p.status = ?", status),
-        ("p.type = ?", type),
-        ("p.shoot_date >= ?", shoot_from),
-        ("p.shoot_date <= ?", shoot_to),
+        ("p.client_id = %s", client_id),
+        ("p.status = %s", status),
+        ("p.type = %s", type),
+        ("p.shoot_date >= %s", shoot_from),
+        ("p.shoot_date <= %s", shoot_to),
     ):
         if value is not None:
             sql += f" AND {clause}"
@@ -82,10 +85,10 @@ async def project_children(conn: Connection, user_id: int, project_id: int) -> d
     return await fetch_one(
         conn,
         """SELECT
-             (SELECT COUNT(*) FROM payments WHERE user_id = :u AND project_id = :p) AS payments,
-             (SELECT COUNT(*) FROM file_records WHERE user_id = :u AND project_id = :p) AS files,
-             (SELECT COUNT(*) FROM expenses WHERE user_id = :u AND project_id = :p) AS expenses,
-             (SELECT COUNT(*) FROM tasks WHERE user_id = :u AND project_id = :p) AS tasks""",
+             (SELECT COUNT(*) FROM payments WHERE user_id = %(u)s AND project_id = %(p)s) AS payments,
+             (SELECT COUNT(*) FROM file_records WHERE user_id = %(u)s AND project_id = %(p)s) AS files,
+             (SELECT COUNT(*) FROM expenses WHERE user_id = %(u)s AND project_id = %(p)s) AS expenses,
+             (SELECT COUNT(*) FROM tasks WHERE user_id = %(u)s AND project_id = %(p)s) AS tasks""",
         {"u": user_id, "p": project_id},
     )
 
@@ -94,11 +97,11 @@ async def delete_project_children(conn: Connection, user_id: int, project_id: in
     """To'lov, fayl va tarix o'chadi; harajat va vazifalar loyihadan uziladi, lekin qoladi."""
     for table in ("payments", "file_records", "project_status_history"):
         await conn.execute(
-            f"DELETE FROM {table} WHERE user_id = ? AND project_id = ?", (user_id, project_id)
+            f"DELETE FROM {table} WHERE user_id = %s AND project_id = %s", (user_id, project_id)
         )
     for table in ("expenses", "tasks"):
         await conn.execute(
-            f"UPDATE {table} SET project_id = NULL WHERE user_id = ? AND project_id = ?",
+            f"UPDATE {table} SET project_id = NULL WHERE user_id = %s AND project_id = %s",
             (user_id, project_id),
         )
 
@@ -108,7 +111,7 @@ async def project_rows(conn: Connection, table: str, user_id: int, project_id: i
         raise ValueError(table)
     return await fetch_all(
         conn,
-        f"SELECT * FROM {table} WHERE user_id = ? AND project_id = ? ORDER BY id",
+        f"SELECT * FROM {table} WHERE user_id = %s AND project_id = %s ORDER BY id",
         (user_id, project_id),
     )
 
@@ -120,7 +123,7 @@ async def list_files(conn: Connection, user_id: int) -> list[dict]:
              FROM file_records f
              JOIN projects p ON p.user_id = f.user_id AND p.id = f.project_id
              JOIN clients c ON c.user_id = p.user_id AND c.id = p.client_id
-            WHERE f.user_id = ? ORDER BY f.id""",
+            WHERE f.user_id = %s ORDER BY f.id""",
         (user_id,),
     )
 
@@ -136,7 +139,7 @@ async def list_money(conn: Connection, table: str, user_id: int) -> list[dict]:
               FROM {table} m
               LEFT JOIN projects p ON p.user_id = m.user_id AND p.id = m.project_id
               LEFT JOIN clients c ON c.user_id = p.user_id AND c.id = p.client_id
-             WHERE m.user_id = ? ORDER BY m.{day}, m.id""",
+             WHERE m.user_id = %s ORDER BY m.{day}, m.id""",
         (user_id,),
     )
 
@@ -148,10 +151,10 @@ async def totals(conn: Connection, user_id: int, start: str, end: str) -> dict:
     return await fetch_one(
         conn,
         """SELECT
-             (SELECT COALESCE(SUM(amount), 0) FROM payments
-               WHERE user_id = :u AND paid_on BETWEEN :s AND :e) AS income,
-             (SELECT COALESCE(SUM(amount), 0) FROM expenses
-               WHERE user_id = :u AND spent_on BETWEEN :s AND :e) AS expense""",
+             (SELECT COALESCE(SUM(amount), 0)::bigint FROM payments
+               WHERE user_id = %(u)s AND paid_on BETWEEN %(s)s AND %(e)s) AS income,
+             (SELECT COALESCE(SUM(amount), 0)::bigint FROM expenses
+               WHERE user_id = %(u)s AND spent_on BETWEEN %(s)s AND %(e)s) AS expense""",
         {"u": user_id, "s": start, "e": end},
     )
 
@@ -159,8 +162,8 @@ async def totals(conn: Connection, user_id: int, start: str, end: str) -> dict:
 async def expenses_by_category(conn: Connection, user_id: int, start: str, end: str) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT category, SUM(amount) AS amount, COUNT(*) AS count FROM expenses
-            WHERE user_id = ? AND spent_on BETWEEN ? AND ?
+        """SELECT category, SUM(amount)::bigint AS amount, COUNT(*) AS count FROM expenses
+            WHERE user_id = %s AND spent_on BETWEEN %s AND %s
             GROUP BY category ORDER BY amount DESC, category""",
         (user_id, start, end),
     )
@@ -169,16 +172,16 @@ async def expenses_by_category(conn: Connection, user_id: int, start: str, end: 
 async def by_project_type(conn: Connection, user_id: int, start: str, end: str) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT type, SUM(income) AS income, SUM(expense) AS expense,
-                  SUM(income) - SUM(expense) AS profit, COUNT(DISTINCT project_id) AS projects
+        """SELECT type, SUM(income)::bigint AS income, SUM(expense)::bigint AS expense,
+                  (SUM(income) - SUM(expense))::bigint AS profit, COUNT(DISTINCT project_id) AS projects
              FROM (
                SELECT p.type, p.id AS project_id, m.amount AS income, 0 AS expense
                  FROM payments m JOIN projects p ON p.user_id = m.user_id AND p.id = m.project_id
-                WHERE m.user_id = :u AND m.paid_on BETWEEN :s AND :e
+                WHERE m.user_id = %(u)s AND m.paid_on BETWEEN %(s)s AND %(e)s
                UNION ALL
                SELECT p.type, p.id, 0, x.amount
                  FROM expenses x JOIN projects p ON p.user_id = x.user_id AND p.id = x.project_id
-                WHERE x.user_id = :u AND x.spent_on BETWEEN :s AND :e
+                WHERE x.user_id = %(u)s AND x.spent_on BETWEEN %(s)s AND %(e)s
              ) AS t GROUP BY type ORDER BY income DESC, type""",
         {"u": user_id, "s": start, "e": end},
     )
@@ -189,12 +192,12 @@ async def top_clients(
 ) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT c.id AS client_id, c.name, SUM(m.amount) AS amount
+        """SELECT c.id AS client_id, c.name, SUM(m.amount)::bigint AS amount
              FROM payments m
              JOIN projects p ON p.user_id = m.user_id AND p.id = m.project_id
              JOIN clients c ON c.user_id = p.user_id AND c.id = p.client_id
-            WHERE m.user_id = ? AND m.paid_on BETWEEN ? AND ?
-            GROUP BY c.id, c.name ORDER BY amount DESC, c.id LIMIT ?""",
+            WHERE m.user_id = %s AND m.paid_on BETWEEN %s AND %s
+            GROUP BY c.id, c.name ORDER BY amount DESC, c.id LIMIT %s""",
         (user_id, start, end, limit),
     )
 
@@ -205,12 +208,12 @@ async def cash_flow(
     length = 7 if monthly else 10
     return await fetch_all(
         conn,
-        """SELECT period, SUM(income) AS income, SUM(expense) AS expense FROM (
-               SELECT SUBSTR(paid_on, 1, :n) AS period, amount AS income, 0 AS expense
-                 FROM payments WHERE user_id = :u AND paid_on BETWEEN :s AND :e
+        """SELECT period, SUM(income)::bigint AS income, SUM(expense)::bigint AS expense FROM (
+               SELECT SUBSTR(paid_on, 1, %(n)s) AS period, amount AS income, 0 AS expense
+                 FROM payments WHERE user_id = %(u)s AND paid_on BETWEEN %(s)s AND %(e)s
                UNION ALL
-               SELECT SUBSTR(spent_on, 1, :n), 0, amount
-                 FROM expenses WHERE user_id = :u AND spent_on BETWEEN :s AND :e
+               SELECT SUBSTR(spent_on, 1, %(n)s), 0, amount
+                 FROM expenses WHERE user_id = %(u)s AND spent_on BETWEEN %(s)s AND %(e)s
            ) AS t GROUP BY period ORDER BY period""",
         {"u": user_id, "s": start, "e": end, "n": length},
     )
@@ -221,14 +224,14 @@ async def cash_flow(
 
 async def get_template(conn: Connection, user_id: int, name_key: str) -> dict | None:
     return await fetch_one(
-        conn, "SELECT * FROM templates WHERE user_id = ? AND name_key = ?", (user_id, name_key)
+        conn, "SELECT * FROM templates WHERE user_id = %s AND name_key = %s", (user_id, name_key)
     )
 
 
 async def pending_reminders(conn: Connection, user_id: int) -> list[dict]:
     return await fetch_all(
         conn,
-        "SELECT * FROM reminders WHERE user_id = ? AND sent_at IS NULL ORDER BY remind_at, id",
+        "SELECT * FROM reminders WHERE user_id = %s AND sent_at IS NULL ORDER BY remind_at, id",
         (user_id,),
     )
 
@@ -236,7 +239,7 @@ async def pending_reminders(conn: Connection, user_id: int) -> list[dict]:
 async def due_reminders(conn: Connection, user_id: int, now: str) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT * FROM reminders WHERE user_id = ? AND sent_at IS NULL AND remind_at <= ?
+        """SELECT * FROM reminders WHERE user_id = %s AND sent_at IS NULL AND remind_at <= %s
             ORDER BY remind_at, id""",
         (user_id, now),
     )
@@ -244,14 +247,14 @@ async def due_reminders(conn: Connection, user_id: int, now: str) -> list[dict]:
 
 async def get_notification(conn: Connection, user_id: int, key: str) -> str | None:
     row = await fetch_one(
-        conn, "SELECT sent_at FROM sent_notifications WHERE user_id = ? AND key = ?", (user_id, key)
+        conn, "SELECT sent_at FROM sent_notifications WHERE user_id = %s AND key = %s", (user_id, key)
     )
     return row["sent_at"] if row else None
 
 
 async def save_notification(conn: Connection, user_id: int, key: str, now: str) -> None:
     await conn.execute(
-        """INSERT INTO sent_notifications (user_id, key, sent_at) VALUES (?, ?, ?)
+        """INSERT INTO sent_notifications (user_id, key, sent_at) VALUES (%s, %s, %s)
            ON CONFLICT (user_id, key) DO UPDATE SET sent_at = excluded.sent_at""",
         (user_id, key, now),
     )
@@ -260,20 +263,20 @@ async def save_notification(conn: Connection, user_id: int, key: str, now: str) 
 async def last_messages(conn: Connection, user_id: int, limit: int) -> list[dict]:
     rows = await fetch_all(
         conn,
-        "SELECT * FROM messages WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+        "SELECT * FROM messages WHERE user_id = %s ORDER BY id DESC LIMIT %s",
         (user_id, limit),
     )
     return rows[::-1]
 
 
 async def clear_messages(conn: Connection, user_id: int) -> None:
-    await conn.execute("DELETE FROM messages WHERE user_id = ?", (user_id,))
+    await conn.execute("DELETE FROM messages WHERE user_id = %s", (user_id,))
 
 
 async def trim_messages(conn: Connection, user_id: int, keep: int) -> None:
     await conn.execute(
-        """DELETE FROM messages WHERE user_id = ? AND id NOT IN
-             (SELECT id FROM messages WHERE user_id = ? ORDER BY id DESC LIMIT ?)""",
+        """DELETE FROM messages WHERE user_id = %s AND id NOT IN
+             (SELECT id FROM messages WHERE user_id = %s ORDER BY id DESC LIMIT %s)""",
         (user_id, user_id, keep),
     )
 
@@ -281,7 +284,7 @@ async def trim_messages(conn: Connection, user_id: int, keep: int) -> None:
 async def get_pending(conn: Connection, user_id: int, token: str, now: str) -> dict | None:
     return await fetch_one(
         conn,
-        "SELECT * FROM pending_actions WHERE user_id = ? AND token = ? AND expires_at > ?",
+        "SELECT * FROM pending_actions WHERE user_id = %s AND token = %s AND expires_at > %s",
         (user_id, token, now),
     )
 
@@ -289,7 +292,7 @@ async def get_pending(conn: Connection, user_id: int, token: str, now: str) -> d
 async def list_pending(conn: Connection, user_id: int, now: str) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT * FROM pending_actions WHERE user_id = ? AND expires_at > ?
+        """SELECT * FROM pending_actions WHERE user_id = %s AND expires_at > %s
             ORDER BY created_at""",
         (user_id, now),
     )
@@ -297,10 +300,67 @@ async def list_pending(conn: Connection, user_id: int, now: str) -> list[dict]:
 
 async def drop_pending(conn: Connection, user_id: int, token: str) -> bool:
     cursor = await conn.execute(
-        "DELETE FROM pending_actions WHERE user_id = ? AND token = ?", (user_id, token)
+        "DELETE FROM pending_actions WHERE user_id = %s AND token = %s", (user_id, token)
     )
     return cursor.rowcount > 0
 
 
 async def drop_expired_pending(conn: Connection, now: str) -> None:
-    await conn.execute("DELETE FROM pending_actions WHERE expires_at <= ?", (now,))
+    await conn.execute("DELETE FROM pending_actions WHERE expires_at <= %s", (now,))
+
+
+# --- navbat ---
+
+
+async def enqueue(conn: Connection, job: dict) -> bool:
+    """False: shu kalitli ish oldin qo'yilgan."""
+    cursor = await conn.execute(
+        """INSERT INTO jobs (user_id, kind, idempotency_key, payload, run_at, expires_at, created_at)
+           VALUES (%(user_id)s, %(kind)s, %(key)s, %(payload)s, %(run_at)s, %(expires_at)s, %(now)s)
+           ON CONFLICT (user_id, idempotency_key) DO NOTHING""",
+        {**job, "payload": Jsonb(job["payload"])},
+    )
+    return cursor.rowcount > 0
+
+
+async def claim_job(conn: Connection, now: datetime, locked_until: datetime) -> dict | None:
+    """Navbatdagi ishni band qiladi. SKIP LOCKED: ikkita worker bitta ishni ola olmaydi.
+    Muddati o'tgan qulf: uni olgan worker ish o'rtasida to'xtab qolgan."""
+    return await fetch_one(
+        conn,
+        """UPDATE jobs SET status = 'running', attempts = attempts + 1, locked_until = %(until)s
+            WHERE id = (SELECT id FROM jobs
+                         WHERE (status = 'pending' AND run_at <= %(now)s
+                                OR status = 'running' AND locked_until <= %(now)s)
+                           AND (expires_at IS NULL OR expires_at > %(now)s)
+                         ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING *""",
+        {"now": now, "until": locked_until},
+    )
+
+
+async def finish_job(
+    conn: Connection, job_id: int, status: str, now: datetime, error: str | None
+) -> None:
+    await conn.execute(
+        """UPDATE jobs SET status = %s, finished_at = %s, last_error = COALESCE(%s, last_error),
+                  locked_until = NULL WHERE id = %s""",
+        (status, now, error, job_id),
+    )
+
+
+async def retry_job(conn: Connection, job_id: int, run_at: datetime, error: str) -> None:
+    await conn.execute(
+        "UPDATE jobs SET status = 'pending', run_at = %s, last_error = %s, locked_until = NULL WHERE id = %s",
+        (run_at, error, job_id),
+    )
+
+
+async def clean_jobs(conn: Connection, now: datetime, keep_after: datetime) -> None:
+    await conn.execute(
+        """UPDATE jobs SET status = 'expired', finished_at = %(now)s, locked_until = NULL
+            WHERE expires_at <= %(now)s
+              AND (status = 'pending' OR status = 'running' AND locked_until <= %(now)s)""",
+        {"now": now},
+    )
+    await conn.execute("DELETE FROM jobs WHERE finished_at < %s", (keep_after,))
