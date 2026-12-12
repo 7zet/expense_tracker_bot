@@ -56,7 +56,7 @@ async def test_month_report_compares_same_days(ctx):
     data = await overview.get_month_report(ctx)
     text = render.summary(data["current"], data["previous"])
     for part in ("1-dekabr - 12-dekabr", "Kirim: 3 000 000 so'm (+50%)", "Chiqim: 500 000 so'm\n",
-                 "Sof foyda: 2 500 000 so'm (+25%)", "texnika: 500 000 so'm", "noyabrning 1-12 kunlariga"):
+                 "Sof foyda: 2 500 000 so'm (+25%)", "texnika: 500 000 so'm", "1-noyabr - 12-noyabr davriga"):
         assert part in text
 
 

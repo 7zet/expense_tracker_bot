@@ -82,10 +82,11 @@ async def test_reminder_uses_user_timezone(ctx):
     r = await planner.set_reminder(ctx, "Sardorga qo'ng'iroq", "2026-12-13 10:00")
     assert r["remind_at"] == "2026-12-13 10:00"
     before, after = later(ctx, hours=18, minutes=59), later(ctx, hours=19)
-    assert await planner.get_due_reminders(ctx.db, before.now) == []
-    assert [d["id"] for d in await planner.get_due_reminders(ctx.db, after.now)] == [r["id"]]
+    assert await planner.get_user_due_reminders(before) == []
+    assert [(d["id"], d["late"]) for d in await planner.get_user_due_reminders(after)] == [(r["id"], False)]
+    assert (await planner.get_user_due_reminders(later(after, minutes=6)))[0]["late"]
     await planner.mark_reminder_sent(after, r["id"])
-    assert await planner.get_due_reminders(ctx.db, after.now) == []
+    assert await planner.get_user_due_reminders(after) == []
     assert await planner.list_reminders(ctx) == []
     with pytest.raises(NotFound):
         await planner.cancel_reminder(after, r["id"])

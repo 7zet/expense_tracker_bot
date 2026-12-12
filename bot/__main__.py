@@ -14,6 +14,7 @@ from bot.handlers import COMMANDS, build_router
 from bot.middleware import UserMiddleware
 from config import load_config
 from db.database import Database
+from scheduler.notifier import Notifier, start_scheduler
 
 log = logging.getLogger("bot")
 
@@ -49,11 +50,15 @@ async def main() -> None:
             await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS.items()])
         except TelegramUnauthorizedError:
             sys.exit("TELEGRAM_TOKEN noto'g'ri. @BotFather bergan tokenni .env faylga qayta kiriting")
-        await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
+        scheduler = start_scheduler(Notifier(db, bot, config.allowed_users))
+        try:
+            await dispatcher.start_polling(bot, allowed_updates=dispatcher.resolve_used_update_types())
+        finally:
+            scheduler.shutdown(wait=False)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    for noisy in ("httpx", "httpx2", "aiogram.event"):
+    for noisy in ("httpx", "httpx2", "aiogram.event", "apscheduler"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     asyncio.run(main())

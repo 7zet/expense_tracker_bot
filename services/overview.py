@@ -41,3 +41,22 @@ async def get_month_report(ctx: Ctx) -> dict:
         "current": await finance.get_summary(ctx, start, ctx.today),
         "previous": await finance.get_summary(ctx, previous_start, same_day),
     }
+
+
+async def get_last_week_report(ctx: Ctx) -> dict:
+    """O'tgan to'liq hafta (dushanba-yakshanba) va undan oldingisi."""
+    monday = ctx.today - timedelta(days=ctx.today.weekday())
+    return {
+        "current": await finance.get_summary(ctx, monday - timedelta(days=7), monday - timedelta(days=1)),
+        "previous": await finance.get_summary(ctx, monday - timedelta(days=14), monday - timedelta(days=8)),
+    }
+
+
+async def get_last_month_report(ctx: Ctx) -> dict:
+    """O'tgan to'liq oy va undan oldingisi."""
+    end = ctx.today.replace(day=1) - timedelta(days=1)
+    previous_end = end.replace(day=1) - timedelta(days=1)
+    return {
+        "current": await finance.get_summary(ctx, end.replace(day=1), end),
+        "previous": await finance.get_summary(ctx, previous_end.replace(day=1), previous_end),
+    }

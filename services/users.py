@@ -31,6 +31,16 @@ async def open_context(
     return Ctx(db, user_id, _zone(user["tz"]), now)
 
 
+async def all_contexts(db: Database, now: datetime) -> list[tuple[Ctx, dict]]:
+    """Scheduler uchun: har bir foydalanuvchi o'z zonasidagi kontekst va sozlamalari bilan."""
+    async with db.read() as conn:
+        rows = await queries.all_users(conn)
+    return [
+        (Ctx(db, r["id"], _zone(r["tz"]), now), {**r, "brief_enabled": bool(r["brief_enabled"])})
+        for r in rows
+    ]
+
+
 async def get_settings(ctx: Ctx) -> dict:
     async with ctx.db.read() as conn:
         user = await queries.get_user(conn, ctx.user_id)

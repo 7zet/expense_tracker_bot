@@ -4,7 +4,7 @@ from datetime import date
 from itertools import groupby
 
 from services.fields import EQUIPMENT_STATUSES
-from services.text import MONTHS, WEEKDAYS, human_date, money
+from services.text import WEEKDAYS, human_date, money
 
 HELP = """\
 Menga oddiy gapiring, men yozib boraman. Masalan:
@@ -75,14 +75,21 @@ def equipment_return(e: dict) -> str:
     return f"{e['name']} ({e['status']}{holder}): {due(e['days_left'])}"
 
 
-def today(data: dict) -> str:
+def _no_backup(f: dict) -> str:
+    return f"{f['project_title']}: zaxira nusxasi yo'q ({f['disk']})"
+
+
+def _to_delete(f: dict) -> str:
+    return f"{f['project_title']}: {f['disk']} dan o'chirsa bo'ladi"
+
+
+def _agenda(data: dict) -> str:
     tasks = [
         t["title"] + (f" (muddati {human_date(t['due_date'])} edi)" if t["due_date"] < data["date"] else "")
         for t in data["tasks"]
     ]
-    files = [f"{f['project_title']}: {f['disk']} dan o'chirsa bo'ladi" for f in data["files"]["to_delete"]]
-    files += [f"{f['project_title']}: zaxira nusxasi yo'q ({f['disk']})" for f in data["files"]["no_backup"]]
-    body = _join(
+    files = [*map(_to_delete, data["files"]["to_delete"]), *map(_no_backup, data["files"]["no_backup"])]
+    return _join(
         _section("🎬 S'yomkalar", [shoot(p) for p in data["shoots"]]),
         _section("⏳ Deadline", [deadline(p) for p in data["deadlines"]]),
         _section("📝 Vazifalar", tasks),
@@ -90,8 +97,55 @@ def today(data: dict) -> str:
         _section("🎥 Texnika qaytarish", [equipment_return(e) for e in data["returns"]]),
         _section("💾 Fayllar", files),
     )
-    debts = f"💰 Qarzlar: {data['debt_count']} ta, {money(data['debt_total'])}" if data["debt_count"] else ""
-    return _join(f"📅 {_day(data['date'])}", body or "Bugun rejada hech narsa yo'q.", debts)
+
+
+def _debt_line(data: dict) -> str:
+    return f"💰 Qarzlar: {data['debt_count']} ta, {money(data['debt_total'])}" if data["debt_count"] else ""
+
+
+def today(data: dict) -> str:
+    return _join(
+        f"📅 {_day(data['date'])}", _agenda(data) or "Bugun rejada hech narsa yo'q.", _debt_line(data)
+    )
+
+
+def brief(data: dict, name: str | None, at: str) -> str:
+    """Kunlik brif. Bo'sh kunda juda qisqa."""
+    hello = ("☀️ Xayrli tong" if at < "12:00" else "👋 Salom") + (f", {name}!" if name else "!")
+    agenda = _agenda(data)
+    if not agenda:
+        return "\n".join(filter(None, (f"{hello} Bugun rejada hech narsa yo'q.", _debt_line(data))))
+    return _join(f"{hello} Bugun {_day(data['date'])}.", agenda, _debt_line(data))
+
+
+def reminder(data: dict) -> str:
+    late = f" (vaqti {human_date(data['remind_at'][:10])}, {data['remind_at'][11:]} edi)" if data["late"] else ""
+    return f"⏰ {data['text']}{late}"
+
+
+def checklist(data: dict) -> str:
+    return _join(
+        _section("🎬 Ertaga s'yomka", [shoot(p) for p in data["shoots"]]),
+        _section("🎥 Texnikangiz", [f"{e['name']} ({e['category']})" for e in data["equipment"]]),
+        "\n".join(["✅ Tayyorgarlik", *(f"☐ {step}" for step in data["steps"])]),
+    )
+
+
+def alerts(data: dict) -> str:
+    debts = [
+        f"{d['client_name']}, {d['title']}: {money(d['debt'])}, topshirilganiga {d['days_since_delivery']} kun"
+        for d in data["debts"]
+    ]
+    files = [*map(_to_delete, data["to_delete"]), *map(_no_backup, data["no_backup"])]
+    # Ha/yo'q savoli berilmaydi: "ha" javobi kutilayotgan o'chirish tasdig'i bilan adashishi mumkin
+    hint = f"Mijozga xabar kerak bo'lsa, \"{data['debts'][0]['client_name']}ga qarz xabari yoz\" deng." if debts else ""
+    return _join(
+        _section("⏳ Deadline", [deadline(p) for p in data["deadlines"]]),
+        _section("🎥 Texnika qaytarish", [equipment_return(e) for e in data["returns"]]),
+        _section("💾 Fayllar", files),
+        _section("💰 To'lanmagan qarzlar", debts),
+        hint,
+    )
 
 
 def week(data: dict) -> str:
@@ -130,7 +184,7 @@ def _change(now: int, before: int) -> str:
     return f" ({percent:+d}%)" if percent else " (o'zgarmagan)"
 
 
-def summary(data: dict, previous: dict | None = None) -> str:
+def summary(data: dict, previous: dict | None = None, *, title: str = "Hisobot") -> str:
     """Davr hisoboti. previous berilsa, unga nisbatan o'zgarish ko'rsatiladi."""
     start, end = date.fromisoformat(data["start"]), date.fromisoformat(data["end"])
     compare = {k: _change(data[k], previous[k]) if previous else "" for k in ("income", "expense", "net")}
@@ -138,9 +192,9 @@ def summary(data: dict, previous: dict | None = None) -> str:
     note = ""
     if previous and any(compare.values()):
         since, until = date.fromisoformat(previous["start"]), date.fromisoformat(previous["end"])
-        note = f"Foizlar {MONTHS[since.month - 1]}ning {since.day}-{until.day} kunlariga nisbatan."
+        note = f"Foizlar {human_date(since)} - {human_date(until)} davriga nisbatan."
     return _join(
-        f"📊 Hisobot: {period}",
+        f"📊 {title}: {period}",
         f"Kirim: {money(data['income'])}{compare['income']}\n"
         f"Chiqim: {money(data['expense'])}{compare['expense']}\n"
         f"Sof foyda: {money(data['net'])}{compare['net']}",

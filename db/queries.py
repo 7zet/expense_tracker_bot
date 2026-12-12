@@ -233,11 +233,27 @@ async def pending_reminders(conn: Connection, user_id: int) -> list[dict]:
     )
 
 
-async def due_reminders(conn: Connection, now: str) -> list[dict]:
+async def due_reminders(conn: Connection, user_id: int, now: str) -> list[dict]:
     return await fetch_all(
         conn,
-        "SELECT * FROM reminders WHERE sent_at IS NULL AND remind_at <= ? ORDER BY remind_at, id",
-        (now,),
+        """SELECT * FROM reminders WHERE user_id = ? AND sent_at IS NULL AND remind_at <= ?
+            ORDER BY remind_at, id""",
+        (user_id, now),
+    )
+
+
+async def get_notification(conn: Connection, user_id: int, key: str) -> str | None:
+    row = await fetch_one(
+        conn, "SELECT sent_at FROM sent_notifications WHERE user_id = ? AND key = ?", (user_id, key)
+    )
+    return row["sent_at"] if row else None
+
+
+async def save_notification(conn: Connection, user_id: int, key: str, now: str) -> None:
+    await conn.execute(
+        """INSERT INTO sent_notifications (user_id, key, sent_at) VALUES (?, ?, ?)
+           ON CONFLICT (user_id, key) DO UPDATE SET sent_at = excluded.sent_at""",
+        (user_id, key, now),
     )
 
 

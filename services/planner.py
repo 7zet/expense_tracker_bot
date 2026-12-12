@@ -1,12 +1,11 @@
 """Shablonlar, vazifalar va eslatmalar."""
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from db import crud, queries
-from db.database import Database
 from services import fields, projects, records
-from services.context import Ctx, utc_iso
+from services.context import Ctx
 from services.errors import NotFound
 from services.text import human_date, matches, money, name_key
 
@@ -129,10 +128,14 @@ async def cancel_reminder(ctx: Ctx, reminder_id: int) -> dict:
     return _local(ctx, row)
 
 
-async def get_due_reminders(db: Database, now: datetime) -> list[dict]:
-    """Tizim uchun (scheduler): barcha foydalanuvchilarning vaqti kelgan eslatmalari."""
-    async with db.read() as conn:
-        return await queries.due_reminders(conn, utc_iso(now))
+async def get_user_due_reminders(ctx: Ctx) -> list[dict]:
+    """Vaqti kelgan, hali yuborilmaganlar. late: 5 daqiqadan ko'p kechikkan (bot o'chib turgan)."""
+    async with ctx.db.read() as conn:
+        rows = await queries.due_reminders(conn, ctx.user_id, ctx.stamp)
+    return [
+        {**_local(ctx, r), "late": ctx.now - datetime.fromisoformat(r["remind_at"]) > timedelta(minutes=5)}
+        for r in rows
+    ]
 
 
 async def mark_reminder_sent(ctx: Ctx, reminder_id: int) -> None:
