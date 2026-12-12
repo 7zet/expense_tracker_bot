@@ -78,6 +78,22 @@ class Agent:
             await users.save_exchange(ctx, text, "\n\n".join([reply.text, *reply.forwards]))
             return reply
 
+    async def decide(self, ctx: Ctx, token: str, approved: bool) -> str:
+        """O'chirish tugmasi bosilganda. Natija tarixga yoziladi, keyingi suhbat undan xabardor bo'ladi."""
+        lock = self._locks.setdefault(ctx.user_id, asyncio.Lock())
+        async with lock:
+            text = await self._settle(ctx, token) if approved else "Xo'p, o'chirmadim."
+            if not approved:
+                await records.cancel_delete(ctx, token)
+            await users.save_exchange(ctx, "Ha, o'chir" if approved else "Yo'q", text)
+            return text
+
+    async def _settle(self, ctx: Ctx, token: str) -> str:
+        try:
+            return f"🗑 O'chirildi. {await records.confirm_delete(ctx, token)}"
+        except ServiceError as error:
+            return f"O'chirilmadi: {error}"
+
     async def _answer_confirmation(self, ctx: Ctx, text: str) -> Reply | None:
         """O'chirishni model emas, foydalanuvchining shu zahoti bergan aniq javobi tasdiqlaydi.
         Boshqa har qanday xabar so'rovni bekor qiladi, aks holda keyingi savolga berilgan "ha"
@@ -90,13 +106,7 @@ class Agent:
             for item in pending:
                 await records.cancel_delete(ctx, item["token"])
             return Reply("Xo'p, o'chirmadim.") if answer in NO else None
-        lines = []
-        for item in pending:
-            try:
-                lines.append(f"🗑 O'chirildi. {await records.confirm_delete(ctx, item['token'])}")
-            except ServiceError as error:
-                lines.append(f"O'chirilmadi: {error}")
-        return Reply("\n".join(lines))
+        return Reply("\n".join([await self._settle(ctx, item["token"]) for item in pending]))
 
     async def _run(self, ctx: Ctx, text: str) -> Reply:
         run = Run(ctx)

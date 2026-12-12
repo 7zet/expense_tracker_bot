@@ -1,0 +1,43 @@
+"""Kun manzarasi: /bugun buyrug'i va ertalabki brif uchun umumiy ma'lumot."""
+
+from datetime import timedelta
+
+from services import assets, finance, planner, projects
+from services.context import Ctx
+
+
+async def get_day_overview(ctx: Ctx) -> dict:
+    today = ctx.today.isoformat()
+    debts = await finance.get_debts(ctx)
+    return {
+        "date": today,
+        "shoots": await projects.get_schedule(ctx, today, today),
+        "deadlines": await projects.get_deadlines(ctx),
+        "tasks": await planner.list_tasks(ctx, due_until=today),
+        "reminders": [r for r in await planner.list_reminders(ctx) if r["remind_at"][:10] == today],
+        "returns": await assets.get_equipment_returns(ctx),
+        "files": await assets.get_file_alerts(ctx),
+        "debt_count": debts["count"],
+        "debt_total": debts["total"],
+    }
+
+
+async def get_week_overview(ctx: Ctx) -> dict:
+    """Bugundan boshlab 7 kun."""
+    end = ctx.today + timedelta(days=6)
+    return {
+        "shoots": await projects.get_schedule(ctx, ctx.today, end),
+        "deadlines": await projects.get_deadlines(ctx, within_days=6),
+    }
+
+
+async def get_month_report(ctx: Ctx) -> dict:
+    """Joriy oy va solishtirish uchun o'tgan oyning xuddi shu kunigacha bo'lgan qismi."""
+    start = ctx.today.replace(day=1)
+    previous_end = start - timedelta(days=1)
+    previous_start = previous_end.replace(day=1)
+    same_day = min(previous_end, previous_start + (ctx.today - start))
+    return {
+        "current": await finance.get_summary(ctx, start, ctx.today),
+        "previous": await finance.get_summary(ctx, previous_start, same_day),
+    }
