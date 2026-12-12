@@ -5,6 +5,8 @@ description = "Videograflar uchun AI yordamchi (Telegram bot)"
 requires-python = ">=3.12"
 dependencies = [
     "aiosqlite>=0.20",
+    "anthropic>=2.20,<3",
+    "jsonschema>=4.23",
     "python-dotenv>=1.0",
     "tzdata",
 ]
