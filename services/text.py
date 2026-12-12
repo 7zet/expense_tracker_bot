@@ -45,6 +45,15 @@ def money(amount: int) -> str:
     return f"{amount:,}".replace(",", " ") + " so'm"
 
 
+def compact_money(amount: int) -> str:
+    """Grafik uchun qisqa: 4,5 mln, 180 ming."""
+    for size, name in ((1_000_000_000, "mlrd"), (1_000_000, "mln"), (1_000, "ming")):
+        # 999 950 "1000 ming" emas, "1 mln" bo'lishi uchun yaxlitlangan qiymat solishtiriladi
+        if abs(amount) >= size - size / 2000:
+            return f"{amount / size:.1f}".removesuffix(".0").replace(".", ",") + f" {name}"
+    return str(amount)
+
+
 def human_date(value: str | date, *, year: bool = False) -> str:
     d = date.fromisoformat(value) if isinstance(value, str) else value
     return f"{d.day}-{MONTHS[d.month - 1]}" + (f" {d.year}" if year else "")

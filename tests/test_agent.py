@@ -281,6 +281,8 @@ async def test_every_tool_runs_with_every_argument(ctx):
         ("get_debts", {}),
         ("draft_debt_message", {"project_id": pid}),
         ("get_summary", {"start": day, "end": day}),
+        ("make_report_chart", {"start": day, "end": day}),
+        ("export_excel", {}),
         ("get_schedule", {"start": day, "end": "2026-12-30"}),
         ("get_deadlines", {"within_days": 30}),
         ("get_shoot_checklist", {"day": "2026-12-20"}),

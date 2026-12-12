@@ -125,6 +125,22 @@ async def list_files(conn: Connection, user_id: int) -> list[dict]:
     )
 
 
+async def list_money(conn: Connection, table: str, user_id: int) -> list[dict]:
+    """To'lov yoki harajatlar sana tartibida, loyiha va mijoz nomi bilan."""
+    if table not in {"payments", "expenses"}:
+        raise ValueError(table)
+    day = "paid_on" if table == "payments" else "spent_on"
+    return await fetch_all(
+        conn,
+        f"""SELECT m.*, p.title AS project_title, c.name AS client_name
+              FROM {table} m
+              LEFT JOIN projects p ON p.user_id = m.user_id AND p.id = m.project_id
+              LEFT JOIN clients c ON c.user_id = p.user_id AND c.id = p.client_id
+             WHERE m.user_id = ? ORDER BY m.{day}, m.id""",
+        (user_id,),
+    )
+
+
 # --- hisobotlar ---
 
 

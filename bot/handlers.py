@@ -10,9 +10,11 @@ from aiogram.types import CallbackQuery, ErrorEvent, Message
 from aiogram.utils.chat_action import ChatActionSender
 
 from agent.loop import Agent
+from agent.types import Attachment
 from bot import media, render
 from bot.middleware import UserMiddleware
-from bot.sending import CONFIRM, REJECT, send_reply, send_text
+from bot.sending import CONFIRM, REJECT, send_attachment, send_reply, send_text
+from reports.build import excel_file, report_chart
 from services import assets, finance, overview, users
 from services.context import Ctx
 
@@ -23,6 +25,7 @@ COMMANDS = {
     "hafta": "7 kunlik jadval",
     "qarzlar": "Kim qancha qarz",
     "hisobot": "Shu oy hisoboti",
+    "excel": "Barcha ma'lumotlar Excel faylda",
     "texnika": "Texnika ro'yxati",
     "sozlamalar": "Sozlamalar",
     "yordam": "Qo'llanma",
@@ -52,6 +55,17 @@ async def debts(message: Message, bot: Bot, ctx: Ctx) -> None:
 async def report(message: Message, bot: Bot, ctx: Ctx) -> None:
     data = await overview.get_month_report(ctx)
     await send_text(bot, message.chat.id, render.summary(data["current"], data["previous"]))
+    async with ChatActionSender.upload_photo(chat_id=message.chat.id, bot=bot):
+        start, end = data["current"]["start"], data["current"]["end"]
+        image = await report_chart(ctx, start, end)
+    if image:
+        await send_attachment(bot, message.chat.id, Attachment(f"hisobot_{start}_{end}.png", image))
+
+
+async def excel(message: Message, bot: Bot, ctx: Ctx) -> None:
+    async with ChatActionSender.upload_document(chat_id=message.chat.id, bot=bot):
+        data = await excel_file(ctx)
+    await send_attachment(bot, message.chat.id, Attachment(f"videograf_{ctx.today.isoformat()}.xlsx", data))
 
 
 async def equipment(message: Message, bot: Bot, ctx: Ctx) -> None:
@@ -126,7 +140,7 @@ def build_router(middleware: UserMiddleware) -> Router:
 
     router.message.register(start, CommandStart())
     for name, handler in (
-        ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("texnika", equipment),
+        ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("excel", excel), ("texnika", equipment),
         ("sozlamalar", settings), ("yordam", help_), ("reset", reset),
     ):
         router.message.register(handler, Command(name))

@@ -25,7 +25,8 @@ Tez buyruqlar:
 /bugun - bugungi ishlar
 /hafta - 7 kunlik jadval
 /qarzlar - kim qancha qarz
-/hisobot - shu oy hisoboti
+/hisobot - shu oy hisoboti, grafik bilan
+/excel - barcha ma'lumotlar Excel faylda
 /texnika - texnika ro'yxati
 /sozlamalar - sozlamalar
 /reset - suhbat xotirasini tozalash

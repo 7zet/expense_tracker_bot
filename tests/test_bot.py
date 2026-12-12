@@ -93,9 +93,9 @@ async def test_text_goes_through_agent_with_typing(db, ctx):
 async def test_every_command_answers_without_claude(db):
     stand = Stand(db)
     for name in ("start", "help", "yoqbunday", *COMMANDS):
-        before = len(stand.telegram.texts)
+        stand.telegram.calls.clear()
         await stand.text(f"/{name}")
-        assert len(stand.telegram.texts) > before, name
+        assert stand.telegram.texts or stand.telegram.named("SendDocument"), name
     assert stand.claude.requests == []
 
 

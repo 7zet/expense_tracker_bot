@@ -1,10 +1,11 @@
 """Tool'lar: model uchun tavsif va sxema, ichida esa services/ funksiyalari.
 
-Grafik va Excel tool'lari 5-bosqichda qo'shiladi."""
+Fayl yaratadigan tool'lar natijani run.reply.attachments ga qo'shadi."""
 
 from typing import Any
 
-from agent.types import Confirmation, Run, Tool
+from agent.types import Attachment, Confirmation, Run, Tool
+from reports.build import excel_file, report_chart
 from services import assets, clients, fields, finance, planner, projects, records, users
 
 # --- sxema yordamchilari ---
@@ -96,6 +97,20 @@ async def _get_template(run: Run, name: str, project_id: int | None = None) -> d
     result = await planner.get_template(run.ctx, name, project_id=project_id)
     run.reply.forwards.append(result["text"])
     return {"holat": "matn foydalanuvchiga alohida xabar bo'lib yuboriladi", **result}
+
+
+async def _make_report_chart(run: Run, start: str, end: str) -> dict:
+    image = await report_chart(run.ctx, start, end)
+    if image is None:
+        return {"holat": "bu davrda kirim ham, chiqim ham yo'q, grafik yaratilmadi"}
+    run.reply.attachments.append(Attachment(f"hisobot_{start}_{end}.png", image))
+    return {"holat": "grafik foydalanuvchiga rasm bo'lib yuboriladi"}
+
+
+async def _export_excel(run: Run) -> dict:
+    name = f"videograf_{run.ctx.today.isoformat()}.xlsx"
+    run.reply.attachments.append(Attachment(name, await excel_file(run.ctx)))
+    return {"holat": "Excel fayl foydalanuvchiga yuboriladi", "fayl": name}
 
 
 def _call(function: Any) -> Any:
@@ -256,6 +271,19 @@ TOOLS: tuple[Tool, ...] = (
         "turlari bo'yicha kirim va foyda, eng ko'p to'lagan mijozlar. Ikki davrni solishtirish uchun ikki marta chaqir.",
         _obj(("start", "end"), start=_s(f"Birinchi kun, {DATE}"), end=_s(f"Oxirgi kun (shu kun ham kiradi), {DATE}")),
         _call(finance.get_summary),
+    ),
+    Tool(
+        "make_report_chart",
+        "Davr uchun grafik (rasm): kirim va chiqim kunlar yoki uzun davrda oylar bo'yicha, harajat toifalari. "
+        "Foydalanuvchi grafik yoki rasm so'rasa chaqir. Raqamlarni aytish uchun get_summary ham kerak.",
+        _obj(("start", "end"), start=_s(f"Birinchi kun, {DATE}"), end=_s(f"Oxirgi kun, {DATE}")),
+        _make_report_chart,
+    ),
+    Tool(
+        "export_excel",
+        "Barcha ma'lumotlarni (loyihalar, to'lovlar, harajatlar, qarzlar, texnika, fayllar) Excel fayl qilib yuboradi.",
+        _obj(),
+        _export_excel,
     ),
     # --- kalendar ---
     Tool(

@@ -3,7 +3,7 @@
 from aiogram import Bot
 from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
 
-from agent.types import Confirmation, Reply
+from agent.types import Attachment, Confirmation, Reply
 
 LIMIT = 4096
 CONFIRM, REJECT = "del:yes:", "del:no:"
@@ -56,13 +56,17 @@ async def send_text(bot: Bot, chat_id: int, text: str, markup: InlineKeyboardMar
         await bot.send_message(chat_id, part, reply_markup=markup if i == len(parts) - 1 else None)
 
 
+async def send_attachment(bot: Bot, chat_id: int, item: Attachment) -> None:
+    file = BufferedInputFile(item.data, filename=item.filename)
+    if item.filename.endswith(".png"):
+        await bot.send_photo(chat_id, file)
+    else:
+        await bot.send_document(chat_id, file)
+
+
 async def send_reply(bot: Bot, chat_id: int, reply: Reply) -> None:
     await send_text(bot, chat_id, reply.text, keyboard(reply.confirmations))
     for text in reply.forwards:
         await send_text(bot, chat_id, text)
     for item in reply.attachments:
-        file = BufferedInputFile(item.data, filename=item.filename)
-        if item.filename.endswith(".png"):
-            await bot.send_photo(chat_id, file)
-        else:
-            await bot.send_document(chat_id, file)
+        await send_attachment(bot, chat_id, item)
