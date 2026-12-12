@@ -1,0 +1,12 @@
+*
+!pyproject.toml
+!uv.lock
+!config.py
+!agent
+!bot
+!db
+!reports
+!scheduler
+!scripts
+!services
+**/__pycache__
