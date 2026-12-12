@@ -2,11 +2,12 @@ import { lazy, Suspense, useState } from "react";
 
 import type { Period } from "../api/client";
 import type { Space, Summary } from "../api/schemas";
+import { BudgetBar } from "../components/BudgetBar";
 import { Card, ErrorView, Loading, Segmented } from "../components/common";
 import { useApp } from "../context";
 import { type MessageKey, useI18n } from "../i18n";
 import { personName } from "../lib/labels";
-import { formatMoney, formatShare, shareTenths } from "../lib/money";
+import { formatMoney } from "../lib/money";
 import { useAsync } from "../lib/useAsync";
 
 // Recharts is loaded on demand: the numbers show up before the chart code arrives.
@@ -91,7 +92,7 @@ function OverviewBody({ summary }: { summary: Summary }) {
 
       {summary.budget && (
         <Card title={t("budget_title")}>
-          <BudgetBar budget={summary.budget} />
+          <BudgetBar budget={summary.budget} label={t("budget_this_month")} />
         </Card>
       )}
 
@@ -118,7 +119,7 @@ function OverviewBody({ summary }: { summary: Summary }) {
             <Card title={t("by_member")}>
               {summary.by_member.map((m) => (
                 <div className="row-between line" key={m.user_id ?? "gone"}>
-                  <span>{personName(m)}</span>
+                  <span>{m.user_id === null ? t("former_member") : personName(m)}</span>
                   <span>{formatMoney(m.total_minor, ccy, lang)}</span>
                 </div>
               ))}
@@ -126,34 +127,6 @@ function OverviewBody({ summary }: { summary: Summary }) {
           )}
         </>
       )}
-    </>
-  );
-}
-
-function BudgetBar({ budget }: { budget: NonNullable<Summary["budget"]> }) {
-  const { lang, t } = useI18n();
-  const tenths = shareTenths(budget.spent_minor, budget.limit_minor);
-  const level = tenths >= 1000 ? "bad" : tenths >= 800 ? "warn" : "ok";
-  return (
-    <>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-valuenow={Math.min(tenths / 10, 100)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div className={`progress-fill ${level}`} style={{ width: `${Math.min(tenths / 10, 100)}%` }} />
-      </div>
-      <div className="row-between small top-gap">
-        <span>
-          {t("budget_of", {
-            spent: formatMoney(budget.spent_minor, budget.currency, lang),
-            limit: formatMoney(budget.limit_minor, budget.currency, lang),
-          })}
-        </span>
-        <span>{formatShare(tenths)}</span>
-      </div>
     </>
   );
 }

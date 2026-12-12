@@ -3,9 +3,11 @@ import { Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 import type { Period } from "../api/client";
 import type { Kind, Space } from "../api/schemas";
+import { BudgetBar } from "../components/BudgetBar";
 import { Card, ErrorView, Loading, Segmented } from "../components/common";
 import { useApp } from "../context";
 import { useI18n } from "../i18n";
+import { categoryName } from "../lib/labels";
 import { formatMoney, formatShare, shareTenths, toChartNumber } from "../lib/money";
 import { currentScheme } from "../lib/palette";
 import { type Slice, toSlices } from "../lib/slices";
@@ -116,6 +118,8 @@ export function Categories({
       );
   }
 
+  const budgets = kind === "expense" ? (summary?.category_budgets ?? []) : [];
+
   return (
     <>
       <PeriodPicker value={period} onChange={setPeriod} />
@@ -128,6 +132,17 @@ export function Categories({
         ]}
       />
       {body}
+      {budgets.length > 0 && (
+        <Card title={`${t("category_budgets")} · ${t("budget_this_month")}`}>
+          {budgets.map((b) => (
+            <BudgetBar
+              key={b.category.id}
+              budget={b}
+              label={`${b.category.emoji} ${categoryName(b.category, lang)}`}
+            />
+          ))}
+        </Card>
+      )}
     </>
   );
 }

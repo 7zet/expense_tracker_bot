@@ -33,7 +33,10 @@ export const uz: Readonly<Record<MessageKey, string>> = {
   pending_fx: "{n} ta yozuv valyuta kursini kutmoqda va hali hisobga olinmagan.",
   trend_title: "Kunlik xarajatlar",
   budget_title: "Oylik byudjet",
-  budget_of: "{limit} dan {spent}",
+  budget_this_month: "shu oy",
+  category_budgets: "Kategoriya byudjetlari",
+  former_member: "sobiq a'zo",
+  budget_of: "{spent} / {limit}",
   top_merchants: "Ko'p xarajat qilingan joylar",
   by_member: "A'zolar bo'yicha xarajatlar",
 

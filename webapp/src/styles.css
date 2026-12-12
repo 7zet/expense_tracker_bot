@@ -253,6 +253,10 @@ textarea {
   padding: 6px;
 }
 
+.budget + .budget {
+  margin-top: 14px;
+}
+
 .progress {
   height: 10px;
   border-radius: 5px;

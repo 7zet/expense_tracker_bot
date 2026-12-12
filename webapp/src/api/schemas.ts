@@ -73,6 +73,9 @@ export const CategoryTotal = z.object({
   count: z.number().int(),
 });
 
+/** Progress in the current calendar month, whatever period the summary covers. */
+export const Budget = z.object({ limit_minor: Minor, spent_minor: Minor, currency: z.string().length(3) });
+
 export const Summary = z.object({
   space_id: z.number().int(),
   currency: z.string().length(3),
@@ -102,7 +105,8 @@ export const Summary = z.object({
       count: z.number().int(),
     }),
   ),
-  budget: z.object({ limit_minor: Minor, spent_minor: Minor, currency: z.string() }).nullable(),
+  budget: Budget.nullable(),
+  category_budgets: z.array(Budget.extend({ category: Category })),
 });
 
 export const Transaction = z.object({
@@ -146,3 +150,4 @@ export type TransactionPage = z.infer<typeof TransactionPage>;
 export type Kind = z.infer<typeof Kind>;
 export type Role = z.infer<typeof Role>;
 export type SpaceType = z.infer<typeof SpaceType>;
+export type Budget = z.infer<typeof Budget>;
