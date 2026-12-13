@@ -161,16 +161,17 @@ def transcriber(respond, model="gpt-transcribe"):
 async def test_transcribe_sends_uzbek_hint():
     t, bodies = transcriber(lambda body: (200, {"text": " Salom "}))
     assert await t.transcribe(b"OggS", "voice.ogg") == "Salom"
-    for part in ('filename="voice.ogg"', 'name="languages[]"', "uz", 'name="keywords[]"', "gpt-transcribe"):
+    for part in ('filename="voice.ogg"', 'name="prompt"', "Uzbek", 'name="keywords[]"', "gpt-transcribe"):
         assert part in bodies[0]
+    assert 'name="language' not in bodies[0]  # OpenAI "uz" kodini rad etadi
     t, bodies = transcriber(lambda body: (200, {"text": "x"}), "gpt-4o-transcribe")
     await t.transcribe(b"OggS", "voice.ogg")
-    assert 'name="language"' in bodies[0] and "keywords" not in bodies[0]
+    assert 'name="prompt"' in bodies[0] and "keywords" not in bodies[0]
 
 
-async def test_rejected_language_code_falls_back_once():
-    error = {"error": {"message": "unsupported language"}}
-    t, bodies = transcriber(lambda body: (400, error) if "languages" in body else (200, {"text": "Salom"}))
+async def test_rejected_hints_fall_back_once():
+    error = {"error": {"message": "unsupported prompt"}}
+    t, bodies = transcriber(lambda body: (400, error) if 'name="prompt"' in body else (200, {"text": "Salom"}))
     assert await t.transcribe(b"x", "voice.ogg") == "Salom"
     assert await t.transcribe(b"x", "voice.ogg") == "Salom"
     assert len(bodies) == 3  # ikkinchi ovozda keraksiz urinish yo'q
@@ -183,13 +184,23 @@ async def test_bad_audio_does_not_turn_hints_off():
         await t.transcribe(b"x", "voice.ogg")
     broken = False
     await t.transcribe(b"x", "voice.ogg")
-    assert "languages" in bodies[-1]
+    assert 'name="prompt"' in bodies[-1]
 
 
 @pytest.mark.parametrize("status,expected", [(401, "kaliti"), (500, "Birozdan keyin"), (429, "Birozdan keyin")])
 async def test_transcription_errors(status, expected):
     t, _ = transcriber(lambda body: (status, {"error": {"message": "x"}}))
     with pytest.raises(TranscriptionError, match=expected):
+        await t.transcribe(b"x", "voice.ogg")
+
+
+@pytest.mark.parametrize("error", [
+    {"message": "You have no credits remaining. Add credits to continue using the API."},
+    {"message": "x", "code": "insufficient_quota"},
+])
+async def test_no_credits_is_not_reported_as_temporary(error):
+    t, _ = transcriber(lambda body: (429, {"error": error}))
+    with pytest.raises(TranscriptionError, match="mablag' tugagan"):
         await t.transcribe(b"x", "voice.ogg")
 
 

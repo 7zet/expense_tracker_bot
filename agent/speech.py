@@ -8,7 +8,8 @@ import openai
 
 log = logging.getLogger(__name__)
 
-LANGUAGE = "uz"
+# OpenAI "uz" til kodini rad etadi, shuning uchun til matn bilan aytiladi
+PROMPT = "Ovozli xabar o'zbek tilida (Uzbek), lotin yozuvida."
 KEYWORDS = ["so'm", "ming", "mln", "avans", "to'y", "s'yomka", "montaj", "deadline", "mijoz", "qarz"]
 
 
@@ -26,12 +27,9 @@ class OpenAITranscriber:
     def __init__(self, client: Any, model: str):
         self._client = client
         self._model = model
-        # gpt-transcribe "languages" va "keywords" oladi, oldingi modellar bitta "language"
-        self._hints: dict[str, Any] = (
-            {"languages": [LANGUAGE], "keywords": KEYWORDS}
-            if model.startswith("gpt-transcribe")
-            else {"language": LANGUAGE}
-        )
+        self._hints: dict[str, Any] = {"prompt": PROMPT}
+        if model.startswith("gpt-transcribe"):  # oldingi modellar "keywords" olmaydi
+            self._hints["keywords"] = KEYWORDS
 
     async def transcribe(self, audio: bytes, filename: str) -> str:
         try:
@@ -40,7 +38,7 @@ class OpenAITranscriber:
             except openai.BadRequestError as error:
                 if not self._hints:
                     raise
-                # O'zbek tili kodi rasman tasdiqlanmagan: rad etilsa, til avtomatik aniqlanadi
+                # Model ko'rsatmalarni qabul qilmasa, til avtomatik aniqlanadi
                 log.warning("transkripsiya ko'rsatmalarsiz qayta yuborilmoqda: %s", error)
                 text = await self._request(audio, filename, {})
                 self._hints = {}
@@ -56,9 +54,19 @@ class OpenAITranscriber:
         return result.text.strip()
 
 
+def _no_credits(error: openai.APIError) -> bool:
+    """429 ikki xil: so'rov ko'p (kutish yordam beradi) yoki pul tugagan (yordam bermaydi)."""
+    return error.code == "insufficient_quota" or "no credits" in str(error).lower()
+
+
 def _error_text(error: openai.APIError) -> str:
     if isinstance(error, openai.AuthenticationError | openai.PermissionDeniedError):
         return "Ovozni matnga aylantirish kaliti ishlamayapti. Bot egasi sozlamalarni tekshirishi kerak."
+    if isinstance(error, openai.RateLimitError) and _no_credits(error):
+        return (
+            "Ovozni matnga aylantirish uchun OpenAI hisobida mablag' tugagan. "
+            "Bot egasi hisobni to'ldirishi kerak. Hozircha matn bilan yozing."
+        )
     if isinstance(error, openai.BadRequestError):
         return "Bu ovozni o'qib bo'lmadi. Qayta yuborib ko'ring yoki matn bilan yozing."
     return "Ovozni hozir matnga aylantirib bo'lmadi. Birozdan keyin yuboring yoki matn bilan yozing."
