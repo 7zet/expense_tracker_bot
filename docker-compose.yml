@@ -2,6 +2,7 @@ x-app: &app
   build: .
   init: true
   restart: unless-stopped
+  mem_limit: 768m # serverdagi boshqa loyihalarga xalaqit bermasligi uchun
   env_file: .env
   environment:
     # .env dagi qiymatdan ustun: konteynerlar doim shu yerdagi bazaga ulanadi
@@ -22,6 +23,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
+    mem_limit: 512m
     environment: # port tashqariga ochilmaydi: bazaga faqat shu fayldagi konteynerlar ulana oladi
       POSTGRES_USER: bot
       POSTGRES_DB: bot

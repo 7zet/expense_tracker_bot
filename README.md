@@ -56,25 +56,40 @@ Botga Telegram'da `/start` yozing.
 
 Eslatmalar doim kelishi uchun bot o'chmaydigan kompyuterda turishi kerak. Ubuntu o'rnatilgan oddiy VPS kifoya. Domen va ochiq port kerak emas.
 
-1. Serverga [Docker o'rnating](https://docs.docker.com/engine/install/ubuntu/).
-2. O'z kompyuteringizda loyiha papkasidan fayllarni yuboring (`user@server` o'rniga o'zingiznikini yozing):
+Kerak: Ubuntu, 1 GB bo'sh xotira, 6 GB bo'sh disk. Bot serverdagi boshqa loyihalarga tegmaydi: port ochmaydi, o'z bazasi bilan keladi, xotirasi cheklangan.
 
-   ```bash
-   rsync -av --exclude .venv --exclude .git --exclude data ./ user@server:videograf-bot/
-   ```
+**1. Bot hozir ishlab turgan kompyuterda** loyiha papkasida:
 
-   `.env` ham shu bilan boradi.
-3. **Kompyuterdagi botni to'xtating.** Bitta token bilan bir vaqtda faqat bitta bot ishlaydi.
-4. Serverda:
+```bash
+bash deploy/pack.sh
+```
 
-   ```bash
-   cd videograf-bot
-   chmod 600 .env
-   docker compose up -d --build
-   docker compose logs -f bot worker
-   ```
+Ish stolida `videograf-server.tar.gz` paydo bo'ladi: ichida kod, `.env` va baza. **Shu paytdan bu kompyuterdagi bot to'xtaydi**, chunki bitta token bilan faqat bitta bot ishlaydi. Faylda kalitlar va mijozlar ma'lumoti bor: uni USB yoki AirDrop bilan o'tkazing, Telegram yoki GitHub orqali yubormang.
 
-Server qayta yonsa, bot o'zi ishga tushadi. Kodni yangilash uchun 2-qadam va `docker compose up -d --build` ni takrorlang. Ma'lumotlar saqlanib qoladi, baza tuzilishi o'zgarsa, oldin avtomatik nusxa olinadi.
+**2. Serverga kira oladigan kompyuterda** (`user@server` o'rniga o'zingiznikini yozing):
+
+```bash
+scp videograf-server.tar.gz user@server:
+ssh user@server
+```
+
+**3. Serverda:**
+
+```bash
+tar -xzf videograf-server.tar.gz && cd videograf-bot
+sudo bash deploy/install.sh --tekshir   # faqat tekshiradi
+sudo bash deploy/install.sh             # o'rnatadi
+```
+
+Docker yo'q bo'lsa, skript shuni aytadi: `sudo bash deploy/install.sh --docker` uni ham o'rnatadi. Skript ma'lumotlarni ko'chiradi, har bir jadvaldagi yozuvlar soni va summalarni solishtiradi va faqat mos kelsa botni yoqadi.
+
+**4.** `TAYYOR` chiqqach, ko'chirish faylini hamma joydan o'chiring: serverda `rm ~/videograf-server.tar.gz`, ikkala kompyuterda ham.
+
+**Ko'chirishdan voz kechsangiz**, birinchi kompyuterda `docker compose start bot worker` bering. Serverdagi bot ishlab tursa, buni qilmang.
+
+**Kodni yangilash:** `bash deploy/pack.sh --kod` faqat kodni yig'adi (`videograf-server-kod.tar.gz`). Uni serverga yuborib, o'sha joyda oching va `sudo bash deploy/install.sh` ni qayta bering. `.env` va ma'lumotlar saqlanib qoladi, baza tuzilishi o'zgarsa, oldin avtomatik nusxa olinadi.
+
+Server qayta yonsa, bot o'zi ishga tushadi.
 
 ## 5. Zaxira nusxa
 
