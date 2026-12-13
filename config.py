@@ -20,6 +20,11 @@ class Config:
     default_tz: str
     allowed_users: frozenset[int]
     owner_id: int | None
+    webapp_url: str = ""  # bo'sh bo'lsa, botda ilova tugmalari chiqmaydi
+    session_secret: str = ""
+    initdata_max_age: int = 3600
+    cors_origins: tuple[str, ...] = ()
+    webapp_dir: Path = Path("webapp/dist")
 
 
 def load_config() -> Config:
@@ -36,6 +41,11 @@ def load_config() -> Config:
         default_tz=os.getenv("DEFAULT_TZ") or "Asia/Tashkent",
         allowed_users=frozenset(int(x) for x in allowed.split(",") if x.strip()),
         owner_id=int(os.getenv("OWNER_ID") or 0) or None,
+        webapp_url=(os.getenv("WEBAPP_URL") or "").strip().rstrip("/"),
+        session_secret=os.getenv("API_SESSION_SECRET", ""),
+        initdata_max_age=int(os.getenv("INITDATA_MAX_AGE") or 3600),
+        cors_origins=tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()),
+        webapp_dir=Path(os.getenv("WEBAPP_DIR") or "webapp/dist"),
     )
 
 

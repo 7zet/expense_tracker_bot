@@ -22,6 +22,7 @@ class Ctx:
     user_id: int
     tz: ZoneInfo
     now: datetime
+    source: str = "bot"  # amallar jurnaliga: bot yoki ilova
 
     @property
     def today(self) -> date:

@@ -144,6 +144,55 @@ async def list_money(conn: Connection, table: str, user_id: int) -> list[dict]:
     )
 
 
+MONEY_ROWS = """
+SELECT m.*, p.title AS project_title, c.id AS client_id, c.name AS client_name FROM (
+    SELECT 'payment' AS kind, id, amount, paid_on AS day, NULL AS category, method, notes AS note,
+           project_id, created_at, updated_at FROM payments WHERE user_id = %(user)s
+    UNION ALL
+    SELECT 'expense', id, amount, spent_on, category, NULL, description,
+           project_id, created_at, updated_at FROM expenses WHERE user_id = %(user)s
+) AS m
+LEFT JOIN projects p ON p.user_id = %(user)s AND p.id = m.project_id
+LEFT JOIN clients c ON c.user_id = %(user)s AND c.id = p.client_id
+"""
+
+
+async def money_page(
+    conn: Connection, user_id: int, filters: dict, after: tuple | None, limit: int
+) -> tuple[list[dict], dict]:
+    """Kirim va chiqim bitta ro'yxatda, yangisi birinchi; filtr bo'yicha jami summalar bilan.
+    after: oldingi sahifaning oxirgi qatori (day, created_at, kind, id)."""
+    conditions = {
+        "kind": "m.kind = %(kind)s",
+        "start": "m.day >= %(start)s",
+        "end": "m.day <= %(end)s",
+        "category": "m.category = %(category)s",
+        "project_id": "m.project_id = %(project_id)s",
+        "client_id": "c.id = %(client_id)s",
+    }
+    used = {k: v for k, v in filters.items() if v is not None}
+    where = [conditions[k] for k in used]
+    params = {**used, "user": user_id, "limit": limit}
+    base = MONEY_ROWS + (f" WHERE {' AND '.join(where)}" if where else "")
+    sums = await fetch_one(
+        conn,
+        f"""SELECT COALESCE(SUM(amount) FILTER (WHERE kind = 'payment'), 0)::bigint AS income,
+                   COALESCE(SUM(amount) FILTER (WHERE kind = 'expense'), 0)::bigint AS expense,
+                   COUNT(*) AS count FROM ({base}) AS t""",
+        params,
+    )
+    if after:
+        where.append("(m.day, m.created_at, m.kind, m.id) < (%(a0)s, %(a1)s, %(a2)s, %(a3)s)")
+        params.update({f"a{i}": v for i, v in enumerate(after)})
+    rows = await fetch_all(
+        conn,
+        MONEY_ROWS + (f" WHERE {' AND '.join(where)}" if where else "")
+        + " ORDER BY m.day DESC, m.created_at DESC, m.kind DESC, m.id DESC LIMIT %(limit)s",
+        params,
+    )
+    return rows, sums
+
+
 # --- hisobotlar ---
 
 
@@ -183,6 +232,23 @@ async def by_project_type(conn: Connection, user_id: int, start: str, end: str) 
                  FROM expenses x JOIN projects p ON p.user_id = x.user_id AND p.id = x.project_id
                 WHERE x.user_id = %(u)s AND x.spent_on BETWEEN %(s)s AND %(e)s
              ) AS t GROUP BY type ORDER BY income DESC, type""",
+        {"u": user_id, "s": start, "e": end},
+    )
+
+
+async def by_project(conn: Connection, user_id: int, start: str, end: str) -> list[dict]:
+    return await fetch_all(
+        conn,
+        """SELECT p.id AS project_id, p.title, SUM(t.income)::bigint AS income, SUM(t.expense)::bigint AS expense,
+                  (SUM(t.income) - SUM(t.expense))::bigint AS profit
+             FROM (
+               SELECT project_id, amount AS income, 0 AS expense FROM payments
+                WHERE user_id = %(u)s AND paid_on BETWEEN %(s)s AND %(e)s
+               UNION ALL
+               SELECT project_id, 0, amount FROM expenses
+                WHERE user_id = %(u)s AND spent_on BETWEEN %(s)s AND %(e)s AND project_id IS NOT NULL
+             ) AS t JOIN projects p ON p.user_id = %(u)s AND p.id = t.project_id
+            GROUP BY p.id, p.title ORDER BY profit DESC, p.id""",
         {"u": user_id, "s": start, "e": end},
     )
 
@@ -307,6 +373,42 @@ async def drop_pending(conn: Connection, user_id: int, token: str) -> bool:
 
 async def drop_expired_pending(conn: Connection, now: str) -> None:
     await conn.execute("DELETE FROM pending_actions WHERE expires_at <= %s", (now,))
+
+
+# --- amallar jurnali va takroriy so'rovlar ---
+
+
+async def add_audit(
+    conn: Connection, user_id: int, source: str, action: str, kind: str, record_id: int | None,
+    data: dict, now: str,
+) -> None:
+    await conn.execute(
+        """INSERT INTO audit_log (user_id, source, action, kind, record_id, data, created_at)
+           VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+        (user_id, source, action, kind, record_id, Jsonb(data), now),
+    )
+
+
+async def list_audit(conn: Connection, user_id: int, limit: int) -> list[dict]:
+    return await fetch_all(
+        conn, "SELECT * FROM audit_log WHERE user_id = %s ORDER BY id DESC LIMIT %s", (user_id, limit)
+    )
+
+
+async def get_saved_response(conn: Connection, user_id: int, key: str) -> dict | None:
+    return await fetch_one(
+        conn, "SELECT request, response FROM idempotency_keys WHERE user_id = %s AND key = %s", (user_id, key)
+    )
+
+
+async def save_response(
+    conn: Connection, user_id: int, key: str, request: str, response: dict, now: str, keep_after: str
+) -> None:
+    await conn.execute("DELETE FROM idempotency_keys WHERE user_id = %s AND created_at < %s", (user_id, keep_after))
+    await conn.execute(
+        "INSERT INTO idempotency_keys (user_id, key, request, response, created_at) VALUES (%s, %s, %s, %s, %s)",
+        (user_id, key, request, Jsonb(response), now),
+    )
 
 
 # --- navbat ---

@@ -26,7 +26,7 @@ MAX_ITERATIONS = 10
 MAX_TOKENS = 16_000
 MAX_ROWS = 50
 CACHE = {"type": "ephemeral"}
-HIDDEN = frozenset({"user_id", "created_at", "name_key"})
+HIDDEN = frozenset({"user_id", "created_at", "updated_at", "name_key"})
 YES = frozenset({"ha", "xa", "ha ochir", "xa ochir", "ochir", "tasdiqlayman"})
 NO = frozenset({"yoq", "yoq ochirma", "ochirma", "bekor", "bekor qil"})
 

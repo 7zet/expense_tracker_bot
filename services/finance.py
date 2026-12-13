@@ -111,6 +111,59 @@ def _period(start: str | date, end: str | date) -> tuple[str, str]:
     return start, end
 
 
+DAILY_LIMIT = 62  # bundan uzun davr oylar bo'yicha chiziladi
+
+
+def is_long(start: str, end: str) -> bool:
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days + 1 > DAILY_LIMIT
+
+
+async def get_report(ctx: Ctx, start: str | date, end: str | date) -> dict:
+    """Ilovadagi hisobot: botdagi bilan bir xil raqamlar va xuddi shu uzunlikdagi oldingi davr."""
+    start, end = _period(start, end)
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    if last - first > timedelta(days=366 * 5):
+        raise InvalidInput("Davr 5 yildan oshmasin")
+    before = first - timedelta(days=1)
+    by = "month" if is_long(start, end) else "day"
+    async with ctx.db.read() as conn:
+        by_project = await queries.by_project(conn, ctx.user_id, start, end)
+    return {
+        "current": await get_summary(ctx, start, end),
+        "previous": await get_summary(ctx, before - (last - first), before),
+        "by": by,
+        "flow": await get_cash_flow(ctx, start, end, by=by),
+        "by_project": by_project,
+        "delivered": sum(
+            1 for p in await projects.find_projects(ctx) if p["delivered_on"] and start <= p["delivered_on"] <= end
+        ),
+    }
+
+
+async def list_records(
+    ctx: Ctx, *, kind: str | None = None, start: str | None = None, end: str | None = None,
+    category: str | None = None, project_id: int | None = None, client_id: int | None = None,
+    after: tuple | None = None, limit: int = 50,
+) -> dict:
+    """Kirim va chiqim bitta ro'yxatda, yangisi birinchi. next: keyingi sahifa boshlanadigan joy."""
+    if kind not in (None, "payment", "expense"):
+        raise InvalidInput("Tur payment yoki expense bo'lishi kerak")
+    if category is not None:
+        category = fields.one_of(fields.EXPENSE_CATEGORIES)(category, ctx)
+    filters = {
+        "kind": kind, "start": start and fields.day(start), "end": end and fields.day(end),
+        "category": category, "project_id": project_id, "client_id": client_id,
+    }
+    async with ctx.db.read() as conn:
+        rows, sums = await queries.money_page(conn, ctx.user_id, filters, after, limit + 1)
+    page = rows[:limit]
+    last = page[-1] if len(rows) > limit else None
+    return {
+        "items": page, **sums,
+        "next": (last["day"], last["created_at"], last["kind"], last["id"]) if last else None,
+    }
+
+
 async def get_summary(ctx: Ctx, start: str | date, end: str | date) -> dict:
     start, end = _period(start, end)
     async with ctx.db.read() as conn:

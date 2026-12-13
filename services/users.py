@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from db import crud, queries
 from db.database import Database
-from services import fields
+from services import audit, fields
 from services.context import Ctx, utc_iso
 from services.errors import InvalidInput, NotFound
 
@@ -75,6 +75,7 @@ async def update_settings(
         raise InvalidInput("O'zgartirish uchun hech narsa berilmadi")
     async with ctx.transaction() as conn:
         await queries.update_user(conn, ctx.user_id, values)
+        await audit.log(conn, ctx, "o'zgartirildi", "settings", None, values)
     return await get_settings(ctx)
 
 

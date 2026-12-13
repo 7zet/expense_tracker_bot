@@ -2,7 +2,7 @@
 
 from db import crud, queries
 from db.database import Connection
-from services import fields, records
+from services import audit, fields, records
 from services.context import Ctx
 from services.errors import Ambiguous
 from services.projects_view import present
@@ -44,6 +44,7 @@ async def resolve(
 async def _fill_phone(conn: Connection, ctx: Ctx, client_id: int, phone: str) -> dict:
     data = fields.clean(ctx, "client", {"phone": phone}, partial=True)
     await crud.update(conn, "clients", ctx.user_id, client_id, data)
+    await audit.log(conn, ctx, "o'zgartirildi", "client", client_id, data)
     return await records.require(conn, ctx, "client", client_id)
 
 
@@ -85,3 +86,18 @@ async def get_client_history(ctx: Ctx, client_id: int) -> dict:
         "total_paid": sum(p["paid"] for p in projects),
         "total_debt": sum(p["debt"] for p in projects),
     }
+
+
+async def list_with_totals(ctx: Ctx, query: str | None = None) -> list[dict]:
+    """Mijozlar ism tartibida: loyihalar soni, jami to'lovi va qarzi bilan."""
+    found = await find_clients(ctx, query)
+    async with ctx.db.read() as conn:
+        rows = [present(r) for r in await queries.list_projects(conn, ctx.user_id)]
+    totals: dict[int, dict] = {}
+    for p in rows:
+        t = totals.setdefault(p["client_id"], {"projects": 0, "total_paid": 0, "total_debt": 0})
+        t["projects"] += 1
+        t["total_paid"] += p["paid"]
+        t["total_debt"] += p["debt"]
+    empty = {"projects": 0, "total_paid": 0, "total_debt": 0}
+    return sorted(({**c, **totals.get(c["id"], empty)} for c in found), key=lambda c: (name_key(c["name"]), c["id"]))

@@ -13,6 +13,10 @@ class NotFound(ServiceError):
     pass
 
 
+class Conflict(ServiceError):
+    """Yozuv ochilganidan keyin boshqa joyda o'zgargan."""
+
+
 class Ambiguous(ServiceError):
     """Bir nechta mos yozuv bor: foydalanuvchidan aniqlashtirish kerak."""
 

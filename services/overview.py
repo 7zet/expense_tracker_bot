@@ -1,9 +1,10 @@
 """Kun manzarasi: /bugun buyrug'i va ertalabki brif uchun umumiy ma'lumot."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
-from services import assets, finance, planner, projects
+from services import assets, fields, finance, planner, projects
 from services.context import Ctx
+from services.errors import InvalidInput
 
 
 async def get_day_overview(ctx: Ctx) -> dict:
@@ -28,6 +29,23 @@ async def get_week_overview(ctx: Ctx) -> dict:
     return {
         "shoots": await projects.get_schedule(ctx, ctx.today, end),
         "deadlines": await projects.get_deadlines(ctx, within_days=6),
+    }
+
+
+async def get_calendar(ctx: Ctx, start: str | date, end: str | date) -> dict:
+    """Davrdagi s'yomkalar, deadline'lar (yopilganlari ham) va muddatli vazifalar."""
+    start, end = fields.day(start), fields.day(end)
+    if (date.fromisoformat(end) - date.fromisoformat(start)).days > 100:
+        raise InvalidInput("Kalendar bir martada 100 kundan ko'p ko'rsatmaydi")
+    return {
+        "shoots": await projects.get_schedule(ctx, start, end),
+        "deadlines": [
+            p for p in await projects.find_projects(ctx)
+            if p["deadline"] and start <= p["deadline"] <= end and p["status"] != fields.CANCELLED
+        ],
+        "tasks": [
+            t for t in await planner.list_tasks(ctx, include_done=True, due_until=end) if t["due_date"] >= start
+        ],
     }
 
 

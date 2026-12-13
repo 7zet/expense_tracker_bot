@@ -6,9 +6,9 @@ from typing import Any
 
 from db import crud, queries
 from db.database import Connection, IntegrityError
-from services import fields
+from services import audit, fields
 from services.context import Ctx, utc_iso
-from services.errors import InvalidInput, NotFound
+from services.errors import Conflict, InvalidInput, NotFound
 from services.text import human_date, money, name_key
 
 CONFIRM_TTL = timedelta(minutes=15)
@@ -43,7 +43,12 @@ async def insert(conn: Connection, ctx: Ctx, kind: str, values: dict, **extra: A
     record_id = await crud.insert(
         conn, table, ctx.user_id, {**data, **extra, "created_at": ctx.stamp}
     )
+    await audit.log(conn, ctx, "qo'shildi", kind, record_id, _given(data))
     return await require(conn, ctx, kind, record_id)
+
+
+def _given(data: dict) -> dict:
+    return {k: v for k, v in data.items() if v is not None and k != "name_key"}
 
 
 async def add(ctx: Ctx, kind: str, values: dict) -> dict:
@@ -51,12 +56,20 @@ async def add(ctx: Ctx, kind: str, values: dict) -> dict:
         return await insert(conn, ctx, kind, values)
 
 
-async def update(ctx: Ctx, kind: str, record_id: int, changes: dict) -> dict:
+def ensure_fresh(row: dict, expected: str | None) -> None:
+    """expected: foydalanuvchi ko'rib turgan nusxaning updated_at qiymati."""
+    if expected is not None and row["updated_at"] != expected:
+        raise Conflict("Bu yozuv boshqa joyda o'zgargan. Ma'lumot yangilandi, qaytadan tekshiring")
+
+
+async def update(
+    ctx: Ctx, kind: str, record_id: int, changes: dict, *, expected: str | None = None
+) -> dict:
     """None qiymati ixtiyoriy maydonni tozalaydi."""
     if not changes:
         raise InvalidInput("O'zgartirish uchun hech narsa berilmadi")
     async with ctx.transaction() as conn:
-        await require(conn, ctx, kind, record_id)
+        ensure_fresh(await require(conn, ctx, kind, record_id), expected)
         data = await _prepare(conn, ctx, kind, fields.clean(ctx, kind, changes, partial=True))
         try:
             await crud.update(conn, fields.KINDS[kind].table, ctx.user_id, record_id, data)
@@ -64,6 +77,8 @@ async def update(ctx: Ctx, kind: str, record_id: int, changes: dict) -> dict:
             if kind != "template":
                 raise
             raise InvalidInput("Bu nomli shablon allaqachon bor") from None
+        data.pop("name_key", None)
+        await audit.log(conn, ctx, "o'zgartirildi", kind, record_id, data)
         return await require(conn, ctx, kind, record_id)
 
 
@@ -164,6 +179,7 @@ async def confirm_delete(ctx: Ctx, token: str) -> str:
         if kind == "project":
             await queries.delete_project_children(conn, ctx.user_id, record_id)
         await crud.delete(conn, fields.KINDS[kind].table, ctx.user_id, record_id)
+        await audit.log(conn, ctx, "o'chirildi", kind, record_id, {"tavsif": pending["description"]})
     return pending["description"]
 
 

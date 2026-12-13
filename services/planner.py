@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from db import crud, queries
-from services import fields, projects, records
+from services import audit, fields, projects, records
 from services.context import Ctx
 from services.errors import NotFound
 from services.text import human_date, matches, money, name_key
@@ -20,6 +20,7 @@ async def save_template(ctx: Ctx, name: str, body: str) -> dict:
         if old is None:
             return {**await records.insert(conn, ctx, "template", data), "created": True}
         await crud.update(conn, "templates", ctx.user_id, old["id"], {"body": data["body"]})
+        await audit.log(conn, ctx, "o'zgartirildi", "template", old["id"], {"body": data["body"]})
         return {**await records.require(conn, ctx, "template", old["id"]), "created": False}
 
 
@@ -82,6 +83,7 @@ async def complete_task(ctx: Ctx, task_id: int, *, done: bool = True) -> dict:
             await crud.update(
                 conn, "tasks", ctx.user_id, task_id, {"done_at": ctx.stamp if done else None}
             )
+            await audit.log(conn, ctx, "bajarildi" if done else "qayta ochildi", "task", task_id)
         return await records.require(conn, ctx, "task", task_id)
 
 
@@ -125,6 +127,7 @@ async def cancel_reminder(ctx: Ctx, reminder_id: int) -> dict:
         if row["sent_at"]:
             raise NotFound(f"Eslatma #{reminder_id} allaqachon yuborilgan")
         await crud.delete(conn, "reminders", ctx.user_id, reminder_id)
+        await audit.log(conn, ctx, "o'chirildi", "reminder", reminder_id, {"tavsif": row["text"]})
     return _local(ctx, row)
 
 

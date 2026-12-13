@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from db import crud, queries
 from db.database import Connection
-from services import clients, fields, records
+from services import audit, clients, fields, records
 from services.context import Ctx
 from services.errors import InvalidInput, NotFound
 from services.projects_view import present
@@ -89,8 +89,10 @@ async def create_project(
     }
 
 
-async def update_project(ctx: Ctx, project_id: int, changes: dict) -> dict:
-    await records.update(ctx, "project", project_id, changes)
+async def update_project(
+    ctx: Ctx, project_id: int, changes: dict, *, expected: str | None = None
+) -> dict:
+    await records.update(ctx, "project", project_id, changes, expected=expected)
     async with ctx.db.read() as conn:
         project = await load(conn, ctx, project_id)
         conflicts = await _conflicts(conn, ctx, project) if "shoot_date" in changes else []
@@ -115,16 +117,21 @@ async def _log_status(
 
 
 async def set_project_status(
-    ctx: Ctx, project_id: int, status: str, *, changed_on: str | date | None = None
+    ctx: Ctx, project_id: int, status: str, *, changed_on: str | date | None = None,
+    expected: str | None = None,
 ) -> dict:
     """changed_on: "kecha topshirdim" kabi holatlar uchun, default bugun."""
     status = fields.one_of(fields.PROJECT_STATUSES)(status, ctx)
     changed = fields.past_day(changed_on or ctx.today, ctx)
     async with ctx.transaction() as conn:
         project = await load(conn, ctx, project_id)
+        records.ensure_fresh(project, expected)
         if project["status"] != status:
             await crud.update(conn, "projects", ctx.user_id, project_id, {"status": status})
             await _log_status(conn, ctx, project_id, project["status"], status, changed)
+            await audit.log(
+                conn, ctx, "holati o'zgardi", "project", project_id, {"eski": project["status"], "yangi": status}
+            )
         return await load(conn, ctx, project_id)
 
 
