@@ -7,11 +7,11 @@ from datetime import datetime
 
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramUnauthorizedError
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
 from agent.loop import Agent, make_client
 from agent.speech import make_transcriber
-from bot.handlers import COMMANDS, build_router
+from bot.handlers import APP_COMMAND, COMMANDS, build_router
 from bot.middleware import UserMiddleware
 from config import load_config, setup_logging
 from db.database import Database
@@ -48,13 +48,19 @@ async def main() -> None:
         Bot(config.telegram_token) as bot,
     ):
         dispatcher = Dispatcher(
-            agent=Agent(client, config.claude_model), transcriber=transcriber, config=config
+            agent=Agent(client, config.claude_model), transcriber=transcriber, config=config,
+            webapp_url=config.webapp_url,
         )
         dispatcher.include_router(
             build_router(UserMiddleware(db, config.default_tz, config.allowed_users))
         )
+        commands = {**(APP_COMMAND if config.webapp_url else {}), **COMMANDS}
         try:
-            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS.items()])
+            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in commands.items()])
+            if config.webapp_url:
+                await bot.set_chat_menu_button(
+                    menu_button=MenuButtonWebApp(text="📱 Ilova", web_app=WebAppInfo(url=config.webapp_url + "/"))
+                )
         except TelegramUnauthorizedError:
             sys.exit("TELEGRAM_TOKEN noto'g'ri. @BotFather bergan tokenni .env faylga qayta kiriting")
         # Avtomatik xabarlarni alohida jarayon yuboradi: python -m scheduler

@@ -33,6 +33,7 @@ class Reply:
     forwards: list[str] = field(default_factory=list)  # alohida, forward qilinadigan xabarlar
     attachments: list[Attachment] = field(default_factory=list)
     confirmations: list[Confirmation] = field(default_factory=list)
+    screens: set[str] = field(default_factory=set)  # javobga tegishli ilova ekranlari
 
 
 @dataclass

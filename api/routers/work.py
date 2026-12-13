@@ -12,6 +12,7 @@ from api.schemas import (
     ClientIn,
     ClientItem,
     ClientPatch,
+    ClientSaved,
     DoneIn,
     Ok,
     Page,
@@ -90,7 +91,7 @@ async def list_clients(ctx: CtxDep, q: str | None = None, cursor: CursorQuery = 
     return paginate(await clients.list_with_totals(ctx, q), cursor, limit)
 
 
-@router.post("/clients", response_model=Client, status_code=201, tags=["clients"])
+@router.post("/clients", response_model=ClientSaved, status_code=201, tags=["clients"])
 async def create_client(body: ClientIn, once: OnceDep):
     return await once(lambda ctx: clients.add_client(ctx, **body.model_dump()))
 

@@ -230,3 +230,21 @@ async def test_scheduler_runs_tick_every_minute():
     await job.func()
     scheduler.shutdown(wait=False)
     await asyncio.sleep(0)
+
+
+async def test_messages_open_matching_screen(db, ctx):
+    robot = Robot(db)
+    robot.notifier = Notifier(db, Bot("1:test", session=robot.telegram), webapp_url="https://ilova.test")
+    await project(ctx, shoot_date="2026-12-15")
+    await planner.set_reminder(ctx, "Qo'ng'iroq", "2026-12-14 07:00")
+    await finance.add_expense(ctx, 50_000, "transport")
+
+    async def urls(moment):
+        await robot.at(moment)
+        return [c.reply_markup.inline_keyboard[0][0].web_app.url.removeprefix("https://ilova.test")
+                for c in robot.telegram.named("SendMessage")]
+
+    assert await urls("2026-12-14 07:00") == ["/calendar?tab=tasks"]
+    assert await urls("2026-12-14 08:00") == ["/"]
+    assert await urls("2026-12-14 09:00") == ["/reports?period=week&day=2026-12-07"]
+    assert await urls("2026-12-14 20:00") == ["/equipment?tab=checklist"]

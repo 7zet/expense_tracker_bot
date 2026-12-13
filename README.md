@@ -48,13 +48,13 @@ docker compose logs -f bot worker     # loglarni ko'rish (chiqish: Ctrl+C)
 docker compose stop                   # to'xtatish
 ```
 
-Uchta konteyner ishga tushadi: `postgres` (baza), `bot` (javob beradi) va `worker` (eslatma, brif, hisobot va kunlik zaxira nusxani o'zi yuboradi).
+To'rtta konteyner ishga tushadi: `postgres` (baza), `bot` (javob beradi), `worker` (eslatma, brif, hisobot va kunlik zaxira nusxani o'zi yuboradi) va `api` (Mini App, 5-bo'lim).
 
 Botga Telegram'da `/start` yozing.
 
 ## 4. Serverga qo'yish
 
-Eslatmalar doim kelishi uchun bot o'chmaydigan kompyuterda turishi kerak. Ubuntu o'rnatilgan oddiy VPS kifoya. Domen va ochiq port kerak emas.
+Eslatmalar doim kelishi uchun bot o'chmaydigan kompyuterda turishi kerak. Ubuntu o'rnatilgan oddiy VPS kifoya. Bot uchun domen va ochiq port kerak emas, ular faqat ilovaga kerak (5-bo'lim).
 
 Kerak: Ubuntu, 1 GB bo'sh xotira, 6 GB bo'sh disk. Bot serverdagi boshqa loyihalarga tegmaydi: port ochmaydi, o'z bazasi bilan keladi, xotirasi cheklangan.
 
@@ -91,7 +91,28 @@ Docker yo'q bo'lsa, skript shuni aytadi: `sudo bash deploy/install.sh --docker` 
 
 Server qayta yonsa, bot o'zi ishga tushadi.
 
-## 5. Zaxira nusxa
+## 5. Mini App (ilova)
+
+Telegram ichida ochiladigan ilova: bugungi ishlar, loyihalar, pul, kalendar, mijozlar, texnika, fayllar, shablonlar va hisobotlar. Bot bilan bitta bazada ishlaydi. Ilova ulanmagan bo'lsa ham bot odatdagidek ishlayveradi.
+
+Telegram faqat HTTPS manzilni ochadi, shuning uchun domen kerak.
+
+**1. Domen.** Subdomen oching (masalan `ilova.domeningiz.uz`) va uning A yozuvini server IP'siga yo'naltiring.
+
+**2. nginx va sertifikat.** Serverda, `videograf-bot` papkasida:
+
+```bash
+sed 's/ILOVA_DOMENI/ilova.domeningiz.uz/' deploy/nginx.conf | sudo tee /etc/nginx/sites-available/videograf-ilova
+sudo ln -s /etc/nginx/sites-available/videograf-ilova /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d ilova.domeningiz.uz
+```
+
+**3. Botga ulash.** `.env` da `WEBAPP_URL=https://ilova.domeningiz.uz`, keyin `docker compose up -d`. Shundan so'ng chat pastida "📱 Ilova" tugmasi, `/app` buyrug'i va xabarlarda kerakli ekranni ochadigan tugmalar paydo bo'ladi. BotFather'da hech narsa qilish shart emas.
+
+Ilovaga botdagi bilan bir xil odamlar kira oladi (`ALLOWED_USERS`), har kim faqat o'z yozuvlarini ko'radi. 8090-port band bo'lsa, `.env` da `API_PUBLISH_PORT` ni va nginx saytidagi portni almashtiring.
+
+## 6. Zaxira nusxa
 
 `worker` har kuni bir marta nusxa oladi, oxirgi 14 tasi saqlanadi. Qo'lda olish:
 
@@ -128,7 +149,7 @@ docker compose up -d
 
 Yozuvlar soni, summalar va har bir maydon eski baza bilan solishtiriladi. Farq chiqsa, hech narsa yozilmaydi.
 
-## 6. Muammo bo'lsa
+## 7. Muammo bo'lsa
 
 Avval loglarga qarang: `docker compose logs --tail 50 bot worker`
 
@@ -142,15 +163,17 @@ Avval loglarga qarang: `docker compose logs --tail 50 bot worker`
 | "AI xizmatida vaqtinchalik xato" qayta-qayta chiqsa | Aniq sabab logda. Hisobda pul tugagan bo'lishi ham mumkin |
 | Bot javob beradi, lekin eslatmalar kelmaydi | `docker compose ps`: `worker` ishlab turganini tekshiring |
 | `password authentication failed` | `POSTGRES_PASSWORD` birinchi ishga tushirishdan keyin o'zgartirilgan. Eski qiymatni qaytaring |
+| Botda "📱 Ilova" tugmasi yo'q | `WEBAPP_URL` bo'sh yoki `https://` bilan boshlanmagan |
+| Ilovada "Kirib bo'lmadi" | Ilovani yopib, botdan qayta oching. Takrorlansa: `docker compose logs api` |
 | "Ovozli xabarlar hali sozlanmagan" | `OPENAI_API_KEY` ni kiriting |
 
 `.env` o'zgargandan keyin `docker compose up -d` ni qayta bering.
 
-## 7. Maxfiylik
+## 8. Maxfiylik
 
 Mijozlar va pul haqidagi yozuvlar sizning bazangizda turadi. Lekin har bir xabar va unga kerakli yozuvlar javob olish uchun Anthropic'ka, ovozli xabarlar esa OpenAI'ga yuboriladi. `/bugun`, `/qarzlar` kabi buyruqlar ularga hech narsa yubormaydi.
 
-## 8. Dasturchilar uchun
+## 9. Dasturchilar uchun
 
 ```bash
 uv sync
@@ -166,7 +189,27 @@ Docker'siz ishga tushirish: `DATABASE_URL` ni `pgvector` o'rnatilgan PostgreSQL 
 | `agent/` | Prompt, agent sikli, tool'lar, ovozni matnga aylantirish |
 | `bot/` | Telegram handlerlari va matnlar |
 | `scheduler/` | Avtomatik xabarlar (`worker`). Navbat: `jobs` jadvali |
-| `reports/` | Grafik va Excel |
+| `reports/` | Grafik, Excel, CSV va JSON |
+| `api/` | Mini App serveri (FastAPI). Faqat `services/` ni chaqiradi |
+| `webapp/` | Mini App (React, TypeScript) |
 | `scripts/` | Zaxira nusxa va eski bazadan ko'chirish |
 
 Ovoz uchun boshqa provayderga o'tish: `agent/speech.py` da `Transcriber` ga mos klass yozib, `make_transcriber()` da tanlang.
+
+### Mini App ustida ishlash
+
+```bash
+cd webapp && npm ci
+npm run gen:api     # api/schemas.py o'zgarsa: TypeScript turlari qayta yaratiladi
+npm test            # formatlash funksiyalari
+npm run build && npm run e2e   # brauzer testlari: Docker va Google Chrome kerak, ekran rasmlari test-results/ekranlar da
+```
+
+Telefonda sinash uchun BotFather'da **alohida test bot** oching (ishlab turgan botning tokenini ikkinchi joyda ishlatib bo'lmaydi) va lokal `.env` ga uning tokenini yozing. Keyin uchta oynada: `uv run python -m api`, `npm run dev`, `cloudflared tunnel --url http://localhost:5173`. Chiqqan https manzilni `WEBAPP_URL` ga yozib, botni yoqing.
+
+Yangi ekran qo'shish:
+
+1. Logika `services/` da bo'lsin, `api/routers/` ga endpoint va `tests/test_api.py` ga test qo'shing (begona foydalanuvchi ko'ra olmasligi ham).
+2. `npm run gen:api`, keyin `src/api/client.ts` ga so'rov.
+3. `src/screens/` ga ekran, `src/app.tsx` ga manzil, `src/i18n/uz.ts` ga matnlar. Oddiy forma uchun `src/screens/Record.tsx` dagi `SPECS` ga maydonlar ro'yxati kifoya.
+4. `e2e/screens.spec.ts` dagi ro'yxatga qo'shing: ikkala mavzuda tekshiriladi.

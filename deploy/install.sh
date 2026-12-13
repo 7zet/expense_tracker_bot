@@ -59,13 +59,18 @@ if ! grep -qE '^POSTGRES_PASSWORD=.+' .env; then
     echo "Baza uchun yangi parol yaratildi"
 fi
 
+if ! grep -qE '^API_SESSION_SECRET=.+' .env; then
+    sed -i '/^API_SESSION_SECRET=/d' .env
+    printf '\nAPI_SESSION_SECRET=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env
+fi
+
 say "Yig'ish (birinchi marta bir necha daqiqa)"
 docker compose build
 docker compose up -d --wait postgres
 
 if [[ ! -e $done_mark && -f kochirish/baza.dump ]]; then
     say "Ma'lumotlarni ko'chirish"
-    docker compose stop bot worker
+    docker compose stop bot worker api
     docker compose run --rm --no-deps -T bot \
         sh -c 'cat > /tmp/baza.dump && python -m scripts.backup restore /tmp/baza.dump' < kochirish/baza.dump
     docker compose run --rm --no-deps -T bot sh -c 'tar -xf - -C /app/data' < kochirish/demo.tar
@@ -95,9 +100,11 @@ if [[ ${ok:-0} -eq 0 ]]; then
     echo "$logs" | tail -20
     die "bot ishga tushmadi, sababi yuqoridagi logda"
 fi
-for service in bot worker; do
+for service in bot worker api; do
     [[ -n $(docker compose ps --status running -q "$service") ]] || die "$service ishlamayapti"
 done
+port=$(sed -n 's/^API_PUBLISH_PORT=//p' .env)
+curl -fsS -m 10 --retry 10 --retry-delay 2 --retry-all-errors "http://127.0.0.1:${port:-8090}/api/health" >/dev/null || die "ilova serveri javob bermayapti: docker compose logs api"
 rm -rf kochirish
 echo
 echo "TAYYOR. Telegram'da botga /start yozing. Loglar: docker compose logs -f bot worker"

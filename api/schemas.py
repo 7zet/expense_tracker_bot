@@ -212,6 +212,10 @@ class Client(BaseModel):
     updated_at: str
 
 
+class ClientSaved(Client):
+    created: bool  # false: aynan shu ismli mijoz oldindan bor edi
+
+
 class ClientItem(Client):
     projects: int
     total_paid: int

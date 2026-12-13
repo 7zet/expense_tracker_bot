@@ -59,6 +59,15 @@ def _compact(value: Any) -> Any:
     return value
 
 
+def _screens(name: str, values: dict, result: Any) -> set[str]:
+    """Tool qaysi ilova ekraniga tegishli: bitta loyiha sahifasi yoki qarzlar."""
+    if name == "get_debts":
+        return {"/finance?tab=debts"}
+    project = result.get("project") if isinstance(result, dict) else None
+    project_id = project["id"] if isinstance(project, dict) else values.get("project_id")
+    return {f"/projects/{project_id}"} if project_id else set()
+
+
 def serialize(result: Any) -> str:
     if isinstance(result, list) and len(result) > MAX_ROWS:
         result = {
@@ -211,7 +220,9 @@ class Agent:
             content = f"Noto'g'ri argument {'.'.join(map(str, error.path))}: {error.message}"
         else:
             try:
-                content = serialize(await tool.handler(run, **call.input))
+                result = await tool.handler(run, **call.input)
+                content = serialize(result)
+                run.reply.screens |= _screens(call.name, call.input, result)
                 failed = False
                 if tool.saved:
                     saved.append(tool.saved)

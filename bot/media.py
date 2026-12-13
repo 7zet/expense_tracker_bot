@@ -43,7 +43,8 @@ def quote(text: str) -> str:
 
 
 async def voice(
-    message: Message, bot: Bot, ctx: Ctx, agent: Agent, transcriber: Transcriber | None
+    message: Message, bot: Bot, ctx: Ctx, agent: Agent, transcriber: Transcriber | None,
+    webapp_url: str = "",
 ) -> None:
     if transcriber is None:
         await message.answer("Ovozli xabarlar hali sozlanmagan. Iltimos, matn bilan yozing.")
@@ -69,10 +70,10 @@ async def voice(
             return
         reply = await agent.handle(ctx, text, voice=True)
     reply.text = f"{quote(text)}\n\n{reply.text}"
-    await send_reply(bot, message.chat.id, reply)
+    await send_reply(bot, message.chat.id, reply, webapp_url)
 
 
-async def photo(message: Message, bot: Bot, ctx: Ctx, agent: Agent) -> None:
+async def photo(message: Message, bot: Bot, ctx: Ctx, agent: Agent, webapp_url: str = "") -> None:
     if message.photo:
         file, media_type = message.photo[-1], "image/jpeg"  # oxirgisi eng kattasi
     else:
@@ -89,4 +90,4 @@ async def photo(message: Message, bot: Bot, ctx: Ctx, agent: Agent) -> None:
             await message.answer(DOWNLOAD_FAILED)
             return
         reply = await agent.handle(ctx, message.caption or "", image=Image(data, media_type))
-    await send_reply(bot, message.chat.id, reply)
+    await send_reply(bot, message.chat.id, reply, webapp_url)

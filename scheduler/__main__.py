@@ -31,7 +31,9 @@ async def main() -> None:
     for name in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(name, stop.set)
     async with Database(config.database_url) as db, Bot(config.telegram_token) as bot:
-        notifier = Notifier(db, bot, config.allowed_users, system={"backup": daily_backup})
+        notifier = Notifier(
+            db, bot, config.allowed_users, system={"backup": daily_backup}, webapp_url=config.webapp_url,
+        )
         scheduler = start_scheduler(notifier)
         log.info("navbat ishga tushdi")
         await stop.wait()

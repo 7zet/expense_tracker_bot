@@ -15,6 +15,7 @@ from bot.__main__ import main
 from bot.handlers import COMMANDS, build_router
 from bot.middleware import UserMiddleware
 from bot.sending import send_reply
+from config import load_config
 from services import finance, records, users
 from tests.conftest import NOW
 from tests.test_agent import agent as make_agent
@@ -210,3 +211,56 @@ async def test_startup_without_keys_explains(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     with pytest.raises(SystemExit, match="TELEGRAM_TOKEN, ANTHROPIC_API_KEY"):
         await main()
+
+
+# --- ilova tugmalari ---
+
+URL = "https://ilova.test"
+
+
+def links(stand):
+    """Xabarlardagi ilova tugmalari ochadigan manzillar (tugma bo'lmasa None)."""
+    found = []
+    for call in stand.telegram.named("SendMessage"):
+        markup = call.reply_markup
+        found.append(markup.inline_keyboard[0][0].web_app.url.removeprefix(URL) if markup else None)
+    return found
+
+
+async def test_commands_open_matching_screen(db):
+    stand = Stand(db)
+    stand.dispatcher["webapp_url"] = URL
+    for name, path in (("start", "/"), ("app", "/"), ("bugun", "/"), ("qarzlar", "/finance?tab=debts"), ("hisobot", "/reports")):
+        stand.telegram.calls.clear()
+        await stand.text(f"/{name}")
+        assert links(stand) == [path], name
+
+
+async def test_no_app_buttons_without_url(db):
+    stand = Stand(db)
+    for name in ("start", "app", "bugun", "qarzlar", "hisobot"):
+        await stand.text(f"/{name}")
+    assert set(links(stand)) == {None}
+
+
+async def test_agent_reply_links_to_the_project_it_touched(db, ctx):
+    one = {"client_name": "Aziz", "type": "to'y", "price": 5_000_000}
+    two = {"client_name": "Sardor", "type": "klip"}
+    stand = Stand(
+        db,
+        use(("create_project", one)), say("✅ Yozdim"),
+        use(("add_payment", {"project_id": 1, "amount": 1_000_000})), say("✅ To'lov"),
+        use(("create_project", two), ("get_project", {"project_id": 1})), say("Ikkitasi"),
+        use(("get_debts", {})), say("Qarzlar"),
+        use(("add_expense", {"amount": 45_000, "category": "transport"})), say("✅ Harajat"),
+    )
+    stand.dispatcher["webapp_url"] = URL
+    for text in ("yangi loyiha", "to'lov keldi", "ikkitasini ko'rsat", "kim qarz", "taksi"):
+        await stand.text(text)
+    assert links(stand) == ["/projects/1", "/projects/1", None, "/finance?tab=debts", None]
+
+
+def test_webapp_url_must_be_https(monkeypatch):
+    for value, expected in (("https://a.uz/", "https://a.uz"), ("http://a.uz", ""), ("", "")):
+        monkeypatch.setenv("WEBAPP_URL", value)
+        assert load_config().webapp_url == expected

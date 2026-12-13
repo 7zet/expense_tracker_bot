@@ -3,10 +3,16 @@
 !uv.lock
 !config.py
 !agent
+!api
 !bot
 !db
 !reports
 !scheduler
 !scripts
 !services
+!webapp
+webapp/node_modules
+webapp/dist
+webapp/test-results
+webapp/playwright-report
 **/__pycache__

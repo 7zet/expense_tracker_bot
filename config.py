@@ -27,6 +27,15 @@ class Config:
     webapp_dir: Path = Path("webapp/dist")
 
 
+def _webapp_url(value: str) -> str:
+    """Telegram https bo'lmagan manzilli tugmani rad etadi va xabarning o'zi ham bormay qoladi."""
+    url = value.strip().rstrip("/")
+    if url and not url.startswith("https://"):
+        logging.getLogger("config").warning("WEBAPP_URL https:// bilan boshlanishi kerak: ilova tugmalari chiqmaydi")
+        return ""
+    return url
+
+
 def load_config() -> Config:
     load_dotenv()
     allowed = os.getenv("ALLOWED_USERS", "")
@@ -41,7 +50,7 @@ def load_config() -> Config:
         default_tz=os.getenv("DEFAULT_TZ") or "Asia/Tashkent",
         allowed_users=frozenset(int(x) for x in allowed.split(",") if x.strip()),
         owner_id=int(os.getenv("OWNER_ID") or 0) or None,
-        webapp_url=(os.getenv("WEBAPP_URL") or "").strip().rstrip("/"),
+        webapp_url=_webapp_url(os.getenv("WEBAPP_URL") or ""),
         session_secret=os.getenv("API_SESSION_SECRET", ""),
         initdata_max_age=int(os.getenv("INITDATA_MAX_AGE") or 3600),
         cors_origins=tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()),

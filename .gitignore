@@ -10,3 +10,8 @@ data/
 backups/
 kochirish/
 .ornatildi
+node_modules/
+webapp/dist/
+webapp/openapi.json
+webapp/test-results/
+webapp/playwright-report/

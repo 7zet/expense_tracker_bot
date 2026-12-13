@@ -18,7 +18,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from agent.types import Attachment
 from bot import render
-from bot.sending import send_attachment, send_text
+from bot.sending import app_button, send_attachment, send_text
 from db.database import Database
 from reports.build import report_chart
 from services import assets, jobs, notifications, overview, planner, users
@@ -40,12 +40,14 @@ class Notifier:
         allowed: frozenset[int] = frozenset(),
         *,
         system: dict[str, Callable[[datetime], Awaitable[None]]] | None = None,
+        webapp_url: str = "",
     ):
         """system: foydalanuvchisiz kunlik ishlar (masalan zaxira nusxa), nomi bo'yicha."""
         self._db = db
         self._bot = bot
         self._allowed = allowed
         self._system = system or {}
+        self._webapp_url = webapp_url
 
     async def tick(self, now: datetime) -> None:
         people = {
@@ -134,8 +136,9 @@ class Notifier:
             await jobs.finish(self._db, job, now)
             log.info("ish bajarildi %s", name)
 
-    async def _send(self, ctx: Ctx, text: str) -> None:
-        await send_text(self._bot, ctx.user_id, text)
+    async def _send(self, ctx: Ctx, text: str, screen: str) -> None:
+        """screen: xabardagi tugma ilovaning qaysi ekranini ochadi."""
+        await send_text(self._bot, ctx.user_id, text, app_button(self._webapp_url, screen))
         try:
             # "Uni ertaga yana eslat" desa, agent nima haqidaligini bilsin
             await users.save_exchange(ctx, AUTO, text)
@@ -148,7 +151,7 @@ class Notifier:
         found = [r for r in await planner.get_user_due_reminders(ctx) if r["id"] == payload["id"]]
         for reminder in found:
             try:
-                await self._send(ctx, render.reminder(reminder))
+                await self._send(ctx, render.reminder(reminder), "/calendar?tab=tasks")
             except PERMANENT:
                 await planner.mark_reminder_sent(ctx, reminder["id"])
                 raise
@@ -156,17 +159,19 @@ class Notifier:
 
     async def _brief(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await overview.get_day_overview(ctx)
-        await self._send(ctx, render.brief(data, settings["name"], settings["brief_time"]))
+        await self._send(ctx, render.brief(data, settings["name"], settings["brief_time"]), "/")
 
     async def _weekly(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await overview.get_last_week_report(ctx)
         if not _empty(data["current"]):
-            await self._send(ctx, render.summary(data["current"], data["previous"], title="Haftalik hisobot"))
+            await self._send(ctx, render.summary(data["current"], data["previous"], title="Haftalik hisobot"),
+                             f"/reports?period=week&day={data['current']['start']}")
 
     async def _monthly(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await overview.get_last_month_report(ctx)
         if not _empty(data["current"]):
-            await self._send(ctx, render.summary(data["current"], data["previous"], title="Oylik hisobot"))
+            await self._send(ctx, render.summary(data["current"], data["previous"], title="Oylik hisobot"),
+                             f"/reports?period=month&day={data['current']['start']}")
 
     async def _monthly_chart(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         """Alohida ish: grafikdagi xato hisobot matnini takror yuborishga sabab bo'lmaydi."""
@@ -179,13 +184,13 @@ class Notifier:
         """Brif yoqilgan bo'lsa, deadline, ijara va fayllar har kuni brifda bor: bu yerda faqat qarz."""
         data = await notifications.get_alerts(ctx, only_debts=settings["brief_enabled"])
         if data["keys"]:
-            await self._send(ctx, render.alerts(data))
+            await self._send(ctx, render.alerts(data), "/finance?tab=debts" if settings["brief_enabled"] else "/")
             await notifications.mark_sent(ctx, *data["keys"])
 
     async def _checklist(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await assets.get_shoot_checklist(ctx)
         if data["shoots"]:
-            await self._send(ctx, render.checklist(data))
+            await self._send(ctx, render.checklist(data), "/equipment?tab=checklist")
 
 
 def _describe(error: Exception) -> str:

@@ -15,7 +15,7 @@ from agent.loop import Agent
 from agent.types import Attachment
 from bot import media, render
 from bot.middleware import UserMiddleware
-from bot.sending import CONFIRM, REJECT, send_attachment, send_reply, send_text
+from bot.sending import CONFIRM, REJECT, app_button, send_attachment, send_reply, send_text
 from config import Config
 from db.backup import backup
 from reports.build import excel_file, report_chart
@@ -38,29 +38,42 @@ COMMANDS = {
     "reset": "Suhbat xotirasini tozalash",
 }
 
+APP_COMMAND = {"app": "Ilovani ochish"}  # faqat WEBAPP_URL berilganda ro'yxatga qo'shiladi
 
-async def start(message: Message, bot: Bot, ctx: Ctx) -> None:
+
+async def start(message: Message, bot: Bot, ctx: Ctx, webapp_url: str = "") -> None:
     text = render.welcome((await users.get_settings(ctx))["name"])
-    await send_text(bot, message.chat.id, text)
+    await send_text(bot, message.chat.id, text, app_button(webapp_url, text="📱 Ilovani ochish"))
     # Keyingi "Ali" degan xabar ism ekanini agent shu tarixdan biladi
     await users.save_exchange(ctx, "/start", "Salom! Sizni qanday chaqiray? Ismingizni yozib yuboring.")
 
 
-async def today(message: Message, bot: Bot, ctx: Ctx) -> None:
-    await send_text(bot, message.chat.id, render.today(await overview.get_day_overview(ctx)))
+async def app(message: Message, bot: Bot, webapp_url: str = "") -> None:
+    if not webapp_url:
+        await message.answer("Ilova hali ulanmagan. Hamma narsani shu yerda yozib so'rasangiz bo'ladi.")
+        return
+    await send_text(bot, message.chat.id, "Loyihalar, pul, kalendar va hisobotlar ilovada:",
+                    app_button(webapp_url, text="📱 Ilovani ochish"))
+
+
+async def today(message: Message, bot: Bot, ctx: Ctx, webapp_url: str = "") -> None:
+    text = render.today(await overview.get_day_overview(ctx))
+    await send_text(bot, message.chat.id, text, app_button(webapp_url))
 
 
 async def week(message: Message, bot: Bot, ctx: Ctx) -> None:
     await send_text(bot, message.chat.id, render.week(await overview.get_week_overview(ctx)))
 
 
-async def debts(message: Message, bot: Bot, ctx: Ctx) -> None:
-    await send_text(bot, message.chat.id, render.debts(await finance.get_debts(ctx)))
+async def debts(message: Message, bot: Bot, ctx: Ctx, webapp_url: str = "") -> None:
+    text = render.debts(await finance.get_debts(ctx))
+    await send_text(bot, message.chat.id, text, app_button(webapp_url, "/finance?tab=debts"))
 
 
-async def report(message: Message, bot: Bot, ctx: Ctx) -> None:
+async def report(message: Message, bot: Bot, ctx: Ctx, webapp_url: str = "") -> None:
     data = await overview.get_month_report(ctx)
-    await send_text(bot, message.chat.id, render.summary(data["current"], data["previous"]))
+    await send_text(bot, message.chat.id, render.summary(data["current"], data["previous"]),
+                    app_button(webapp_url, "/reports"))
     async with ChatActionSender.upload_photo(chat_id=message.chat.id, bot=bot):
         start, end = data["current"]["start"], data["current"]["end"]
         image = await report_chart(ctx, start, end)
@@ -110,10 +123,10 @@ async def unknown_command(message: Message) -> None:
     await message.answer("Bunday buyruq yo'q. Ro'yxat: /yordam")
 
 
-async def chat(message: Message, bot: Bot, ctx: Ctx, agent: Agent) -> None:
+async def chat(message: Message, bot: Bot, ctx: Ctx, agent: Agent, webapp_url: str = "") -> None:
     async with ChatActionSender.typing(chat_id=message.chat.id, bot=bot):
         reply = await agent.handle(ctx, message.text)
-    await send_reply(bot, message.chat.id, reply)
+    await send_reply(bot, message.chat.id, reply, webapp_url)
 
 
 async def unsupported(message: Message) -> None:
@@ -161,7 +174,7 @@ def build_router(middleware: UserMiddleware) -> Router:
 
     router.message.register(start, CommandStart())
     for name, handler in (
-        ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("excel", excel), ("texnika", equipment),
+        ("app", app), ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("excel", excel), ("texnika", equipment),
         ("sozlamalar", settings), ("yordam", help_), ("reset", reset),
         ("backup", backup_now),
     ):

@@ -1,7 +1,7 @@
 """Agent javobini Telegram xabarlariga aylantirib yuborish."""
 
 from aiogram import Bot
-from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from agent.types import Attachment, Confirmation, Reply
 
@@ -50,6 +50,14 @@ def keyboard(confirmations: list[Confirmation]) -> InlineKeyboardMarkup | None:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def app_button(webapp_url: str, path: str = "/", text: str = "📱 Ilovada ochish") -> InlineKeyboardMarkup | None:
+    """Ilovaning kerakli ekranini ochadigan tugma. Ilova ulanmagan bo'lsa (WEBAPP_URL bo'sh), tugma yo'q."""
+    if not webapp_url:
+        return None
+    button = InlineKeyboardButton(text=text, web_app=WebAppInfo(url=webapp_url + path))
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
+
+
 async def send_text(bot: Bot, chat_id: int, text: str, markup: InlineKeyboardMarkup | None = None) -> None:
     parts = split(text)
     for i, part in enumerate(parts):
@@ -64,8 +72,11 @@ async def send_attachment(bot: Bot, chat_id: int, item: Attachment) -> None:
         await bot.send_document(chat_id, file)
 
 
-async def send_reply(bot: Bot, chat_id: int, reply: Reply) -> None:
-    await send_text(bot, chat_id, reply.text, keyboard(reply.confirmations))
+async def send_reply(bot: Bot, chat_id: int, reply: Reply, webapp_url: str = "") -> None:
+    markup = keyboard(reply.confirmations)
+    if markup is None and len(reply.screens) == 1:  # bir nechta loyiha bo'lsa, qaysinisi ekani noaniq
+        markup = app_button(webapp_url, next(iter(reply.screens)))
+    await send_text(bot, chat_id, reply.text, markup)
     for text in reply.forwards:
         await send_text(bot, chat_id, text)
     for item in reply.attachments:

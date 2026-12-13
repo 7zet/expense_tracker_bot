@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+/* Ranglar Telegram mavzusidan olinadi; zaxira qiymatlar mavzu kelmagan holat uchun */
+:root {
+  --bg: var(--tg-theme-secondary-bg-color, #efeff4);
+  --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+  --ink: var(--tg-theme-text-color, #000000);
+  --hint: var(--tg-theme-subtitle-text-color, var(--tg-theme-hint-color, #707579));
+  --accent: var(--tg-theme-button-color, #2481cc);
+  --on-accent: var(--tg-theme-button-text-color, #ffffff);
+  --accent-ink: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, #2481cc));
+  --danger: var(--tg-theme-destructive-text-color, #d93025);
+  --bar: var(--tg-theme-bottom-bar-bg-color, var(--card));
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --good: #0a7a3d;
+  --warn: #9a5b00;
+  --income: #2a78d6;
+  --expense: #eb6834;
+  --safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --good: #4cc38a;
+  --warn: #f0b44c;
+  --income: #3987e5;
+  --expense: #e06a35;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-hint: var(--hint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-bar: var(--bar);
+  --color-line: var(--line);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-transparent: transparent;
+}
+
+@layer base {
+  html { background: var(--bg); }
+  body {
+    color: var(--ink);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.5; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* 16px dan kichik shriftda iOS maydonni kattalashtirib yuboradi */
+  input, select, textarea { font-size: 16px; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
