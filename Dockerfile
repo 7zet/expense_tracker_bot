@@ -22,6 +22,8 @@ COPY config.py ./
 COPY agent agent
 COPY bot bot
 COPY db db
+COPY llm llm
+COPY modules modules
 COPY reports reports
 COPY scheduler scheduler
 COPY scripts scripts

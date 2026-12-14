@@ -20,6 +20,7 @@ from agent.types import Attachment
 from bot import render
 from bot.sending import app_button, send_attachment, send_text
 from db.database import Database
+from modules import JOBS
 from reports.build import report_chart
 from services import assets, jobs, notifications, overview, planner, users
 from services.context import Ctx
@@ -106,6 +107,8 @@ class Notifier:
     async def _daily(
         self, ctx: Ctx, settings: dict, kind: str, at: time, hours: int, *, day: object = None
     ) -> None:
+        if not ctx.has(JOBS.get(kind, "")):  # bo'lim o'chirilgan
+            return
         if window := self._window(ctx, settings, at, hours):
             await jobs.enqueue(
                 self._db, user_id=ctx.user_id, kind=kind, key=f"{kind}:{day or ctx.today}",

@@ -118,6 +118,28 @@ test('vazifa belgilanadi, orqaga tugmasi, sozlama saqlanadi', async ({ page }) =
   await expect(page.getByRole('heading', { name: "Ko'proq" })).toBeVisible()
 })
 
+test("o'chirilgan bo'lim ilovadan yashirinadi va qayta yoqiladi", async ({ page }) => {
+  await openIn(page, '/settings', { user: 2 })
+  await page.getByRole('checkbox', { name: 'Texnika' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Pul va hisobotlar' }).uncheck()
+  await page.locator(field('language')).selectOption('ru')
+  await page.screenshot({ path: 'test-results/ekranlar/bolimlar.png', fullPage: true })
+  await press(page, 'MainButton')
+  await expect(page.getByText('Saqlandi')).toBeVisible()
+  await page.goto('/more')
+  await expect(page.getByRole('link', { name: 'Fayllar' })).toBeVisible()
+  for (const name of ['Texnika', 'Hisobotlar', 'Moliya']) await expect(page.getByRole('link', { name })).toHaveCount(0)
+  await page.goto('/finance?tab=debts') // eski xabardagi tugma
+  await expect(page.getByText("Bu bo'lim o'chirilgan")).toBeVisible()
+  await page.getByRole('button', { name: 'Sozlamalarni ochish' }).click()
+  await expect(page.locator(field('language'))).toHaveValue('ru')
+  await page.getByRole('checkbox', { name: 'Pul va hisobotlar' }).check()
+  await press(page, 'MainButton')
+  await expect(page.getByText('Saqlandi')).toBeVisible()
+  await page.goto('/finance')
+  await expect(page.getByText('Kirim').first()).toBeVisible()
+})
+
 test('qarz eslatmasi, shablon va eksport', async ({ page }) => {
   await openIn(page, '/finance?tab=debts')
   await page.getByRole('button', { name: 'Eslatma xabari' }).first().click()

@@ -1,4 +1,5 @@
-"""Kun manzarasi: /bugun buyrug'i va ertalabki brif uchun umumiy ma'lumot."""
+"""Kun manzarasi: /bugun buyrug'i va ertalabki brif uchun umumiy ma'lumot.
+O'chirilgan bo'limlarning ma'lumoti bo'sh qaytadi."""
 
 from datetime import date, timedelta
 
@@ -9,15 +10,19 @@ from services.errors import InvalidInput
 
 async def get_day_overview(ctx: Ctx) -> dict:
     today = ctx.today.isoformat()
-    debts = await finance.get_debts(ctx)
+    debts = await finance.get_debts(ctx) if ctx.has("finance") else {"count": 0, "total": 0}
+    tasks, reminders = [], []
+    if ctx.has("tasks"):
+        tasks = await planner.list_tasks(ctx, due_until=today)
+        reminders = [r for r in await planner.list_reminders(ctx) if r["remind_at"][:10] == today]
     return {
         "date": today,
         "shoots": await projects.get_schedule(ctx, today, today),
         "deadlines": await projects.get_deadlines(ctx),
-        "tasks": await planner.list_tasks(ctx, due_until=today),
-        "reminders": [r for r in await planner.list_reminders(ctx) if r["remind_at"][:10] == today],
-        "returns": await assets.get_equipment_returns(ctx),
-        "files": await assets.get_file_alerts(ctx),
+        "tasks": tasks,
+        "reminders": reminders,
+        "returns": await assets.get_equipment_returns(ctx) if ctx.has("equipment") else [],
+        "files": await assets.get_file_alerts(ctx) if ctx.has("files") else {"to_delete": [], "no_backup": []},
         "debt_count": debts["count"],
         "debt_total": debts["total"],
     }
@@ -45,7 +50,7 @@ async def get_calendar(ctx: Ctx, start: str | date, end: str | date) -> dict:
         ],
         "tasks": [
             t for t in await planner.list_tasks(ctx, include_done=True, due_until=end) if t["due_date"] >= start
-        ],
+        ] if ctx.has("tasks") else [],
     }
 
 

@@ -3,6 +3,7 @@
 from datetime import date
 from itertools import groupby
 
+from services import features
 from services.fields import EQUIPMENT_STATUSES
 from services.text import WEEKDAYS, human_date, money
 
@@ -19,7 +20,8 @@ Menga oddiy gapiring, men yozib boraman. Masalan:
 • Yo'q, 45 emas 54 ming edi
 • Oxirgisini o'chir
 
-Ovozli xabar ham yuborsangiz bo'ladi. Chek rasmini yuborsangiz, o'zim o'qib harajatga yozaman.
+Ovozli xabar ham yuborsangiz bo'ladi. Chek rasmini yuborsangiz, o'zim o'qiyman.
+Pul yozuvini saqlashdan oldin ko'rsataman: tugma bilan yoki "ha" deb tasdiqlaysiz.
 
 Tez buyruqlar:
 /bugun - bugungi ishlar
@@ -224,10 +226,15 @@ def equipment(rows: list[dict]) -> str:
 
 def settings(data: dict) -> str:
     brief = data["brief_time"] if data["brief_enabled"] else "o'chirilgan"
+    on, off = [[features.MODULES[k][0] for k, v in data["modules"].items() if v is state] for state in (True, False)]
     return (
         "⚙️ Sozlamalar\n"
         f"• Ism: {data['name'] or 'kiritilmagan'}\n"
         f"• Vaqt zonasi: {data['tz']}\n"
-        f"• Ertalabki brif: {brief}\n\n"
-        "O'zgartirish uchun shunchaki yozing: \"brifni 7:30 da yubor\", \"ismim Ali\", \"brifni o'chir\"."
+        f"• Ertalabki brif: {brief}\n"
+        f"• Javob tili: {features.LANGUAGES[data['language']]}\n"
+        f"• Bo'limlar: {', '.join(on) or 'faqat asosiy'}\n"
+        + (f"• O'chirilgan: {', '.join(off)}\n" if off else "") + "\n"
+        "O'zgartirish uchun shunchaki yozing: \"brifni 7:30 da yubor\", \"ismim Ali\", \"menga ruscha yoz\", "
+        "\"texnika bo'limini o'chir\"."
     )

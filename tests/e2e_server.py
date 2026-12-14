@@ -30,7 +30,7 @@ async def serve(url: str, folder: Path, port: int) -> None:
     now = datetime.now(UTC)
     await asyncio.to_thread(migrate, url, folder, now)
     config = Config(
-        telegram_token=TOKEN, anthropic_api_key="", claude_model="", openai_api_key="", transcribe_model="",
+        telegram_token=TOKEN, anthropic_api_key="", openai_api_key="", transcribe_model="",
         database_url=url, backup_dir=folder, default_tz="Asia/Tashkent", allowed_users=frozenset({1, 2}), owner_id=None,
     )
     async with Database(url) as db, Bot(TOKEN, session=FakeTelegram()) as bot:

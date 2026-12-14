@@ -12,6 +12,7 @@ from services.errors import Conflict, InvalidInput, NotFound
 from services.text import human_date, money, name_key
 
 CONFIRM_TTL = timedelta(minutes=15)
+DELETE = "delete"  # pending_actions.action
 
 
 async def require(conn: Connection, ctx: Ctx, kind: str, record_id: int) -> dict:
@@ -66,20 +67,28 @@ async def update(
     ctx: Ctx, kind: str, record_id: int, changes: dict, *, expected: str | None = None
 ) -> dict:
     """None qiymati ixtiyoriy maydonni tozalaydi."""
+    async with ctx.transaction() as conn:
+        return await change(conn, ctx, kind, record_id, changes, expected=expected)
+
+
+async def change(
+    conn: Connection, ctx: Ctx, kind: str, record_id: int, changes: dict, *, expected: str | None = None
+) -> dict:
     if not changes:
         raise InvalidInput("O'zgartirish uchun hech narsa berilmadi")
-    async with ctx.transaction() as conn:
-        ensure_fresh(await require(conn, ctx, kind, record_id), expected)
-        data = await _prepare(conn, ctx, kind, fields.clean(ctx, kind, changes, partial=True))
-        try:
-            await crud.update(conn, fields.KINDS[kind].table, ctx.user_id, record_id, data)
-        except IntegrityError:
-            if kind != "template":
-                raise
-            raise InvalidInput("Bu nomli shablon allaqachon bor") from None
-        data.pop("name_key", None)
-        await audit.log(conn, ctx, "o'zgartirildi", kind, record_id, data)
-        return await require(conn, ctx, kind, record_id)
+    old = await require(conn, ctx, kind, record_id)
+    ensure_fresh(old, expected)
+    data = await _prepare(conn, ctx, kind, fields.clean(ctx, kind, changes, partial=True))
+    try:
+        await crud.update(conn, fields.KINDS[kind].table, ctx.user_id, record_id, data)
+    except IntegrityError:
+        if kind != "template":
+            raise
+        raise InvalidInput("Bu nomli shablon allaqachon bor") from None
+    before = {column: old[column] for column in data}
+    data.pop("name_key", None)
+    await audit.log(conn, ctx, "o'zgartirildi", kind, record_id, data, before=before)
+    return await require(conn, ctx, kind, record_id)
 
 
 def describe(ctx: Ctx, kind: str, row: dict) -> str:
@@ -145,12 +154,12 @@ async def request_delete(ctx: Ctx, kind: str, record_id: int) -> dict:
                 description += f". Loyihadan uzilib qoladi: {', '.join(kept)}"
         token = secrets.token_urlsafe(12)
         await queries.drop_expired_pending(conn, ctx.stamp)
-        await crud.insert(
+        await queries.add_pending(
             conn,
-            "pending_actions",
             ctx.user_id,
             {
                 "token": token,
+                "action": DELETE,
                 "kind": kind,
                 "record_id": record_id,
                 "description": description,
@@ -163,29 +172,34 @@ async def request_delete(ctx: Ctx, kind: str, record_id: int) -> dict:
 
 async def pending_deletes(ctx: Ctx) -> list[dict]:
     async with ctx.db.read() as conn:
-        return await queries.list_pending(conn, ctx.user_id, ctx.stamp)
+        return await queries.list_pending(conn, ctx.user_id, DELETE, ctx.stamp)
 
 
 async def confirm_delete(ctx: Ctx, token: str) -> str:
     async with ctx.transaction() as conn:
-        pending = await queries.get_pending(conn, ctx.user_id, token, ctx.stamp)
+        pending = await queries.get_pending(conn, ctx.user_id, DELETE, token, ctx.stamp)
         if pending is None:
             raise NotFound("Tasdiqlash muddati o'tgan yoki so'rov topilmadi")
         kind, record_id = pending["kind"], pending["record_id"]
-        await queries.drop_pending(conn, ctx.user_id, token)
-        await require(conn, ctx, kind, record_id)
-        if kind == "client":
-            await _ensure_no_projects(conn, ctx, record_id)
-        if kind == "project":
-            await queries.delete_project_children(conn, ctx.user_id, record_id)
-        await crud.delete(conn, fields.KINDS[kind].table, ctx.user_id, record_id)
+        await queries.drop_pending(conn, ctx.user_id, DELETE, token)
+        await remove(conn, ctx, kind, record_id)
         await audit.log(conn, ctx, "o'chirildi", kind, record_id, {"tavsif": pending["description"]})
     return pending["description"]
 
 
 async def cancel_delete(ctx: Ctx, token: str) -> bool:
     async with ctx.transaction() as conn:
-        return await queries.drop_pending(conn, ctx.user_id, token)
+        return await queries.drop_pending(conn, ctx.user_id, DELETE, token)
+
+
+async def remove(conn: Connection, ctx: Ctx, kind: str, record_id: int) -> None:
+    """Tasdiqsiz o'chiradi: faqat tasdiq olingandan keyin yoki "Bekor qilish" bosilganda."""
+    await require(conn, ctx, kind, record_id)
+    if kind == "client":
+        await _ensure_no_projects(conn, ctx, record_id)
+    if kind == "project":
+        await queries.delete_project_children(conn, ctx.user_id, record_id)
+    await crud.delete(conn, fields.KINDS[kind].table, ctx.user_id, record_id)
 
 
 async def _ensure_no_projects(conn: Connection, ctx: Ctx, client_id: int) -> None:

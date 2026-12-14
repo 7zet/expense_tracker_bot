@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 class Config:
     telegram_token: str
     anthropic_api_key: str
-    claude_model: str
     openai_api_key: str
     transcribe_model: str
     database_url: str
@@ -20,11 +19,29 @@ class Config:
     default_tz: str
     allowed_users: frozenset[int]
     owner_id: int | None
+    llm_provider: str = "anthropic"
+    llm_model: str = ""
     webapp_url: str = ""  # bo'sh bo'lsa, botda ilova tugmalari chiqmaydi
     session_secret: str = ""
     initdata_max_age: int = 3600
     cors_origins: tuple[str, ...] = ()
     webapp_dir: Path = Path("webapp/dist")
+
+
+    @property
+    def llm_key(self) -> str:
+        return self.openai_api_key if self.llm_provider == "openai" else self.anthropic_api_key
+
+
+def _llm() -> tuple[str, str]:
+    """Provayder va model. CLAUDE_MODEL: eski nom, faqat Anthropic uchun."""
+    provider = (os.getenv("LLM_PROVIDER") or "anthropic").strip().lower()
+    if provider not in ("anthropic", "openai"):
+        raise SystemExit("LLM_PROVIDER faqat anthropic yoki openai bo'lishi mumkin")
+    model = (os.getenv("LLM_MODEL") or "").strip()
+    if provider == "anthropic":
+        model = model or os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
+    return provider, model
 
 
 def _webapp_url(value: str) -> str:
@@ -39,10 +56,10 @@ def _webapp_url(value: str) -> str:
 def load_config() -> Config:
     load_dotenv()
     allowed = os.getenv("ALLOWED_USERS", "")
+    llm_provider, llm_model = _llm()
     return Config(
         telegram_token=os.getenv("TELEGRAM_TOKEN", ""),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", ""),
-        claude_model=os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5",
         openai_api_key=os.getenv("OPENAI_API_KEY", ""),
         transcribe_model=os.getenv("TRANSCRIBE_MODEL") or "gpt-transcribe",
         database_url=os.getenv("DATABASE_URL") or "postgresql://bot:bot@localhost:5432/bot",
@@ -50,6 +67,8 @@ def load_config() -> Config:
         default_tz=os.getenv("DEFAULT_TZ") or "Asia/Tashkent",
         allowed_users=frozenset(int(x) for x in allowed.split(",") if x.strip()),
         owner_id=int(os.getenv("OWNER_ID") or 0) or None,
+        llm_provider=llm_provider,
+        llm_model=llm_model,
         webapp_url=_webapp_url(os.getenv("WEBAPP_URL") or ""),
         session_secret=os.getenv("API_SESSION_SECRET", ""),
         initdata_max_age=int(os.getenv("INITDATA_MAX_AGE") or 3600),

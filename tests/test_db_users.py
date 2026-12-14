@@ -44,10 +44,13 @@ async def test_crud_rejects_unknown_names(ctx):
 async def test_settings(ctx):
     assert await users.get_settings(ctx) == {
         "name": "Videograf", "tz": "Asia/Tashkent", "brief_time": "08:00", "brief_enabled": True,
+        "language": "uz",
+        "modules": {"finance": True, "tasks": True, "equipment": True, "files": True, "templates": True},
     }
     changed = await users.update_settings(ctx, name="Ali", brief_time="7:30", brief_enabled=False)
     assert (changed["name"], changed["brief_time"], changed["brief_enabled"]) == ("Ali", "07:30", False)
-    for bad in ({"brief_time": "25:00"}, {"tz": "Mars/Olympus"}, {"tz": "../etc"}, {}):
+    for bad in ({"brief_time": "25:00"}, {"tz": "Mars/Olympus"}, {"tz": "../etc"}, {}, {"language": "fr"},
+                {"modules": {"yoq": False}}, {"modules": {"files": 0}}):
         with pytest.raises(InvalidInput):
             await users.update_settings(ctx, **bad)
 

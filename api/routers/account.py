@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from api.auth import make_session, verify_init_data
 from api.deps import CtxDep, StateDep
 from api.schemas import AuthIn, AuthOut, Me, Options, Settings, SettingsPatch
-from services import fields, users
+from services import features, fields, users
 from services.context import Ctx
 
 router = APIRouter(tags=["account"])
@@ -19,6 +19,8 @@ OPTIONS = Options(
     payment_methods=list(fields.PAYMENT_METHODS),
     equipment_categories=list(fields.EQUIPMENT_CATEGORIES),
     equipment_statuses=list(fields.EQUIPMENT_STATUSES),
+    languages=list(features.LANGUAGES),
+    modules=[{"key": key, "title": title, "hint": hint} for key, (title, hint) in features.MODULES.items()],
 )
 
 

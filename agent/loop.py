@@ -1,34 +1,42 @@
-"""Agent sikli: Claude -> tool'lar -> Claude -> yakuniy javob."""
+"""Agent sikli: model -> tool'lar -> model -> yakuniy javob."""
 
 import asyncio
-import base64
 import json
 import logging
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 from weakref import WeakValueDictionary
 
-import anthropic
 from jsonschema import Draft202012Validator
 
 from agent.prompt import RULES, dynamic_context
 from agent.tools import TOOLS
-from agent.types import Image, Reply, Run, Tool
-from services import records, users
+from agent.types import Confirmation, Image, Reply, Run, Tool
+from llm.base import Assistant, LLMError, LLMProvider, Message, ToolCall, ToolResult, ToolSpec, User
+from services import pending, records, users
 from services.context import Ctx
 from services.errors import Ambiguous, ServiceError
-from services.text import normalize
+from services.text import normalize, reading
 
 log = logging.getLogger(__name__)
 
 MAX_ITERATIONS = 10
-MAX_TOKENS = 16_000
 MAX_ROWS = 50
-CACHE = {"type": "ephemeral"}
+MANY_TOOLS = 30  # bundan ko'p bo'lsa, kam ishlatiladigan bo'limlarnikini model kerak bo'lganda o'zi topadi
 HIDDEN = frozenset({"user_id", "created_at", "updated_at", "name_key"})
-YES = frozenset({"ha", "xa", "ha ochir", "xa ochir", "ochir", "tasdiqlayman"})
-NO = frozenset({"yoq", "yoq ochirma", "ochirma", "bekor", "bekor qil"})
+YES = frozenset({"ha", "xa", "tasdiqlayman"})
+DELETE_YES = YES | {"ha ochir", "xa ochir", "ochir"}
+SAVE_YES = YES | {"ha saqla", "xa saqla", "saqla", "togri", "ha togri", "ok", "da", "yes"}
+NO = frozenset({"yoq", "bekor", "bekor qil"})
+DELETE_NO = NO | {"yoq ochirma", "ochirma"}
+SAVE_NO = NO | {"yoq saqlama", "saqlama"}
+EDIT_HINT = "Nimani o'zgartiramiz? Masalan: \"54 ming edi\", \"kecha bo'lgan\" yoki \"ikkinchisini olib tashla\"."
+PRESSED = {  # tugma bosilgani tarixda shunday ko'rinadi
+    "delete": "Ha, o'chir", "keep": "Yo'q", "save": "✅ Saqlash", "edit": "✏️ Tahrirlash",
+    "drop": "❌ Bekor", "undo": "↩️ Bekor qilish",
+}
 
 
 # Tarixda ham qoladi: rasmning o'zi saqlanmaydi, lekin model u bo'lganini biladi
@@ -38,16 +46,6 @@ VOICE_NOTE = "[ovozdan yozildi]"
 
 class AgentFailure(Exception):
     """Sikl yakuniga yetmadi. Matni foydalanuvchiga ko'rsatiladi."""
-
-
-def make_client(api_key: str) -> anthropic.AsyncAnthropic:
-    return anthropic.AsyncAnthropic(api_key=api_key, timeout=90.0, max_retries=2)
-
-
-def _with_image(text: str, image: Image) -> list[dict]:
-    data = base64.standard_b64encode(image.data).decode()
-    source = {"type": "base64", "media_type": image.media_type, "data": data}
-    return [{"type": "image", "source": source}, {"type": "text", "text": text}]
 
 
 def _compact(value: Any) -> Any:
@@ -79,63 +77,108 @@ def serialize(result: Any) -> str:
 
 
 class Agent:
-    def __init__(self, client: Any, model: str, *, effort: str = "medium", tools: Sequence[Tool] = TOOLS):
-        self._client = client
-        self._model = model
-        self._effort = effort
-        self._tools = {t.name: t for t in tools}
-        self._definitions = [t.definition() for t in tools]
+    def __init__(self, llm: LLMProvider, *, tools: Sequence[Tool] = TOOLS):
+        self._llm = llm
+        self._all = tools
         self._validators = {t.name: Draft202012Validator(t.schema) for t in tools}
         self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
+
+    def _tools(self, ctx: Ctx) -> dict[str, Tool]:
+        """Faqat foydalanuvchi yoqqan bo'limlarniki."""
+        return {t.name: t for t in self._all if not t.module or ctx.has(t.module)}
 
     async def handle(
         self, ctx: Ctx, text: str, *, image: Image | None = None, voice: bool = False
     ) -> Reply:
         """Bitta foydalanuvchi xabari. Doim bo'sh bo'lmagan javob qaytaradi.
         image bo'lsa text uning izohi (bo'sh bo'lishi mumkin); voice: matn ovozdan olingan."""
+        answer = "" if image else text
+        hint = reading(text)
         if image:
             text = f"{IMAGE_NOTE} {text}".strip()
         elif voice:
             text = f"{VOICE_NOTE} {text}"
         lock = self._locks.setdefault(ctx.user_id, asyncio.Lock())
         async with lock:
-            answer = "" if image else text.removeprefix(VOICE_NOTE)
             reply = await self._answer_confirmation(ctx, answer)
             if reply is None:
-                reply = await self._run(ctx, text, image)
+                message = f"{text}\n\n[o'qilishi: {hint}]" if hint else text
+                reply = await self._run(ctx, message, image)
             # Alohida yuborilgan matnlar ham tarixga kiradi: "yumshoqroq yoz" desa tushunsin
             await users.save_exchange(ctx, text, "\n\n".join([reply.text, *reply.forwards]))
             return reply
 
-    async def decide(self, ctx: Ctx, token: str, approved: bool) -> str:
-        """O'chirish tugmasi bosilganda. Natija tarixga yoziladi, keyingi suhbat undan xabardor bo'ladi."""
+    async def decide(self, ctx: Ctx, action: str, token: str) -> Reply:
+        """Tugma bosilganda. Natija tarixga yoziladi, keyingi suhbat undan xabardor bo'ladi."""
         lock = self._locks.setdefault(ctx.user_id, asyncio.Lock())
         async with lock:
-            text = await self._settle(ctx, token) if approved else "Xo'p, o'chirmadim."
-            if not approved:
-                await records.cancel_delete(ctx, token)
-            await users.save_exchange(ctx, "Ha, o'chir" if approved else "Yo'q", text)
-            return text
+            reply = await self._settle(ctx, action, token)
+            await users.save_exchange(ctx, PRESSED[action], reply.text)
+            return reply
 
-    async def _settle(self, ctx: Ctx, token: str) -> str:
+    async def _settle(self, ctx: Ctx, action: str, token: str) -> Reply:
+        match action:
+            case "delete":
+                try:
+                    return Reply(f"🗑 O'chirildi. {await records.confirm_delete(ctx, token)}")
+                except ServiceError as error:
+                    return Reply(f"O'chirilmadi: {error}")
+            case "keep":
+                await records.cancel_delete(ctx, token)
+                return Reply("Xo'p, o'chirmadim.")
+            case "save":
+                return await self._save_card(ctx, token)
+            case "drop":
+                found = await pending.drop_card(ctx, token)
+                return Reply("Xo'p, saqlamadim." if found else "Bu karta allaqachon hal qilingan.")
+            case "edit":
+                found = any(card["token"] == token for card in await pending.list_cards(ctx))
+                return Reply(EDIT_HINT if found else "Bu karta allaqachon hal qilingan yoki yangilangan.")
+            case "undo":
+                try:
+                    return Reply(f"↩️ Bekor qilindi:\n{await pending.undo(ctx, token)}")
+                except ServiceError as error:
+                    return Reply(f"Bekor qilinmadi: {error}.")
+        raise ValueError(action)
+
+    async def _save_card(self, ctx: Ctx, token: str) -> Reply:
         try:
-            return f"🗑 O'chirildi. {await records.confirm_delete(ctx, token)}"
+            saved = await pending.confirm_card(ctx, token)
         except ServiceError as error:
-            return f"O'chirilmadi: {error}"
+            # Masalan loyiha o'chirilgan: bu karta endi hech qachon saqlanmaydi, osilib qolmasin
+            await pending.drop_card(ctx, token)
+            return Reply(f"Saqlanmadi: {error}.")
+        lines = [f"✅ {line}" for line in saved["lines"]]
+        return Reply(
+            "\n".join([*lines, *saved["balances"]]), screens={f"/projects/{p}" for p in saved["projects"]}
+        )
 
     async def _answer_confirmation(self, ctx: Ctx, text: str) -> Reply | None:
-        """O'chirishni model emas, foydalanuvchining shu zahoti bergan aniq javobi tasdiqlaydi.
-        Boshqa har qanday xabar so'rovni bekor qiladi, aks holda keyingi savolga berilgan "ha"
-        adashib yozuvni o'chirib yuborishi mumkin."""
-        pending = await records.pending_deletes(ctx)
-        if not pending:
-            return None
+        """Tasdiqni model emas, foydalanuvchining aniq javobi beradi: tugma yoki yozilgan "ha".
+
+        O'chirish so'rovi boshqa har qanday xabarda bekor bo'ladi, aks holda keyingi savolga berilgan
+        "ha" yozuvni o'chirib yuborishi mumkin. Pul kartasi esa tugma bosilguncha turadi, lekin yozilgan
+        "ha" faqat eng oxirgi javobda ko'rsatilgan kartaga tegishli."""
+        deletes = await records.pending_deletes(ctx)
+        last = await users.last_exchange_at(ctx)
+        cards = [card for card in await pending.list_cards(ctx) if card["created_at"] == last]
         answer = normalize(text)
-        if answer not in YES:
-            for item in pending:
+        replies = []
+        for item in deletes:
+            if answer in DELETE_YES:
+                replies.append(await self._settle(ctx, "delete", item["token"]))
+            else:
                 await records.cancel_delete(ctx, item["token"])
-            return Reply("Xo'p, o'chirmadim.") if answer in NO else None
-        return Reply("\n".join([await self._settle(ctx, item["token"]) for item in pending]))
+        if deletes and answer in DELETE_NO:
+            replies.append(Reply("Xo'p, o'chirmadim."))
+        for card in cards:
+            if answer in SAVE_YES:
+                replies.append(await self._settle(ctx, "save", card["token"]))
+            elif answer in SAVE_NO:
+                replies.append(await self._settle(ctx, "drop", card["token"]))
+        if not replies:
+            return None
+        return Reply("\n".join(r.text for r in replies), screens=set().union(*(r.screens for r in replies)))
 
     async def _run(self, ctx: Ctx, text: str, image: Image | None) -> Reply:
         run = Run(ctx)
@@ -144,9 +187,9 @@ class Agent:
             run.reply.text = await self._loop(run, text, image, saved)
         except AgentFailure as error:
             run.reply.text = str(error)
-        except anthropic.APIError as error:
-            log.exception("claude xatosi user=%s", ctx.user_id)
-            run.reply.text = _api_error_text(error)
+        except LLMError as error:
+            log.exception("ai xatosi user=%s", ctx.user_id)
+            run.reply.text = str(error)
         except Exception:
             log.exception("agent xatosi user=%s", ctx.user_id)
             run.reply.text = "Kutilmagan xato yuz berdi. Birozdan keyin qayta urinib ko'ring."
@@ -157,75 +200,84 @@ class Agent:
                 f"\n\n⚠️ Uzilishdan oldin saqlangani: {', '.join(saved)}. "
                 "Qayta yozishdan oldin \"oxirgi yozuvlarni ko'rsat\" deb tekshiring."
             )
-        if run.reply.confirmations:
-            items = "\n".join(f"• {c.description}" for c in run.reply.confirmations)
-            run.reply.text += f"\n\n🗑 O'chirilsinmi?\n{items}"
+        await self._attach_buttons(replace(ctx, journal=None), run)
         run.reply.text = run.reply.text.strip()
         return run.reply
+
+    async def _attach_buttons(self, ctx: Ctx, run: Run) -> None:
+        """Javob ostiga pul kartasi, o'chirish savoli va "Bekor qilish" tugmasini qo'shadi.
+        Sikl xato bilan uzilgan bo'lsa ham: tayyorlangan karta yo'qolmaydi."""
+        reply = run.reply
+        if reply.confirmations:
+            items = "\n".join(f"• {c.description}" for c in reply.confirmations)
+            reply.text += f"\n\n🗑 O'chirilsinmi?\n{items}"
+        cards = [card for card in run.cards.values() if card]
+        if run.operations:
+            cards.append(await pending.save_card(ctx, run.operations))
+        for number, card in enumerate(cards, 1):
+            title = f"💰 {number}-karta. Saqlaymizmi?" if len(cards) > 1 else "💰 Saqlaymizmi?"
+            reply.text += f"\n\n{title}\n{card['description']}"
+            reply.confirmations.append(Confirmation(card["token"], card["description"], "card"))
+        try:
+            undo = await pending.save_undo(ctx, run.journal)
+        except Exception:
+            log.exception("bekor qilish tugmasi tayyorlanmadi user=%s", ctx.user_id)  # yozuvning o'zi saqlangan
+            return
+        if undo:
+            reply.confirmations.append(Confirmation(undo["token"], undo["description"], "undo"))
 
     async def _loop(self, run: Run, text: str, image: Image | None, saved: list[str]) -> str:
         ctx = run.ctx
         settings = await users.get_settings(ctx)
-        # Birinchi blok hamma uchun bir xil: tools bilan birga keshlanadi. Ikkinchisi o'zgaruvchan.
-        system = [
-            {"type": "text", "text": RULES, "cache_control": CACHE},
-            {"type": "text", "text": dynamic_context(ctx, settings["name"])},
+        context = dynamic_context(
+            ctx, settings["name"], language=settings["language"],
+            cards=await pending.list_cards(ctx) if ctx.has("finance") else [],
+        )
+        tools = self._tools(ctx)
+        specs = [
+            ToolSpec(t.name, t.description, t.schema, deferred=t.rare and len(tools) > MANY_TOOLS)
+            for t in tools.values()
         ]
-        messages: list[dict] = []
+        messages: list[Message] = []
         for exchange in await users.get_history(ctx):
-            messages.append({"role": "user", "content": exchange["user"]})
-            messages.append({"role": "assistant", "content": exchange["assistant"]})
-        messages.append({"role": "user", "content": _with_image(text, image) if image else text})
+            messages += [User(exchange["user"]), Assistant(exchange["assistant"])]
+        messages.append(User(text, image))
 
         for step in range(1, MAX_ITERATIONS + 1):
-            response = await self._client.messages.create(
-                model=self._model,
-                max_tokens=MAX_TOKENS,
-                system=system,
-                tools=self._definitions,
-                messages=messages,
-                output_config={"effort": self._effort},
-                cache_control=CACHE,  # sikl ichida o'sib boruvchi suhbat uchun
-            )
-            usage = response.usage
-            log.info(
-                "claude user=%s step=%s stop=%s in=%s cache_read=%s cache_write=%s out=%s",
-                ctx.user_id, step, response.stop_reason, usage.input_tokens,
-                usage.cache_read_input_tokens, usage.cache_creation_input_tokens, usage.output_tokens,
-            )
-            if response.stop_reason == "refusal":
+            turn = await self._llm.complete(rules=RULES, context=context, tools=specs, messages=messages)
+            log.info("ai user=%s step=%s stop=%s %s", ctx.user_id, step, turn.stop, turn.usage)
+            if turn.stop == "refusal":
                 raise AgentFailure("Bu so'rovga yordam bera olmayman. Boshqacha yozib ko'ring.")
-            if response.stop_reason not in ("tool_use", "end_turn", "stop_sequence"):
-                # max_tokens: oxirgi tool chaqiruvi chala bo'lishi mumkin, shuning uchun bajarilmaydi
+            if turn.stop == "length":
+                # Oxirgi tool chaqiruvi chala bo'lishi mumkin, shuning uchun bajarilmaydi
                 raise AgentFailure("Javob juda uzun chiqib uzilib qoldi. So'rovni bo'lib yozib ko'ring.")
-            calls = [b for b in response.content if b.type == "tool_use"]
-            if not calls:
-                answer = "".join(b.text for b in response.content if b.type == "text").strip()
-                if answer:
-                    return answer
+            messages.append(turn)
+            if turn.calls:
+                messages.append([await self._execute(run, tools, call, saved) for call in turn.calls])
+            elif turn.stop == "done":
+                if turn.text or run.operations or any(run.cards.values()):
+                    return turn.text  # karta bo'lsa, matnsiz ham javob bo'sh emas
                 return "✅ Tayyor." if saved else "Tushunmadim, boshqacha yozib ko'ring."
-            # Thinking bloklari ham o'zgarishsiz qaytariladi, barcha natijalar bitta xabarda
-            messages.append({"role": "assistant", "content": response.content})
-            results = [await self._execute(run, call, saved) for call in calls]
-            messages.append({"role": "user", "content": results})
         raise AgentFailure("Bu so'rov juda ko'p qadam talab qildi. Uni bo'lib yozib ko'ring.")
 
-    async def _execute(self, run: Run, call: Any, saved: list[str]) -> dict:
+    async def _execute(self, run: Run, tools: dict[str, Tool], call: ToolCall, saved: list[str]) -> ToolResult:
         started = time.monotonic()
-        tool = self._tools.get(call.name)
+        tool = tools.get(call.name)
         failed = True
         if tool is None:
             content = f"Bunday tool yo'q: {call.name}"
         elif error := next(iter(self._validators[call.name].iter_errors(call.input)), None):
             content = f"Noto'g'ri argument {'.'.join(map(str, error.path))}: {error.message}"
         else:
+            run.ctx = replace(run.ctx, journal=[])  # xato bo'lsa, o'zgarishlar ham jurnalga kirmaydi
             try:
                 result = await tool.handler(run, **call.input)
                 content = serialize(result)
                 run.reply.screens |= _screens(call.name, call.input, result)
                 failed = False
-                if tool.saved:
+                if tool.saved and run.ctx.journal:
                     saved.append(tool.saved)
+                run.journal += run.ctx.journal
             except Ambiguous as error:
                 content = json.dumps(
                     {"xato": str(error), "nomzodlar": _compact(error.candidates)}, ensure_ascii=False
@@ -240,14 +292,4 @@ class Agent:
             run.ctx.user_id, call.name, not failed, (time.monotonic() - started) * 1000,
         )
         log.debug("tool name=%s input=%s result=%s", call.name, call.input, content)
-        return {"type": "tool_result", "tool_use_id": call.id, "content": content, "is_error": failed}
-
-
-def _api_error_text(error: anthropic.APIError) -> str:
-    if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
-        return "Claude API kaliti ishlamayapti. Bot egasi sozlamalarni tekshirishi kerak."
-    if isinstance(error, anthropic.RateLimitError):
-        return "Hozir so'rovlar ko'p, bir daqiqadan keyin qayta yozing."
-    if isinstance(error, anthropic.APIConnectionError):
-        return "AI xizmatiga ulanib bo'lmadi. Birozdan keyin qayta yozing."
-    return "AI xizmatida vaqtinchalik xato. Birozdan keyin qayta yozing."
+        return ToolResult(call.id, content, failed)

@@ -101,8 +101,8 @@ async def update_project(
 
 async def _log_status(
     conn: Connection, ctx: Ctx, project_id: int, old: str | None, new: str, changed_on: str
-) -> None:
-    await crud.insert(
+) -> int:
+    return await crud.insert(
         conn,
         "project_status_history",
         ctx.user_id,
@@ -128,9 +128,10 @@ async def set_project_status(
         records.ensure_fresh(project, expected)
         if project["status"] != status:
             await crud.update(conn, "projects", ctx.user_id, project_id, {"status": status})
-            await _log_status(conn, ctx, project_id, project["status"], status, changed)
+            history_id = await _log_status(conn, ctx, project_id, project["status"], status, changed)
             await audit.log(
-                conn, ctx, "holati o'zgardi", "project", project_id, {"eski": project["status"], "yangi": status}
+                conn, ctx, "holati o'zgardi", "project", project_id, {"eski": project["status"], "yangi": status},
+                before={"status": project["status"]}, history_id=history_id,
             )
         return await load(conn, ctx, project_id)
 

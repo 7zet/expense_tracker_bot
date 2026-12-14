@@ -69,7 +69,9 @@ export const uz = {
   },
   settings: {
     title: 'Sozlamalar', name: 'Ismingiz', tz: 'Vaqt zonasi', brief: 'Ertalabki brif', briefTime: 'Brif vaqti',
-    hint: "Brif har kuni shu vaqtda bot chatiga keladi",
+    hint: "Brif har kuni shu vaqtda bot chatiga keladi", language: 'Bot javob tili', languageHint: 'Suhbatdagi javoblar tili. Ilova va tayyor xabarlar hozircha o\'zbekcha',
+    languages: { uz: "O'zbekcha (lotin)", uz_cyrl: 'Ўзбекча (кирилл)', ru: 'Русский', en: 'English' },
+    modules: "Bo'limlar", offTitle: "Bu bo'lim o'chirilgan", offHint: "Yozuvlar joyida turibdi. Sozlamalarda qayta yoqsangiz bo'ladi", open: 'Sozlamalarni ochish',
   },
 }
 

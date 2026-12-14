@@ -17,9 +17,11 @@ export type Field = {
   name: string
   label: string
   type?: 'text' | 'tel' | 'area' | 'money' | 'number' | 'date' | 'time' | 'moment' | 'select' | 'switch' | 'project' | 'client'
-  options?: string[]
+  options?: (string | { value: string; label: string })[]
   required?: boolean
   hint?: string
+  /** Shu maydondan oldin chiqadigan sarlavha */
+  group?: string
   max?: string
   /** Boshqa maydonga qarab ko'rsatiladi; yashirin maydon yuborilmaydi */
   when?: (values: Values) => boolean
@@ -114,7 +116,10 @@ export function Form({ fields, initial, submitText, onlyChanged, resolve, onSubm
           <Controller
             key={field.name} name={field.name} control={form.control}
             render={({ field: input, fieldState }) => (
-              <Control field={field} value={input.value} onChange={input.onChange} inputRef={input.ref} error={fieldState.error?.message} />
+              <>
+                {field.group && <h2 className="-mb-2 mt-2 px-1 text-sm font-medium text-hint">{field.group}</h2>}
+                <Control field={field} value={input.value} onChange={input.onChange} inputRef={input.ref} error={fieldState.error?.message} />
+              </>
             )}
           />
         ))}
@@ -151,8 +156,8 @@ function Control({ field, value, onChange, inputRef, error }: ControlProps) {
   if (field.type === 'switch')
     return (
       <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-card px-4">
-        {field.label}
-        <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} className="size-6 accent-accent" />
+        <span className="py-2">{field.label}{field.hint && <span className="block text-sm text-hint">{field.hint}</span>}</span>
+        <input type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} className="size-6 shrink-0 accent-accent" />
       </label>
     )
   return (
@@ -163,7 +168,7 @@ function Control({ field, value, onChange, inputRef, error }: ControlProps) {
       ) : field.type === 'select' ? (
         <select {...shared} value={text} onChange={(event) => onChange(event.target.value)}>
           {!(field.required && text) && <option value="">{t.common.none}</option>}
-          {field.options!.map((option) => <option key={option}>{option}</option>)}
+          {field.options!.map((option) => (typeof option === 'string' ? { value: option, label: option } : option)).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </select>
       ) : field.type === 'project' ? (
         <ProjectSelect shared={shared} value={value as number | null} onChange={onChange} />

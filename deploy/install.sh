@@ -48,7 +48,9 @@ if [[ ! -f .env ]]; then
     cp kochirish/env .env
 fi
 chmod 600 .env
-for key in TELEGRAM_TOKEN ANTHROPIC_API_KEY; do
+ai_key=ANTHROPIC_API_KEY
+grep -qiE '^LLM_PROVIDER=openai' .env && ai_key=OPENAI_API_KEY
+for key in TELEGRAM_TOKEN "$ai_key"; do
     grep -qE "^$key=.+" .env || die ".env da $key bo'sh"
 done
 if ! grep -qE '^POSTGRES_PASSWORD=.+' .env; then

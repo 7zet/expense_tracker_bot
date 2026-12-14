@@ -1175,6 +1175,15 @@ export interface components {
             settings: components["schemas"]["Settings"];
             options: components["schemas"]["Options"];
         };
+        /** ModuleInfo */
+        ModuleInfo: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Hint */
+            hint: string;
+        };
         /** MoneyPage */
         MoneyPage: {
             /** Items */
@@ -1241,6 +1250,10 @@ export interface components {
             equipment_categories: ("kamera" | "linza" | "dron" | "stabilizator" | "mikrofon" | "yorug'lik" | "batareya" | "xotira karta" | "boshqa")[];
             /** Equipment Statuses */
             equipment_statuses: ("mavjud" | "ijaraga berilgan" | "ijaraga olingan" | "ta'mirda")[];
+            /** Languages */
+            languages: ("uz" | "uz_cyrl" | "ru" | "en")[];
+            /** Modules */
+            modules: components["schemas"]["ModuleInfo"][];
         };
         /** Page[ClientItem] */
         Page_ClientItem_: {
@@ -1563,6 +1576,15 @@ export interface components {
             brief_time: string;
             /** Brief Enabled */
             brief_enabled: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "uz" | "uz_cyrl" | "ru" | "en";
+            /** Modules */
+            modules: {
+                [key: string]: boolean;
+            };
         };
         /** SettingsPatch */
         SettingsPatch: {
@@ -1574,6 +1596,12 @@ export interface components {
             brief_time?: string | null;
             /** Brief Enabled */
             brief_enabled?: boolean | null;
+            /** Language */
+            language?: ("uz" | "uz_cyrl" | "ru" | "en") | null;
+            /** Modules */
+            modules?: {
+                [key: string]: boolean;
+            } | null;
         };
         /** StatusChange */
         StatusChange: {

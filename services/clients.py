@@ -44,7 +44,7 @@ async def resolve(
 async def _fill_phone(conn: Connection, ctx: Ctx, client_id: int, phone: str) -> dict:
     data = fields.clean(ctx, "client", {"phone": phone}, partial=True)
     await crud.update(conn, "clients", ctx.user_id, client_id, data)
-    await audit.log(conn, ctx, "o'zgartirildi", "client", client_id, data)
+    await audit.log(conn, ctx, "o'zgartirildi", "client", client_id, data, before={"phone": None})
     return await records.require(conn, ctx, "client", client_id)
 
 

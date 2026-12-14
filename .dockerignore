@@ -9,6 +9,8 @@
 !reports
 !scheduler
 !scripts
+!llm
+!modules
 !services
 !webapp
 webapp/node_modules

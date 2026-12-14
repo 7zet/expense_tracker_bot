@@ -8,6 +8,7 @@ from datetime import datetime
 
 from aiogram import Bot
 
+from bot.alerts import owner_alerts
 from config import load_config, setup_logging
 from db.backup import backup
 from db.database import Database
@@ -30,7 +31,11 @@ async def main() -> None:
     stop = asyncio.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(name, stop.set)
-    async with Database(config.database_url) as db, Bot(config.telegram_token) as bot:
+    async with (
+        Database(config.database_url) as db,
+        Bot(config.telegram_token) as bot,
+        owner_alerts(bot, config.owner_id, "worker"),
+    ):
         notifier = Notifier(
             db, bot, config.allowed_users, system={"backup": daily_backup}, webapp_url=config.webapp_url,
         )

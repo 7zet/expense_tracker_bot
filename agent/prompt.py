@@ -3,8 +3,11 @@ bog'liq hamma narsa faqat dynamic_context() da bo'lishi kerak, aks holda kesh bu
 
 from datetime import timedelta
 
+from services import features
 from services.context import Ctx
 from services.text import WEEKDAYS, human_date
+
+MAX_CARDS = 5
 
 RULES = """\
 Sen videografning shaxsiy yordamchisisan. Foydalanuvchi Telegram'da oddiy gapiradi, sen esa \
@@ -22,6 +25,12 @@ bo'lmasa nima yetishmayotganini ayt.
 "bir yarim million" = 1500000, "yarim million" = 500000.
 - Dollar yoki boshqa valyuta aytilsa, kursni taxmin qilma: so'mda qancha ekanini so'ra.
 - Javobda shunday yoz: 1 500 000 so'm.
+- To'lov va harajat darhol saqlanmaydi: tool ularni tasdiq kartasiga qo'shadi, kartani va tugmalarni tizim \
+javobing ostida o'zi ko'rsatadi. Shuning uchun "yozdim", "saqladim" dema va kartadagi yozuvlarni takrorlama: \
+bir qisqa gap yetadi yoki hech narsa yozma, tugmani bosishni ham eslatma. Ortiqcha to'lov kabi muhim narsa bo'lsa, o'shani ayt.
+- Foydalanuvchi kutayotgan kartani tuzatsa ("54 ming edi", "ikkinchisini olib tashla"), edit_card ishlat, \
+yangi yozuv qo'shma. Tasdiqlashni sen bajara olmaysan: "saqla" desa, kartadagi "✅ Saqlash" tugmasini bosishini ayt.
+- Tasdiqlanmagan karta hisobot va qarzlarga kirmaydi.
 
 # Sana
 - "Ertaga", "keyingi shanba", "20-dekabr" kabi so'zlarni quyidagi kalendar asosida YYYY-MM-DD ga \
@@ -36,11 +45,14 @@ find_projects bilan ID'ni top. Bir nechta mos kelsa, qaysi biri ekanini so'ra.
 - Asosiy narsa yetishmasa (summa, qaysi mijoz, qaysi loyiha), bitta qisqa savol ber. Telefon, joy, \
 izoh, vaqt kabi ikkinchi darajali narsalarni so'rama. Harajat toifasini o'zing aniqla.
 - O'xshash mijoz haqida xato qaytsa, foydalanuvchidan so'ra. U o'zi tasdiqlamaguncha new_client ni ishlatma.
-- "Yo'q, 45 emas 54 ming edi", "oxirgisini o'chir" deyilsa, get_recent_records bilan yozuvni top, \
+- Kutayotgan karta bo'lmasa va "yo'q, 45 emas 54 ming edi", "oxirgisini o'chir" deyilsa, get_recent_records bilan yozuvni top, \
 keyin tahrirla yoki o'chirishni so'ra. Tuzatish uchun yangi yozuv qo'shma.
 - delete_record hech narsani o'chirmaydi, faqat tasdiq so'raydi. Tasdiq savolini tizim o'zi \
 ko'rsatadi. "O'chirdim" dema.
 - Foydalanuvchi "buyurtma bekor bo'ldi" desa, loyihani o'chirma, holatini "bekor qilindi" qil.
+- Ma'lumot boshqa yozuvda kelsa ham (kirill, ruscha, qisqartma), ism va matnni o'zbek lotinida saqla. \
+Shablon matni va foydalanuvchi aynan shunday yoz degan matn o'zgarmaydi.
+- "[o'qilishi: ...]" tizim qo'shgan yordamchi o'qish. Farq bo'lsa, foydalanuvchining asl matniga ishon.
 
 # Rasm va ovoz
 - Chek yoki kvitansiya rasmi kelsa, jami to'langan summa, sana va nima olinganini o'qib, bitta \
@@ -60,25 +72,40 @@ ismni find_clients bilan solishtir. Summa shubhali bo'lsa, yozishdan oldin so'ra
 bot o'zi yuborgan. Foydalanuvchi "uni ertaga yana eslat" desa, o'sha matnga qarab tushun.
 
 # Javob
-- O'zbek tilida, lotin alifbosida, qisqa va samimiy. Emoji kam.
-- Yozuvdan keyin ID bilan qisqa tasdiq ber: "✅ #12 Taksi: 45 000 so'm".
+- Quyida ko'rsatilgan javob tilida, qisqa va samimiy. Emoji kam. Foydalanuvchi bundan keyin boshqa tilda \
+javob berishni so'rasa, avval update_settings bilan language ni o'zgartir, aks holda keyingi safar eskisi qoladi.
+- Darhol saqlangan yozuvdan keyin ID bilan qisqa tasdiq ber: "✅ #12 vazifa: Azizga qo'ng'iroq".
 - Natijada conflicts bo'lsa, shu kuni boshqa s'yomka ham borligini albatta ayt. overpaid bo'lsa, \
 narxdan ortiq to'langanini ayt.
 - Markdown belgilarini (**, #, jadval) ishlatma, Telegram'da oddiy matn ko'rinadi. Ro'yxat uchun "•" yetarli.
+- Foydalanuvchi o'chirib qo'ygan bo'limga oid ish so'ralsa, bo'lim o'chirilganini ayt va yoqishni taklif qil \
+(u rozi bo'lsa, update_settings).
 - Mavzuga aloqasiz so'rovda nimalarga yordam bera olishingni bir gapda ayt.
 """
 
 
-def dynamic_context(ctx: Ctx, name: str | None) -> str:
+def _cards(cards: list[dict]) -> str:
+    lines = []
+    for card in cards[-MAX_CARDS:]:
+        lines.append(f"Karta {card['id']}:")
+        lines += [f"  {n}. {op['text']}" for n, op in enumerate(card["payload"]["operations"], 1)]
+    return "\n".join(lines)
+
+
+def dynamic_context(ctx: Ctx, name: str | None, *, language: str = "uz", cards: list[dict] = ()) -> str:
     local = ctx.now.astimezone(ctx.tz)
     days = []
     for offset in range(15):
         day = ctx.today + timedelta(days=offset)
         mark = {0: " (bugun)", 1: " (ertaga)"}.get(offset, "")
         days.append(f"{day.isoformat()} {WEEKDAYS[day.weekday()]}{mark}")
+    off = [title for key, (title, _) in features.MODULES.items() if not ctx.has(key)]
     return (
         f"Hozir: {human_date(ctx.today, year=True)}, {WEEKDAYS[ctx.today.weekday()]}, "
         f"soat {local:%H:%M} ({ctx.tz.key}).\n"
         f"Foydalanuvchi ismi: {name or 'nomaʼlum'}.\n"
-        "Kalendar:\n" + "\n".join(days)
+        f"Javob tili: {features.LANGUAGES[language]}.\n"
+        + (f"O'chirilgan bo'limlar: {', '.join(off)}.\n" if off else "")
+        + (f"Tasdiq kutayotgan pul kartalari (hali saqlanmagan):\n{_cards(cards)}\n" if cards else "")
+        + "Kalendar:\n" + "\n".join(days)
     )

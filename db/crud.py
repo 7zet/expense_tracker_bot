@@ -11,7 +11,7 @@ from db.database import Connection
 USER_TABLES = frozenset(
     {
         "clients", "projects", "project_status_history", "payments", "expenses", "equipment",
-        "file_records", "templates", "tasks", "reminders", "messages", "pending_actions",
+        "file_records", "templates", "tasks", "reminders", "messages",
     }
 )
 
@@ -44,7 +44,7 @@ async def insert(conn: Connection, table: str, user_id: int, values: dict) -> in
         f"INSERT INTO {table} ({', '.join(data)}) VALUES ({', '.join(['%s'] * len(data))}) RETURNING *",
         _clean(data),
     )
-    return row.get("id")  # pending_actions kaliti token
+    return row.get("id")
 
 
 async def get(conn: Connection, table: str, user_id: int, record_id: int) -> dict | None:

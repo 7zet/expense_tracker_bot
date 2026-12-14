@@ -6,6 +6,8 @@ from typing import Any, Protocol
 
 import openai
 
+from llm.gpt import no_credits
+
 log = logging.getLogger(__name__)
 
 # OpenAI "uz" til kodini rad etadi, shuning uchun til matn bilan aytiladi
@@ -54,15 +56,10 @@ class OpenAITranscriber:
         return result.text.strip()
 
 
-def _no_credits(error: openai.APIError) -> bool:
-    """429 ikki xil: so'rov ko'p (kutish yordam beradi) yoki pul tugagan (yordam bermaydi)."""
-    return error.code == "insufficient_quota" or "no credits" in str(error).lower()
-
-
 def _error_text(error: openai.APIError) -> str:
     if isinstance(error, openai.AuthenticationError | openai.PermissionDeniedError):
         return "Ovozni matnga aylantirish kaliti ishlamayapti. Bot egasi sozlamalarni tekshirishi kerak."
-    if isinstance(error, openai.RateLimitError) and _no_credits(error):
+    if isinstance(error, openai.RateLimitError) and no_credits(error):
         return (
             "Ovozni matnga aylantirish uchun OpenAI hisobida mablag' tugagan. "
             "Bot egasi hisobni to'ldirishi kerak. Hozircha matn bilan yozing."

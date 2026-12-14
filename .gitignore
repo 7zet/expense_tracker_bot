@@ -15,3 +15,4 @@ webapp/dist/
 webapp/openapi.json
 webapp/test-results/
 webapp/playwright-report/
+*.tsbuildinfo

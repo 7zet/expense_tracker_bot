@@ -7,7 +7,7 @@ import { addDays, addMonths, longDate, monthGrid, monthName, monthStart, shortDa
 import { CLOSED, upper } from '../lib/status'
 import { confirm } from '../telegram'
 import { AddButton, Badge, Chips, Empty, Load, Row, Screen, Section, Sheet, Tabs } from '../ui/base'
-import { useRefresh } from '../ui/native'
+import { useModules, useRefresh } from '../ui/native'
 import { ShootRow, TaskRow } from '../ui/parts'
 import { toast } from '../ui/toast'
 
@@ -17,13 +17,14 @@ type View = 'month' | 'week' | 'tasks'
 export default function Calendar() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab')
-  const view: View = tab === 'tasks' || tab === 'week' ? tab : 'month'
+  const has = useModules()
+  const view: View = tab === 'week' || (tab === 'tasks' && has('tasks')) ? tab : 'month'
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   return (
     <Screen title={s.title}>
       <Tabs
         value={view} onChange={(value) => setParams({ tab: value }, { replace: true })}
-        items={[{ value: 'month', label: s.month }, { value: 'week', label: s.week }, { value: 'tasks', label: s.tasks }]}
+        items={[{ value: 'month', label: s.month }, { value: 'week', label: s.week }, ...(has('tasks') ? [{ value: 'tasks' as const, label: s.tasks }] : [])]}
       />
       <Load query={me}>{({ today }) => (view === 'tasks' ? <Tasks today={today} /> : <Days view={view} today={today} />)}</Load>
     </Screen>
@@ -44,6 +45,7 @@ function Days({ view, today }: { view: 'month' | 'week'; today: string }) {
   const [selected, setSelected] = useState(today)
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
+  const has = useModules()
   const days = view === 'month' ? monthGrid(selected) : Array.from({ length: 7 }, (_, i) => addDays(weekStart(selected), i))
   const from = days[0]
   const to = days[days.length - 1]
@@ -89,7 +91,7 @@ function Days({ view, today }: { view: 'month' | 'week'; today: string }) {
                 <div className="mt-2 flex gap-4 px-1 text-xs text-hint">
                   <span className="flex items-center gap-1.5"><Mark kind="shoots" />{s.shoot}</span>
                   <span className="flex items-center gap-1.5"><Mark kind="deadlines" />{s.deadline}</span>
-                  <span className="flex items-center gap-1.5"><Mark kind="tasks" />{s.task}</span>
+                  {has('tasks') && <span className="flex items-center gap-1.5"><Mark kind="tasks" />{s.task}</span>}
                 </div>
               </div>
             )}
@@ -102,8 +104,8 @@ function Days({ view, today }: { view: 'month' | 'week'; today: string }) {
         <Sheet title={longDate(selected)} onClose={() => setAdding(false)}>
           <Section>
             <Row title={t.projects.one} onClick={() => navigate(`/projects/new?date=${selected}`)} />
-            <Row title={s.task} onClick={() => navigate(`/tasks/new?date=${selected}`)} />
-            <Row title={s.newReminder} onClick={() => navigate('/reminders/new')} />
+            {has('tasks') && <Row title={s.task} onClick={() => navigate(`/tasks/new?date=${selected}`)} />}
+            {has('tasks') && <Row title={s.newReminder} onClick={() => navigate('/reminders/new')} />}
           </Section>
         </Sheet>
       )}

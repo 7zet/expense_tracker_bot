@@ -48,11 +48,12 @@ def document(stand, mime, size=10):
 
 async def test_voice_is_transcribed_and_executed(db, ctx):
     t = FakeTranscriber("Taksiga qirq besh ming ketdi")
-    stand = Stand(db, use(("add_expense", EXPENSE)), say("✅ Yozdim"), transcriber=t)
+    stand = Stand(db, use(("add_expense", EXPENSE)), say("Tekshiring"), transcriber=t)
     await stand.feed(message=voice(stand))
     assert t.received == [(b"fayl", "voice.ogg")]
-    assert stand.telegram.texts == ['🎙 "Taksiga qirq besh ming ketdi"\n\n✅ Yozdim']
+    assert stand.telegram.texts[0].startswith('🎙 "Taksiga qirq besh ming ketdi"\n\nTekshiring\n\n💰')
     assert stand.claude.requests[0]["messages"][-1]["content"] == "[ovozdan yozildi] Taksiga qirq besh ming ketdi"
+    await stand.text("ha")
     assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 45_000
 
 
@@ -102,13 +103,14 @@ async def test_download_failure_hides_token(db, caplog):
 
 
 async def test_receipt_photo_reaches_claude_and_history(db, ctx):
-    stand = Stand(db, use(("add_expense", EXPENSE)), say("✅ Chekdan: 45 000 so'm"), say("ok"))
+    stand = Stand(db, use(("add_expense", EXPENSE)), say("Chekni o'qidim"), say("ok"))
     await stand.feed(message=photo(stand, caption="Azizning to'yi uchun"))
     image, text = stand.claude.requests[0]["messages"][-1]["content"]
     assert image["source"] == {
         "type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(b"fayl").decode()}
     assert text["text"] == "[rasm yuborildi] Azizning to'yi uchun"
     assert stand.telegram.named("GetFile")[0].file_id == "katta"
+    await stand.text("ha")
     assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 45_000
     await stand.text("rahmat")  # tarixda rasm emas, faqat belgi
     assert stand.claude.requests[2]["messages"][0]["content"] == "[rasm yuborildi] Azizning to'yi uchun"

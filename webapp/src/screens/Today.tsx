@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { dueText, longDate } from '../lib/format'
 import { dueTone } from '../lib/status'
 import { AddButton, Badge, Empty, Load, Row, Screen, Section, Sheet, Stat } from '../ui/base'
+import { useModules } from '../ui/native'
 import { ShootRow, TaskRow } from '../ui/parts'
 
 const s = t.today
@@ -14,6 +15,7 @@ export default function Today() {
   const query = useQuery({ queryKey: ['today'], queryFn: api.today })
   const [adding, setAdding] = useState(false)
   const navigate = useNavigate()
+  const has = useModules()
   return (
     <Screen title={query.data ? longDate(query.data.date) : s.month}>
       <Load query={query}>
@@ -60,7 +62,7 @@ export default function Today() {
                   {files.map(({ file, text }) => <Row key={file.id} to={`/files/${file.id}/edit`} title={file.project_title} note={`${file.disk}: ${text}`} />)}
                 </Section>
               )}
-              <section>
+              {has('finance') && <section>
                 <h2 className="mb-1.5 px-1 text-sm font-medium text-hint">{s.month}</h2>
                 <div className="grid grid-cols-2 gap-2">
                   <Stat label={s.income} value={data.month.income} />
@@ -70,7 +72,7 @@ export default function Today() {
                     <Stat label={`${s.debt} (${data.debt_count})`} value={data.debt_total} />
                   </button>
                 </div>
-              </section>
+              </section>}
             </>
           )
         }}
@@ -79,11 +81,11 @@ export default function Today() {
       {adding && (
         <Sheet title={s.quickAdd} onClose={() => setAdding(false)}>
           <Section>
-            <Row title={t.finance.expense} onClick={() => navigate('/finance/expense/new')} />
-            <Row title={t.finance.income} onClick={() => navigate('/finance/payment/new')} />
+            {has('finance') && <Row title={t.finance.expense} onClick={() => navigate('/finance/expense/new')} />}
+            {has('finance') && <Row title={t.finance.income} onClick={() => navigate('/finance/payment/new')} />}
             <Row title={t.projects.one} onClick={() => navigate('/projects/new')} />
-            <Row title={t.calendar.task} onClick={() => navigate('/tasks/new')} />
-            <Row title={t.calendar.newReminder} onClick={() => navigate('/reminders/new')} />
+            {has('tasks') && <Row title={t.calendar.task} onClick={() => navigate('/tasks/new')} />}
+            {has('tasks') && <Row title={t.calendar.newReminder} onClick={() => navigate('/reminders/new')} />}
           </Section>
         </Sheet>
       )}

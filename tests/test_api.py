@@ -42,7 +42,7 @@ class App:
         self.telegram = FakeTelegram()
         self.now = NOW
         values = {
-            "telegram_token": TOKEN, "anthropic_api_key": "", "claude_model": "", "openai_api_key": "",
+            "telegram_token": TOKEN, "anthropic_api_key": "", "openai_api_key": "",
             "transcribe_model": "", "database_url": db.url, "backup_dir": Path("."), "default_tz": "Asia/Tashkent",
             "allowed_users": frozenset(), "owner_id": None, **config,
         }
@@ -420,6 +420,11 @@ async def test_other_records(me):
     assert (await me.get("/reminders"))[0]["remind_at"] == "2026-12-12 18:00"
     await me.call("DELETE", f"/reminders/{reminder['id']}")
     assert (await me.patch("/settings", {"brief_time": "7:15", "brief_enabled": False}))["brief_time"] == "07:15"
+    changed = await me.patch("/settings", {"language": "ru", "modules": {"files": False}})
+    assert changed["language"] == "ru" and changed["modules"]["files"] is False and changed["modules"]["finance"]
+    for bad in ({"language": "fr"}, {"modules": {"yoq": False}}, {"modules": {"files": "yo'q"}}):
+        await me.patch("/settings", bad, status=422)
+    assert {m["key"] for m in (await me.get("/me"))["options"]["modules"]} == set(changed["modules"])
 
 
 @pytest.mark.parametrize("body", [

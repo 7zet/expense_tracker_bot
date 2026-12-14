@@ -5,7 +5,7 @@ import { money, shortDate } from '../lib/format'
 import { statusTone, upper } from '../lib/status'
 import { haptic } from '../telegram'
 import { Badge, Check, Row, Section, Sheet } from './base'
-import { useRefresh } from './native'
+import { useModules, useRefresh } from './native'
 import { toast } from './toast'
 
 type Project = Schemas['Project']
@@ -94,7 +94,8 @@ export function StatusSheet({ project, statuses, onClose }: { project: Project; 
 }
 
 export function ProjectCard({ project, today }: { project: Project; today: string }) {
-  const progress = project.price ? Math.min(100, Math.round((project.paid * 100) / project.price)) : null
+  const has = useModules()
+  const progress = has('finance') && project.price ? Math.min(100, Math.round((project.paid * 100) / project.price)) : null
   const day = project.shoot_date ?? project.deadline
   return (
     <div className="flex flex-col gap-1.5">

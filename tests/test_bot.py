@@ -84,10 +84,12 @@ class Stand:
 
 
 async def test_text_goes_through_agent_with_typing(db, ctx):
-    stand = Stand(db, use(("add_expense", {"amount": 45_000, "category": "transport"})), say("✅ Yozdim"))
+    stand = Stand(db, use(("add_expense", {"amount": 45_000, "category": "transport"})), say("Tekshiring"))
     await stand.text("taksiga 45 ming")
-    assert stand.telegram.texts == ["✅ Yozdim"]
+    assert stand.telegram.texts == ["Tekshiring\n\n💰 Saqlaymizmi?\nHarajat: 45 000 so'm, transport, 12-dekabr"]
     assert stand.telegram.named("SendChatAction")[0].action == "typing"
+    await stand.text("ha")
+    assert stand.telegram.texts[-1] == "✅ Harajat #1: 45 000 so'm, transport, 12-dekabr"
     assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 45_000
 
 
@@ -223,7 +225,8 @@ def links(stand):
     found = []
     for call in stand.telegram.named("SendMessage"):
         markup = call.reply_markup
-        found.append(markup.inline_keyboard[0][0].web_app.url.removeprefix(URL) if markup else None)
+        apps = [b.web_app.url for row in markup.inline_keyboard for b in row if b.web_app] if markup else []
+        found.append(apps[0].removeprefix(URL) if apps else None)
     return found
 
 
@@ -249,15 +252,15 @@ async def test_agent_reply_links_to_the_project_it_touched(db, ctx):
     stand = Stand(
         db,
         use(("create_project", one)), say("✅ Yozdim"),
-        use(("add_payment", {"project_id": 1, "amount": 1_000_000})), say("✅ To'lov"),
+        use(("add_payment", {"project_id": 1, "amount": 1_000_000})), say(""),
         use(("create_project", two), ("get_project", {"project_id": 1})), say("Ikkitasi"),
         use(("get_debts", {})), say("Qarzlar"),
         use(("add_expense", {"amount": 45_000, "category": "transport"})), say("✅ Harajat"),
     )
     stand.dispatcher["webapp_url"] = URL
-    for text in ("yangi loyiha", "to'lov keldi", "ikkitasini ko'rsat", "kim qarz", "taksi"):
+    for text in ("yangi loyiha", "to'lov keldi", "ha", "ikkitasini ko'rsat", "kim qarz", "taksi", "ha"):
         await stand.text(text)
-    assert links(stand) == ["/projects/1", "/projects/1", None, "/finance?tab=debts", None]
+    assert links(stand) == ["/projects/1", None, "/projects/1", None, "/finance?tab=debts", None, None]
 
 
 def test_webapp_url_must_be_https(monkeypatch):

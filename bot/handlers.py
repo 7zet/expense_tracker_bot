@@ -2,8 +2,10 @@
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from datetime import datetime
+from functools import wraps
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -15,11 +17,12 @@ from agent.loop import Agent
 from agent.types import Attachment
 from bot import media, render
 from bot.middleware import UserMiddleware
-from bot.sending import CONFIRM, REJECT, app_button, send_attachment, send_reply, send_text
+from bot.sending import ACTIONS, app_button, parse_button, send_attachment, send_reply, send_text
 from config import Config
 from db.backup import backup
+from modules import COMMANDS as MODULE_COMMANDS
 from reports.build import excel_file, report_chart
-from services import assets, finance, overview, users
+from services import assets, features, finance, overview, users
 from services.context import Ctx
 
 log = logging.getLogger(__name__)
@@ -91,8 +94,9 @@ async def equipment(message: Message, bot: Bot, ctx: Ctx) -> None:
     await send_text(bot, message.chat.id, render.equipment(await assets.list_equipment(ctx)))
 
 
-async def settings(message: Message, bot: Bot, ctx: Ctx) -> None:
-    await send_text(bot, message.chat.id, render.settings(await users.get_settings(ctx)))
+async def settings(message: Message, bot: Bot, ctx: Ctx, webapp_url: str = "") -> None:
+    await send_text(bot, message.chat.id, render.settings(await users.get_settings(ctx)),
+                    app_button(webapp_url, "/settings"))
 
 
 async def help_(message: Message, bot: Bot) -> None:
@@ -133,13 +137,27 @@ async def unsupported(message: Message) -> None:
     await message.answer("Buni tushunmadim. Matn, ovozli xabar yoki chek rasmini yuboring.")
 
 
-async def decide(query: CallbackQuery, bot: Bot, ctx: Ctx, agent: Agent) -> None:
+async def decide(query: CallbackQuery, bot: Bot, ctx: Ctx, agent: Agent, webapp_url: str = "") -> None:
     await query.answer()
-    approved = query.data.startswith(CONFIRM)
-    token = query.data.removeprefix(CONFIRM).removeprefix(REJECT)
-    result = await agent.decide(ctx, token, approved)
-    await _drop_buttons(query)
-    await send_text(bot, query.from_user.id, result)
+    action, token = parse_button(query.data)
+    reply = await agent.decide(ctx, action, token)
+    if action != "edit":  # tahrirlashdan keyin ham shu kartani saqlash yoki bekor qilish mumkin
+        await _drop_buttons(query)
+    await send_reply(bot, query.from_user.id, reply, webapp_url)
+
+
+def _for_module(module: str, handler: Callable[..., Awaitable[None]]) -> Callable[..., Awaitable[None]]:
+    """Foydalanuvchi bo'limni o'chirib qo'ygan bo'lsa, buyruq shuni aytadi."""
+
+    @wraps(handler)
+    async def guarded(message: Message, bot: Bot, ctx: Ctx, **kwargs: object) -> None:
+        if ctx.has(module):
+            await handler(message, bot=bot, ctx=ctx, **kwargs)
+            return
+        title = features.MODULES[module][0]
+        await message.answer(f"\"{title}\" bo'limi o'chirilgan. Yoqish uchun \"{title} bo'limini yoq\" deb yozing.")
+
+    return guarded
 
 
 async def _drop_buttons(query: CallbackQuery) -> None:
@@ -174,10 +192,12 @@ def build_router(middleware: UserMiddleware) -> Router:
 
     router.message.register(start, CommandStart())
     for name, handler in (
-        ("app", app), ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report), ("excel", excel), ("texnika", equipment),
-        ("sozlamalar", settings), ("yordam", help_), ("reset", reset),
+        ("app", app), ("bugun", today), ("hafta", week), ("qarzlar", debts), ("hisobot", report),
+        ("excel", excel), ("texnika", equipment), ("sozlamalar", settings), ("yordam", help_), ("reset", reset),
         ("backup", backup_now),
     ):
+        if name in MODULE_COMMANDS:
+            handler = _for_module(MODULE_COMMANDS[name], handler)
         router.message.register(handler, Command(name))
     router.message.register(help_, Command("help"))
     router.message.register(unknown_command, F.text.startswith("/"))
@@ -185,5 +205,5 @@ def build_router(middleware: UserMiddleware) -> Router:
     router.message.register(media.voice, F.voice | F.audio)
     router.message.register(media.photo, F.photo | F.document.mime_type.startswith("image/"))
     router.message.register(unsupported)
-    router.callback_query.register(decide, F.data.startswith(CONFIRM) | F.data.startswith(REJECT))
+    router.callback_query.register(decide, F.data.startswith(tuple(ACTIONS)))
     return router

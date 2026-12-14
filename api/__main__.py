@@ -11,6 +11,7 @@ from aiogram import Bot
 
 from api.app import create_app
 from api.deps import State
+from bot.alerts import owner_alerts
 from config import load_config, setup_logging
 from db.database import Database
 from db.migrate import migrate
@@ -25,7 +26,11 @@ async def main() -> None:
     if not config.allowed_users:
         log.warning("ALLOWED_USERS bo'sh: ilovaga hamma kira oladi, har kim faqat o'z ma'lumotini ko'radi")
     await asyncio.to_thread(migrate, config.database_url, config.backup_dir, datetime.now())
-    async with Database(config.database_url) as db, Bot(config.telegram_token) as bot:
+    async with (
+        Database(config.database_url) as db,
+        Bot(config.telegram_token) as bot,
+        owner_alerts(bot, config.owner_id, "ilova"),
+    ):
         server = uvicorn.Server(uvicorn.Config(
             create_app(State(db, bot, config)),
             host=os.getenv("API_HOST", "127.0.0.1"), port=int(os.getenv("API_PORT") or 8080),

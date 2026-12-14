@@ -42,7 +42,7 @@ async def get_alerts(ctx: Ctx, *, only_debts: bool) -> dict:
             result[group].append(item)
             result["keys"].append(key)
 
-    for debt in (await finance.get_debts(ctx))["debts"]:
+    for debt in (await finance.get_debts(ctx))["debts"] if ctx.has("finance") else []:
         days = debt["days_since_delivery"]
         if days is not None and days >= DEBT_AFTER_DAYS:
             await collect("debts", debt, f"debt:{debt['project_id']}", WEEKLY)
@@ -52,9 +52,11 @@ async def get_alerts(ctx: Ctx, *, only_debts: bool) -> dict:
     for p in await projects.get_deadlines(ctx):
         if stage := _stage(p["days_left"], (3, 1)):
             await collect("deadlines", p, f"deadline:{p['id']}:{p['deadline']}:{stage}")
-    for e in await assets.get_equipment_returns(ctx):
+    for e in await assets.get_equipment_returns(ctx) if ctx.has("equipment") else []:
         if stage := _stage(e["days_left"], (1, 0)):
             await collect("returns", e, f"return:{e['id']}:{e['return_date']}:{stage}")
+    if not ctx.has("files"):
+        return result
     files = await assets.get_file_alerts(ctx)
     for f in files["to_delete"]:
         await collect("to_delete", f, f"file:{f['id']}:{f['delete_after']}")

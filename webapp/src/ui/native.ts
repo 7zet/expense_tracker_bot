@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type Schemas } from '../api/client'
@@ -67,6 +67,14 @@ export function useBackButton(visible: boolean, onBack: () => void): void {
 export function useRefresh(): () => Promise<void> {
   const client = useQueryClient()
   return () => client.invalidateQueries()
+}
+
+export type Module = 'finance' | 'tasks' | 'equipment' | 'files' | 'templates'
+
+/** Foydalanuvchi o'chirib qo'ygan bo'limlar ilovada ham ko'rinmaydi. */
+export function useModules(): (module: Module) => boolean {
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me })
+  return (module) => me.data?.settings.modules[module] ?? true
 }
 
 /** Server nima o'chishini aytadi (masalan "2 ta to'lov birga o'chadi"), foydalanuvchi tasdiqlaydi. */

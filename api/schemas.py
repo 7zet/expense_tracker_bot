@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from services import fields
+from services import features, fields
 
 ProjectType = Literal[fields.PROJECT_TYPES]
 ProjectStatus = Literal[fields.PROJECT_STATUSES]
@@ -13,6 +13,7 @@ ExpenseCategory = Literal[fields.EXPENSE_CATEGORIES]
 PaymentMethod = Literal[fields.PAYMENT_METHODS]
 EquipmentCategory = Literal[fields.EQUIPMENT_CATEGORIES]
 EquipmentStatus = Literal[fields.EQUIPMENT_STATUSES]
+Language = Literal[tuple(features.LANGUAGES)]
 DeleteKind = Literal[tuple(fields.KINDS)]
 
 
@@ -54,11 +55,19 @@ class Settings(BaseModel):
     tz: str
     brief_time: str
     brief_enabled: bool
+    language: Language
+    modules: dict[str, bool]
 
 
 class AuthOut(BaseModel):
     token: str
     expires_at: str
+
+
+class ModuleInfo(BaseModel):
+    key: str
+    title: str
+    hint: str
 
 
 class Options(BaseModel):
@@ -68,6 +77,8 @@ class Options(BaseModel):
     payment_methods: list[PaymentMethod]
     equipment_categories: list[EquipmentCategory]
     equipment_statuses: list[EquipmentStatus]
+    languages: list[Language]
+    modules: list[ModuleInfo]
 
 
 class Me(BaseModel):
@@ -82,6 +93,8 @@ class SettingsPatch(In):
     tz: str | None = None
     brief_time: str | None = None
     brief_enabled: bool | None = None
+    language: Language | None = None
+    modules: dict[str, bool] | None = None
 
 
 # --- yozuvlar ---

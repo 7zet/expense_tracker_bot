@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api } from './api/client'
 import { t } from './i18n'
-import { Empty, Failed, Loading, Screen } from './ui/base'
-import { useBackButton, useGoBack } from './ui/native'
+import { Button, Empty, Failed, Loading, Screen } from './ui/base'
+import { type Module, useBackButton, useGoBack, useModules } from './ui/native'
 import { Toaster } from './ui/toast'
 import Today from './screens/Today'
 
@@ -52,11 +52,29 @@ export function sectionOf(path: string): (typeof TABS)[number]['to'] {
   return '/more'
 }
 
+/** Sahifa qaysi bo'limga qarashli. Bo'lim o'chirilgan bo'lsa, eski havoladan ham ochilmaydi. */
+function moduleOf(path: string): Module | null {
+  if (/^\/(finance|reports)/.test(path)) return 'finance'
+  if (/^\/(tasks|reminders)/.test(path)) return 'tasks'
+  return (['equipment', 'files', 'templates'] as const).find((name) => path.startsWith(`/${name}`)) ?? null
+}
+
+function Disabled() {
+  const navigate = useNavigate()
+  return (
+    <Screen title={t.settings.modules}>
+      <Empty title={t.settings.offTitle} hint={t.settings.offHint} />
+      <Button onClick={() => navigate('/settings')}>{t.settings.open}</Button>
+    </Screen>
+  )
+}
+
 function TabBar({ current }: { current: string }) {
+  const has = useModules()
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bar" style={{ paddingBottom: 'var(--safe-bottom)' }}>
       <div className="mx-auto flex max-w-2xl">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => tab.name !== 'finance' || has('finance')).map((tab) => (
           <Link key={tab.to} to={tab.to} aria-current={tab.to === current ? 'page' : undefined} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${tab.to === current ? 'text-accent-ink' : 'text-hint'}`}>
             <svg aria-hidden viewBox="0 0 24 24" className="size-6" {...stroke}><path d={tab.icon} /></svg>
             {t.tabs[tab.name]}
@@ -74,11 +92,14 @@ export function Outside() {
 export function App() {
   const { pathname } = useLocation()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
+  const has = useModules()
   const goBack = useGoBack()
+  const module = moduleOf(pathname)
+  const disabled = module !== null && !has(module)
   const section = sectionOf(pathname)
   const isTab = TABS.some((tab) => tab.to === pathname)
   // Formada pastda Telegram'ning "Saqlash" tugmasi turadi
-  const isForm = /\/(new|edit)$/.test(pathname) || pathname === '/settings'
+  const isForm = !disabled && (/\/(new|edit)$/.test(pathname) || pathname === '/settings')
   useBackButton(!isTab, () => goBack(section))
   useEffect(() => {
     // Qavs kerak: yangi brauzerlarda scrollTo Promise qaytaradi, React uni tozalash funksiyasi deb o'ylaydi
@@ -95,7 +116,7 @@ export function App() {
   return (
     <div style={{ paddingTop: 'var(--safe-top)', paddingBottom: isForm ? '2rem' : 'calc(9rem + var(--safe-bottom))' }}>
       <Suspense fallback={<div className="p-4"><Loading /></div>}>
-        <Routes>
+        {disabled ? <Disabled /> : <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id" element={<Project />} />
@@ -115,7 +136,7 @@ export function App() {
             <Route key={`${kind}-edit`} path={`${path}/:id/edit`} element={<EditRecord key={kind} kind={kind} />} />,
           ])}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        </Routes>}
       </Suspense>
       {!isForm && <TabBar current={section} />}
       <Toaster />

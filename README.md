@@ -30,10 +30,11 @@ cp .env.example .env
 |---|---|
 | `TELEGRAM_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | Yuqoridagi kalitlar |
 | `ALLOWED_USERS` | Botdan foydalana oladigan Telegram ID'lar, vergul bilan: `111,222` |
-| `CLAUDE_MODEL` | Claude modeli. O'zgartirish shart emas |
+| `LLM_PROVIDER` | Suhbat uchun AI: `anthropic` (Claude) yoki `openai`. Bo'sh bo'lsa `anthropic` |
+| `LLM_MODEL` | Model nomi. `anthropic` uchun bo'sh qoldirsa bo'ladi, `openai` uchun shart. Eski `CLAUDE_MODEL` ham ishlaydi |
 | `TRANSCRIBE_MODEL` | Ovozni matnga aylantiradigan OpenAI modeli. O'zgartirish shart emas |
 | `DEFAULT_TZ` | Yangi foydalanuvchining vaqt zonasi |
-| `OWNER_ID` | Bot egasining Telegram ID'si. `/backup` faqat unga ishlaydi |
+| `OWNER_ID` | Bot egasining Telegram ID'si. `/backup` faqat unga ishlaydi, xatolar haqidagi xabar ham unga boradi (bir xil xato soatiga bir marta) |
 | `POSTGRES_PASSWORD` | Baza paroli: faqat harf va raqam. Birinchi ishga tushirishdan oldin qo'ying, keyin o'zgartirish ta'sir qilmaydi |
 
 **`ALLOWED_USERS` ni albatta to'ldiring.** Bo'sh bo'lsa, botni topgan har kim sizning hisobingizdan foydalanadi. ID'ingizni bilmasangiz, vaqtincha `ALLOWED_USERS=1` deb yozing, botni ishga tushirib, unga xabar yuboring: u ID'ingizni aytadi.
@@ -159,7 +160,8 @@ Avval loglarga qarang: `docker compose logs --tail 50 bot worker`
 | `.env faylda to'ldirilmagan` | Ko'rsatilgan qatorni to'ldiring |
 | `Conflict: terminated by other getUpdates request` | Shu token bilan boshqa joyda ham bot ishlayapti, birini to'xtating |
 | "Bu shaxsiy bot" | ID'ingizni `ALLOWED_USERS` ga qo'shing |
-| "Claude API kaliti ishlamayapti" | `ANTHROPIC_API_KEY` ni tekshiring |
+| "AI kaliti ishlamayapti" | `ANTHROPIC_API_KEY` ni (yoki `LLM_PROVIDER=openai` bo'lsa `OPENAI_API_KEY` ni) tekshiring |
+| "AI hisobida mablag' tugagan" | [Claude Console](https://platform.claude.com/) yoki OpenAI hisobini to'ldiring, botni qayta yoqish shart emas |
 | "AI xizmatida vaqtinchalik xato" qayta-qayta chiqsa | Aniq sabab logda. Hisobda pul tugagan bo'lishi ham mumkin |
 | Bot javob beradi, lekin eslatmalar kelmaydi | `docker compose ps`: `worker` ishlab turganini tekshiring |
 | `password authentication failed` | `POSTGRES_PASSWORD` birinchi ishga tushirishdan keyin o'zgartirilgan. Eski qiymatni qaytaring |
@@ -186,7 +188,9 @@ Docker'siz ishga tushirish: `DATABASE_URL` ni `pgvector` o'rnatilgan PostgreSQL 
 |---|---|
 | `services/` | Biznes logika. Telegram va Claude'ga bog'liq emas |
 | `db/` | Barcha SQL va migratsiyalar. Yangi migratsiya: `uv run alembic revision -m nomi`, uni bot yonganda o'zi qo'llaydi |
-| `agent/` | Prompt, agent sikli, tool'lar, ovozni matnga aylantirish |
+| `modules/` | Bo'limlar: har biri o'z tool, buyruq va avtomatik xabarlari bilan. Yangi bo'lim: shu yerga fayl, nomi `services/features.py` ga |
+| `llm/` | AI provayderlari: Claude va OpenAI adapterlari |
+| `agent/` | Prompt, agent sikli, ovozni matnga aylantirish |
 | `bot/` | Telegram handlerlari va matnlar |
 | `scheduler/` | Avtomatik xabarlar (`worker`). Navbat: `jobs` jadvali |
 | `reports/` | Grafik, Excel, CSV va JSON |
@@ -195,6 +199,15 @@ Docker'siz ishga tushirish: `DATABASE_URL` ni `pgvector` o'rnatilgan PostgreSQL 
 | `scripts/` | Zaxira nusxa va eski bazadan ko'chirish |
 
 Ovoz uchun boshqa provayderga o'tish: `agent/speech.py` da `Transcriber` ga mos klass yozib, `make_transcriber()` da tanlang.
+
+### Haqiqiy AI bilan tekshirish
+
+```bash
+uv run python -m evals.run          # 10 ta suhbat, vaqtinchalik bazada
+uv run python -m evals.run karta    # faqat nomida "karta" borlari
+```
+
+**Diqqat: bu pullik.** `.env` dagi AI hisobidan taxminan $0.15 ketadi va ishlab turgan bot shu hisobdan foydalansa, mablag'i kamayadi.
 
 ### Mini App ustida ishlash
 

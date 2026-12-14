@@ -9,13 +9,15 @@ from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramUnauthorizedError
 from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 
-from agent.loop import Agent, make_client
+from agent.loop import Agent
 from agent.speech import make_transcriber
+from bot.alerts import owner_alerts
 from bot.handlers import APP_COMMAND, COMMANDS, build_router
 from bot.middleware import UserMiddleware
 from config import load_config, setup_logging
 from db.database import Database
 from db.migrate import migrate
+from llm.factory import KEYS, open_provider
 
 log = logging.getLogger("bot")
 
@@ -26,7 +28,8 @@ async def main() -> None:
         name
         for name, value in (
             ("TELEGRAM_TOKEN", config.telegram_token),
-            ("ANTHROPIC_API_KEY", config.anthropic_api_key),
+            (KEYS[config.llm_provider], config.llm_key),
+            ("LLM_MODEL", config.llm_model),
         )
         if not value
     ]
@@ -40,15 +43,16 @@ async def main() -> None:
         log.warning("OPENAI_API_KEY yo'q yoki noto'g'ri: ovozli xabarlar ishlamaydi, matn va rasm ishlaydi")
 
     version = await asyncio.to_thread(migrate, config.database_url, config.backup_dir, datetime.now())
-    log.info("baza versiyasi: %s", version)
+    log.info("baza versiyasi: %s, AI: %s %s", version, config.llm_provider, config.llm_model)
 
     async with (
         Database(config.database_url) as db,
-        make_client(config.anthropic_api_key) as client,
+        open_provider(config.llm_provider, config.llm_model, config.llm_key) as llm,
         Bot(config.telegram_token) as bot,
+        owner_alerts(bot, config.owner_id, "bot"),
     ):
         dispatcher = Dispatcher(
-            agent=Agent(client, config.claude_model), transcriber=transcriber, config=config,
+            agent=Agent(llm), transcriber=transcriber, config=config,
             webapp_url=config.webapp_url,
         )
         dispatcher.include_router(

@@ -23,6 +23,12 @@ class Ctx:
     tz: ZoneInfo
     now: datetime
     source: str = "bot"  # amallar jurnaliga: bot yoki ilova
+    off: frozenset[str] = frozenset()  # foydalanuvchi o'chirib qo'ygan modullar
+    # Berilsa, shu ctx bilan qilingan o'zgarishlar yig'iladi: "Bekor qilish" tugmasi ularni qaytaradi
+    journal: list[dict] | None = None
+
+    def has(self, module: str) -> bool:
+        return module not in self.off
 
     @property
     def today(self) -> date:

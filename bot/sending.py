@@ -6,7 +6,15 @@ from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboar
 from agent.types import Attachment, Confirmation, Reply
 
 LIMIT = 4096
-CONFIRM, REJECT = "del:yes:", "del:no:"
+# Tugma ma'lumotining boshi -> agent.decide amali. del:* oldingi versiyada yuborilgan tugmalarda ham bor
+ACTIONS = {
+    "del:yes:": "delete", "del:no:": "keep", "card:yes:": "save", "card:edit:": "edit", "card:no:": "drop",
+    "undo:": "undo",
+}
+BUTTONS = {
+    "delete": (("Ha, o'chir", "del:yes:"), ("Yo'q", "del:no:")),
+    "card": (("✅ Saqlash", "card:yes:"), ("✏️ Tahrirlash", "card:edit:"), ("❌ Bekor", "card:no:")),
+}
 
 
 def _units(text: str) -> int:
@@ -36,18 +44,37 @@ def split(text: str, limit: int = LIMIT) -> list[str]:
     return [p for p in (*parts, text) if p]
 
 
-def keyboard(confirmations: list[Confirmation]) -> InlineKeyboardMarkup | None:
-    if not confirmations:
-        return None
+def parse_button(data: str) -> tuple[str, str]:
+    """"card:yes:TOKEN" -> ("save", "TOKEN")"""
+    prefix = next(p for p in ACTIONS if data.startswith(p))
+    return ACTIONS[prefix], data.removeprefix(prefix)
+
+
+def _rows(confirmations: list[Confirmation]) -> list[list[InlineKeyboardButton]]:
     rows = []
-    for item in confirmations:
-        # Bir nechta bo'lsa, qaysi tugma qaysi yozuvniki ekani ko'rinsin: "Harajat #12"
-        name = f" ({item.description.split(':')[0]})" if len(confirmations) > 1 else ""
-        rows.append([
-            InlineKeyboardButton(text=f"Ha, o'chir{name}", callback_data=CONFIRM + item.token),
-            InlineKeyboardButton(text="Yo'q", callback_data=REJECT + item.token),
-        ])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    for kind, buttons in BUTTONS.items():
+        group = [c for c in confirmations if c.kind == kind]
+        for number, item in enumerate(group, 1):
+            # Bir nechta bo'lsa, qaysi tugma nimaniki ekani ko'rinsin: "Harajat #12" yoki karta raqami
+            name = item.description.split(":")[0] if kind == "delete" else f"{number}-karta"
+            first, *rest = [
+                InlineKeyboardButton(text=text, callback_data=prefix + item.token) for text, prefix in buttons
+            ]
+            if len(group) > 1:
+                first = first.model_copy(update={"text": f"{first.text} ({name})"})
+            rows.append([first, *rest])
+    return rows
+
+
+def _undo_rows(confirmations: list[Confirmation]) -> list[list[InlineKeyboardButton]]:
+    rows = []
+    for item in (c for c in confirmations if c.kind == "undo"):
+        # Yonida "❌ Bekor" bo'lsa, ikkalasi adashmasin: nima qaytarilishi yoziladi
+        names = [line.split(":")[0] for line in item.description.split("\n")]
+        name = names[0] + (f" va yana {len(names) - 1}" if len(names) > 1 else "")
+        text = "↩️ Bekor qilish" if len(confirmations) == 1 else f"↩️ Bekor qilish: {name}"
+        rows.append([InlineKeyboardButton(text=text, callback_data=f"undo:{item.token}")])
+    return rows
 
 
 def app_button(webapp_url: str, path: str = "/", text: str = "📱 Ilovada ochish") -> InlineKeyboardMarkup | None:
@@ -73,10 +100,12 @@ async def send_attachment(bot: Bot, chat_id: int, item: Attachment) -> None:
 
 
 async def send_reply(bot: Bot, chat_id: int, reply: Reply, webapp_url: str = "") -> None:
-    markup = keyboard(reply.confirmations)
-    if markup is None and len(reply.screens) == 1:  # bir nechta loyiha bo'lsa, qaysinisi ekani noaniq
-        markup = app_button(webapp_url, next(iter(reply.screens)))
-    await send_text(bot, chat_id, reply.text, markup)
+    rows = _rows(reply.confirmations)
+    if not rows and len(reply.screens) == 1:  # bir nechta loyiha bo'lsa, qaysinisi ekani noaniq
+        app = app_button(webapp_url, next(iter(reply.screens)))
+        rows += app.inline_keyboard if app else []
+    rows += _undo_rows(reply.confirmations)
+    await send_text(bot, chat_id, reply.text, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None)
     for text in reply.forwards:
         await send_text(bot, chat_id, text)
     for item in reply.attachments:

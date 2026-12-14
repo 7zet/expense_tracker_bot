@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { longDate, money, shortDate } from '../lib/format'
 import { statusTone, upper } from '../lib/status'
 import { Badge, Empty, Load, Row, Screen, Section, Stat, Tabs } from '../ui/base'
+import { useModules } from '../ui/native'
 import { Phone, StatusSheet } from '../ui/parts'
 
 const s = t.projects
@@ -15,6 +16,7 @@ export default function Project() {
   const id = Number(useParams().id)
   const query = useQuery({ queryKey: ['project', id], queryFn: () => api.project(id) })
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
+  const has = useModules()
   const [tab, setTab] = useState<'info' | 'money' | 'files' | 'history'>('info')
   const [changing, setChanging] = useState(false)
   return (
@@ -28,7 +30,7 @@ export default function Project() {
             </Section>
             <Tabs
               value={tab} onChange={setTab}
-              items={[{ value: 'info', label: s.info }, { value: 'money', label: s.money }, { value: 'files', label: s.files }, { value: 'history', label: s.history }]}
+              items={([{ value: 'info', label: s.info }, { value: 'money', label: s.money }, { value: 'files', label: s.files }, { value: 'history', label: s.history }] as const).filter(({ value }) => (value !== 'money' || has('finance')) && (value !== 'files' || has('files')))}
             />
             {tab === 'info' && (
               <Section>

@@ -13,7 +13,8 @@ from agent.loop import Agent, serialize
 from agent.prompt import RULES, dynamic_context
 from agent.tools import TOOLS
 from agent.types import Attachment, Tool
-from services import clients, finance, planner, projects, records, users
+from llm.claude import ClaudeProvider
+from services import clients, finance, pending, planner, projects, records, users
 from tests.conftest import later
 
 
@@ -59,7 +60,7 @@ class FakeClient:
 
 def agent(*script, **kw):
     client = FakeClient(*script)
-    return Agent(client, "test-model", **kw), client
+    return Agent(ClaudeProvider(client, "test-model"), **kw), client
 
 
 def connection_error():
@@ -73,17 +74,19 @@ async def test_tool_use_then_result_then_answer(ctx):
     a, client = agent(
         use(("add_expense", {"amount": 45_000, "category": "transport", "description": "taksi"}),
             ("add_expense", {"amount": 180_000, "category": "texnika", "description": "xotira karta"})),
-        say("✅ Yozdim"),
+        say("Tekshiring"),
     )
     reply = await a.handle(ctx, "Bugun taksiga 45 ming, xotira kartaga 180 ming ketdi")
-    assert reply.text == "✅ Yozdim"
+    assert reply.text.startswith("Tekshiring\n\n💰 Saqlaymizmi?")
+    assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 0  # tasdiqsiz saqlanmaydi
+    await a.handle(ctx, "ha")
     assert (await finance.get_summary(ctx, ctx.today, ctx.today))["expense"] == 225_000
     user, assistant, results = client.requests[1]["messages"]
     assert user["content"].startswith("Bugun taksiga")
     assert [b.type for b in assistant["content"]] == ["thinking", "tool_use", "tool_use"]
     assert [(r["tool_use_id"], r["is_error"]) for r in results["content"]] == [
         ("toolu_0", False), ("toolu_1", False)]
-    assert json.loads(results["content"][0]["content"])["amount"] == 45_000
+    assert "45 000 so'm" in json.loads(results["content"][0]["content"])["yozuv"]
 
 
 async def test_order_flow_from_spec(ctx):
@@ -93,7 +96,10 @@ async def test_order_flow_from_spec(ctx):
         say("✅"),
     )
     await a.handle(ctx, "Aziz akaning to'yi ...")
-    assert json.loads(client.results()[0]["content"])["project"]["debt"] == 3_500_000
+    result = json.loads(client.results()[0]["content"])
+    assert result["avans"]["debt_after"] == 3_500_000 and result["project"]["debt"] == 5_000_000
+    assert "qoldi 3 500 000 so'm" in (await a.handle(ctx, "ha")).text
+    assert (await finance.get_debts(ctx))["total"] == 3_500_000
 
 
 async def test_errors_go_back_to_model(ctx):
@@ -125,16 +131,19 @@ async def test_crashing_tool_is_hidden_and_loop_continues(ctx):
 
 
 async def test_stops_after_ten_iterations_and_reports_saved(ctx):
-    a, client = agent(*[use(("add_expense", {"amount": 1, "category": "ovqat"})) for _ in range(11)])
+    a, client = agent(*[use(("add_task", {"title": "x"})) for _ in range(11)])
     reply = await a.handle(ctx, "x")
     assert len(client.requests) == loop.MAX_ITERATIONS
-    assert "ko'p qadam" in reply.text and "harajat" in reply.text
+    assert "ko'p qadam" in reply.text and "vazifa" in reply.text
 
 
 async def test_api_failure_after_write_says_what_was_saved(ctx):
-    a, _ = agent(use(("add_expense", {"amount": 1000, "category": "ovqat"})), connection_error())
+    a, _ = agent(use(("add_task", {"title": "Montaj"}), ("add_expense", {"amount": 1000, "category": "ovqat"})),
+                 connection_error())
     reply = await a.handle(ctx, "x")
-    assert "ulanib bo'lmadi" in reply.text and "saqlangani: harajat" in reply.text
+    assert "ulanib bo'lmadi" in reply.text and "saqlangani: vazifa." in reply.text
+    assert "1 000 so'm" in reply.text  # tayyorlangan pul kartasi ham yo'qolmaydi
+    assert [c.kind for c in reply.confirmations] == ["card", "undo"]
     assert (await users.get_history(ctx))[0]["assistant"] == reply.text
 
 
@@ -251,7 +260,7 @@ def test_tool_schemas():
     for tool in TOOLS:
         Draft202012Validator.check_schema(tool.schema)
         assert tool.schema["additionalProperties"] is False
-        assert "user_id" not in json.dumps(tool.definition())
+        assert "user_id" not in json.dumps([tool.description, tool.schema])
         assert all(p.get("description") for p in tool.schema["properties"].values())
 
 
@@ -261,6 +270,12 @@ async def test_every_tool_runs_with_every_argument(ctx):
     pid, cid = r["project"]["id"], r["project"]["client_id"]
     task = await planner.add_task(ctx, "x")
     rem = await planner.set_reminder(ctx, "x", "2026-12-20 10:00")
+    await finance.add_expense(ctx, 1000, "ovqat")
+    card = await pending.save_card(ctx, [(await pending.draft(ctx, {
+        "op": "add", "kind": "expense", "values": {"amount": n, "category": "ovqat", "spent_on": "2026-12-12"},
+    }))["operation"] for n in (1, 2)])
+    card_id = (await pending.list_cards(ctx))[0]["id"]
+    assert card["token"]
     day, shoot = "2026-12-12", {"shoot_date": "2026-12-20", "shoot_time": "10:00", "location": "x",
                                 "price": 5, "deadline": "2026-12-25", "notes": "x"}
     gear = {"serial": "1", "price": 5, "holder": "x", "return_date": "2026-12-20", "notes": "x"}
@@ -278,6 +293,8 @@ async def test_every_tool_runs_with_every_argument(ctx):
         ("get_client_history", {"client_id": cid}),
         ("add_payment", {"project_id": pid, "amount": 5, "paid_on": day, "method": "karta", "notes": "x"}),
         ("add_expense", {"amount": 5, "category": "ovqat", "description": "x", "spent_on": day, "project_id": pid}),
+        ("edit_card", {"card_id": card_id, "item": 1, "changes": {"amount": 3}}),
+        ("edit_card", {"card_id": card_id, "item": 2, "remove": True}),
         ("get_debts", {}),
         ("draft_debt_message", {"project_id": pid}),
         ("get_summary", {"start": day, "end": day}),
@@ -305,7 +322,8 @@ async def test_every_tool_runs_with_every_argument(ctx):
         ("get_recent_records", {"limit": 3, "kind": "expense"}),
         ("update_record", {"kind": "expense", "record_id": 1, "changes": {"amount": 54_000}}),
         ("delete_record", {"kind": "expense", "record_id": 1}),
-        ("update_settings", {"name": "A", "tz": "Asia/Tashkent", "brief_time": "09:00", "brief_enabled": True}),
+        ("update_settings", {"name": "A", "tz": "Asia/Tashkent", "brief_time": "09:00", "brief_enabled": True,
+                             "language": "ru", "modules": {"files": False}}),
     ]
     used: dict[str, set] = {}
     for name, args in calls:
@@ -336,10 +354,10 @@ async def test_real_sdk_accepts_request_and_maps_errors(ctx):
 
     http = anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(server))
     async with anthropic.AsyncAnthropic(api_key="test", http_client=http, max_retries=0) as client:
-        a = Agent(client, "claude-sonnet-5-5")
+        a = Agent(ClaudeProvider(client, "claude-sonnet-5-5"))
         assert (await a.handle(ctx, "salom")).text == "Salom"
         body = bodies[0]
         assert body["model"] == "claude-sonnet-5-5" and body["output_config"] == {"effort": "medium"}
-        assert body["cache_control"] == {"type": "ephemeral"} and len(body["tools"]) == len(TOOLS)
+        assert body["cache_control"] == {"type": "ephemeral"} and len(body["tools"]) == len(TOOLS) + 1  # qidiruv tool'i bilan
         for status, expected in ((401, "kaliti"), (429, "ko'p"), (529, "vaqtinchalik")):
             assert expected in (await a.handle(ctx, "x")).text

@@ -22,7 +22,7 @@ async def create_user(conn: Connection, user_id: int, name: str | None, tz: str,
 
 
 async def update_user(conn: Connection, user_id: int, values: dict) -> None:
-    if not set(values) <= {"name", "tz", "brief_time", "brief_enabled"}:
+    if not set(values) <= {"name", "tz", "brief_time", "brief_enabled", "language", "modules_off"}:
         raise ValueError("Noto'g'ri ustun")
     await conn.execute(
         f"UPDATE users SET {', '.join(f'{c} = %s' for c in values)} WHERE id = %s",
@@ -347,26 +347,47 @@ async def trim_messages(conn: Connection, user_id: int, keep: int) -> None:
     )
 
 
-async def get_pending(conn: Connection, user_id: int, token: str, now: str) -> dict | None:
+async def add_pending(conn: Connection, user_id: int, values: dict) -> None:
+    data = {**values, "user_id": user_id, "payload": Jsonb(values.get("payload") or {})}
+    await conn.execute(
+        """INSERT INTO pending_actions
+                  (token, user_id, action, kind, record_id, description, payload, created_at, expires_at)
+           VALUES (%(token)s, %(user_id)s, %(action)s, %(kind)s, %(record_id)s, %(description)s, %(payload)s,
+                   %(created_at)s, %(expires_at)s)""",
+        data,
+    )
+
+
+async def get_pending(conn: Connection, user_id: int, action: str, token: str, now: str) -> dict | None:
     return await fetch_one(
         conn,
-        "SELECT * FROM pending_actions WHERE user_id = %s AND token = %s AND expires_at > %s",
-        (user_id, token, now),
+        "SELECT * FROM pending_actions WHERE user_id = %s AND action = %s AND token = %s AND expires_at > %s",
+        (user_id, action, token, now),
     )
 
 
-async def list_pending(conn: Connection, user_id: int, now: str) -> list[dict]:
+async def list_pending(conn: Connection, user_id: int, action: str, now: str) -> list[dict]:
     return await fetch_all(
         conn,
-        """SELECT * FROM pending_actions WHERE user_id = %s AND expires_at > %s
-            ORDER BY created_at""",
-        (user_id, now),
+        """SELECT * FROM pending_actions WHERE user_id = %s AND action = %s AND expires_at > %s
+            ORDER BY created_at, id""",
+        (user_id, action, now),
     )
 
 
-async def drop_pending(conn: Connection, user_id: int, token: str) -> bool:
+async def replace_pending(conn: Connection, user_id: int, pending_id: int, values: dict) -> None:
+    """Token ham almashadi: eski xabardagi tugma yangi mazmunni tasdiqlab yubormasin."""
+    await conn.execute(
+        """UPDATE pending_actions SET token = %(token)s, description = %(description)s,
+                  payload = %(payload)s, created_at = %(created_at)s, expires_at = %(expires_at)s
+            WHERE user_id = %(user_id)s AND id = %(id)s""",
+        {**values, "payload": Jsonb(values["payload"]), "user_id": user_id, "id": pending_id},
+    )
+
+
+async def drop_pending(conn: Connection, user_id: int, action: str, token: str) -> bool:
     cursor = await conn.execute(
-        "DELETE FROM pending_actions WHERE user_id = %s AND token = %s", (user_id, token)
+        "DELETE FROM pending_actions WHERE user_id = %s AND action = %s AND token = %s", (user_id, action, token)
     )
     return cursor.rowcount > 0
 
