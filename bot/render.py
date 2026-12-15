@@ -87,7 +87,8 @@ def _to_delete(f: dict) -> str:
 
 def _agenda(data: dict) -> str:
     tasks = [
-        t["title"] + (f" (muddati {human_date(t['due_date'])} edi)" if t["due_date"] < data["date"] else "")
+        (f"{t['due_time']} " if t["due_time"] and t["due_date"] == data["date"] else "") + t["title"]
+        + (f" (muddati {human_date(t['due_date'])} edi)" if t["due_date"] < data["date"] else "")
         for t in data["tasks"]
     ]
     files = [*map(_to_delete, data["files"]["to_delete"]), *map(_no_backup, data["files"]["no_backup"])]
@@ -123,6 +124,31 @@ def brief(data: dict, name: str | None, at: str) -> str:
 def reminder(data: dict) -> str:
     late = f" (vaqti {human_date(data['remind_at'][:10])}, {data['remind_at'][11:]} edi)" if data["late"] else ""
     return f"⏰ {data['text']}{late}"
+
+
+def tasks_due(tasks: list[dict]) -> str:
+    if len(tasks) == 1:
+        return f"⏰ Vazifa vaqti keldi: {tasks[0]['title']}"
+    return _section("⏰ Vaqti kelgan vazifalar", [t["title"] for t in tasks])
+
+
+def overdue(tasks: list[dict]) -> str:
+    return _section("⚠️ Muddati o'tgan vazifalar", [f"{t['title']} ({human_date(t['due_date'])})" for t in tasks])
+
+
+def calls(enabled: bool, caller: dict | None) -> str:
+    """Qo'ng'iroq sozlamasi. caller: qo'ng'iroq qiladigan akkaunt holati."""
+    if caller is None:
+        return "📞 Eslatma qo'ng'iroqlari hali sozlanmagan: bot egasi qo'ng'iroq akkauntini ulashi kerak."
+    who = f"@{caller['username']}" if caller["username"] else caller["name"]
+    return _join(
+        "📞 Eslatma qo'ng'iroqlari: " + ("yoqilgan" if enabled else "o'chirilgan"),
+        "" if caller["online"] else "⚠️ Qo'ng'iroq akkaunti hozir ulanmagan, qo'ng'iroqlar vaqtincha bormaydi.",
+        f"Eslatma va vazifa vaqti kelganda sizga Telegram orqali {who} qo'ng'iroq qiladi. Muddati o'tgan vazifalar "
+        "uchun kuniga bir marta, 11:00 da. 22:00 dan 08:00 gacha faqat xabar keladi.",
+        f"Ulash uchun:\n1. {who} ga istalgan xabar yozing va uni kontaktga qo'shing.\n"
+        "2. \"Yoqish\" ni bosing.\n3. \"Sinov qo'ng'irog'i\" bilan tekshiring.",
+    )
 
 
 def checklist(data: dict) -> str:
@@ -232,6 +258,7 @@ def settings(data: dict) -> str:
         f"• Ism: {data['name'] or 'kiritilmagan'}\n"
         f"• Vaqt zonasi: {data['tz']}\n"
         f"• Ertalabki brif: {brief}\n"
+        f"• Qo'ng'iroqlar: {'yoqilgan' if data['calls_enabled'] else 'yoqilmagan'} (/qongiroq)\n"
         f"• Javob tili: {features.LANGUAGES[data['language']]}\n"
         f"• Bo'limlar: {', '.join(on) or 'faqat asosiy'}\n"
         + (f"• O'chirilgan: {', '.join(off)}\n" if off else "") + "\n"

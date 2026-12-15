@@ -41,6 +41,16 @@ async def all_contexts(db: Database, now: datetime) -> list[tuple[Ctx, dict]]:
     ]
 
 
+async def find_context(db: Database, user_id: int, now: datetime) -> tuple[Ctx, dict] | None:
+    """Faqat bot foydalanuvchisi uchun, yangisini yaratmaydi."""
+    async with db.read() as conn:
+        user = await queries.get_user(conn, user_id)
+    if user is None:
+        return None
+    ctx = Ctx(db, user_id, _zone(user["tz"]), now, off=frozenset(user["modules_off"]))
+    return ctx, await get_settings(ctx)
+
+
 async def get_settings(ctx: Ctx) -> dict:
     async with ctx.db.read() as conn:
         user = await queries.get_user(conn, ctx.user_id)
@@ -52,6 +62,7 @@ async def get_settings(ctx: Ctx) -> dict:
         "brief_time": user["brief_time"],
         "brief_enabled": bool(user["brief_enabled"]),
         "language": user["language"],
+        "calls_enabled": bool(user["calls_enabled"]),
         "modules": {key: key not in user["modules_off"] for key in features.MODULES},
     }
 
@@ -64,6 +75,7 @@ async def update_settings(
     brief_time: str | None = None,
     brief_enabled: bool | None = None,
     language: str | None = None,
+    calls_enabled: bool | None = None,
     modules: dict[str, bool] | None = None,
 ) -> dict:
     """modules: faqat o'zgaradiganlari, masalan {"equipment": False}."""
@@ -76,6 +88,8 @@ async def update_settings(
         values["brief_time"] = fields.clock(brief_time)
     if brief_enabled is not None:
         values["brief_enabled"] = fields.flag(brief_enabled)
+    if calls_enabled is not None:
+        values["calls_enabled"] = fields.flag(calls_enabled)
     if language is not None:
         values["language"] = fields.one_of(tuple(features.LANGUAGES))(language, ctx)
     if not values and not modules:

@@ -12,6 +12,7 @@ TOOLS: tuple[Tool, ...] = (
             ("title",),
             title=s("Vazifa"),
             due_date=s(f"Muddati, {DATE}"),
+            due_time=s("Muddat soati HH:MM, faqat aytilgan bo'lsa. Shu vaqtda xabar boradi"),
             project_id=i("Bog'liq loyiha ID'si"),
         ),
         call(planner.add_task),
@@ -58,4 +59,4 @@ TOOLS: tuple[Tool, ...] = (
     ),
 )
 
-MODULE = Module("tasks", TOOLS)
+MODULE = Module("tasks", TOOLS, commands=("qongiroq",), jobs=("tasks_due", "overdue"))

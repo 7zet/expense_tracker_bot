@@ -22,7 +22,7 @@ async def create_user(conn: Connection, user_id: int, name: str | None, tz: str,
 
 
 async def update_user(conn: Connection, user_id: int, values: dict) -> None:
-    if not set(values) <= {"name", "tz", "brief_time", "brief_enabled", "language", "modules_off"}:
+    if not set(values) <= {"name", "tz", "brief_time", "brief_enabled", "language", "modules_off", "calls_enabled"}:
         raise ValueError("Noto'g'ri ustun")
     await conn.execute(
         f"UPDATE users SET {', '.join(f'{c} = %s' for c in values)} WHERE id = %s",
@@ -446,9 +446,10 @@ async def enqueue(conn: Connection, job: dict) -> bool:
     return cursor.rowcount > 0
 
 
-async def claim_job(conn: Connection, now: datetime, locked_until: datetime) -> dict | None:
+async def claim_job(conn: Connection, now: datetime, locked_until: datetime, calls: bool) -> dict | None:
     """Navbatdagi ishni band qiladi. SKIP LOCKED: ikkita worker bitta ishni ola olmaydi.
-    Muddati o'tgan qulf: uni olgan worker ish o'rtasida to'xtab qolgan."""
+    Muddati o'tgan qulf: uni olgan worker ish o'rtasida to'xtab qolgan.
+    calls: qo'ng'iroqlarni faqat calls/ jarayoni oladi, qolgan hamma ishni scheduler."""
     return await fetch_one(
         conn,
         """UPDATE jobs SET status = 'running', attempts = attempts + 1, locked_until = %(until)s
@@ -456,9 +457,10 @@ async def claim_job(conn: Connection, now: datetime, locked_until: datetime) -> 
                          WHERE (status = 'pending' AND run_at <= %(now)s
                                 OR status = 'running' AND locked_until <= %(now)s)
                            AND (expires_at IS NULL OR expires_at > %(now)s)
+                           AND (kind = 'call') = %(calls)s
                          ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING *""",
-        {"now": now, "until": locked_until},
+        {"now": now, "until": locked_until, "calls": calls},
     )
 
 
@@ -487,3 +489,28 @@ async def clean_jobs(conn: Connection, now: datetime, keep_after: datetime) -> N
         {"now": now},
     )
     await conn.execute("DELETE FROM jobs WHERE finished_at < %s", (keep_after,))
+
+
+async def waiting_calls(conn: Connection, user_id: int) -> list[dict]:
+    return await fetch_all(
+        conn, "SELECT * FROM jobs WHERE user_id = %s AND kind = 'call' AND status = 'pending' FOR UPDATE", (user_id,)
+    )
+
+
+async def set_job_payload(conn: Connection, job_id: int, payload: dict) -> None:
+    await conn.execute("UPDATE jobs SET payload = %s WHERE id = %s", (Jsonb(payload), job_id))
+
+
+# --- jarayonlar holati ---
+
+
+async def save_state(conn: Connection, key: str, value: dict, now: datetime) -> None:
+    await conn.execute(
+        """INSERT INTO app_state (key, value, updated_at) VALUES (%s, %s, %s)
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
+        (key, Jsonb(value), now),
+    )
+
+
+async def get_state(conn: Connection, key: str) -> dict | None:
+    return await fetch_one(conn, "SELECT * FROM app_state WHERE key = %s", (key,))

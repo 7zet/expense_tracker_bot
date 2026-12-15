@@ -43,7 +43,7 @@ async def test_crud_rejects_unknown_names(ctx):
 
 async def test_settings(ctx):
     assert await users.get_settings(ctx) == {
-        "name": "Videograf", "tz": "Asia/Tashkent", "brief_time": "08:00", "brief_enabled": True,
+        "name": "Videograf", "tz": "Asia/Tashkent", "brief_time": "08:00", "brief_enabled": True, "calls_enabled": False,
         "language": "uz",
         "modules": {"finance": True, "tasks": True, "equipment": True, "files": True, "templates": True},
     }

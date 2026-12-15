@@ -5,6 +5,7 @@
 !agent
 !api
 !bot
+!calls
 !db
 !reports
 !scheduler

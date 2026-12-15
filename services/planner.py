@@ -71,10 +71,11 @@ async def get_template(ctx: Ctx, name: str, *, project_id: int | None = None) ->
 
 
 async def add_task(
-    ctx: Ctx, title: str, *, due_date: str | date | None = None, project_id: int | None = None
+    ctx: Ctx, title: str, *, due_date: str | date | None = None, due_time: str | None = None,
+    project_id: int | None = None,
 ) -> dict:
     return await records.add(
-        ctx, "task", {"title": title, "due_date": due_date, "project_id": project_id}
+        ctx, "task", {"title": title, "due_date": due_date, "due_time": due_time, "project_id": project_id}
     )
 
 
@@ -105,7 +106,7 @@ async def list_tasks(
         if (include_done or not t["done_at"])
         and (until is None or (t["due_date"] and t["due_date"] <= until))
     ]
-    return sorted(found, key=lambda t: (t["due_date"] or "9999", t["id"]))
+    return sorted(found, key=lambda t: (t["due_date"] or "9999", t["due_time"] or "99", t["id"]))
 
 
 # --- eslatmalar ---
@@ -149,3 +150,15 @@ async def get_user_due_reminders(ctx: Ctx) -> list[dict]:
 async def mark_reminder_sent(ctx: Ctx, reminder_id: int) -> None:
     async with ctx.transaction() as conn:
         await crud.update(conn, "reminders", ctx.user_id, reminder_id, {"sent_at": ctx.stamp})
+
+
+async def snooze(ctx: Ctx, kind: str, record_id: int, *, delay: timedelta = timedelta(hours=1)) -> dict:
+    """Vazifa yoki yuborilgan eslatmani birozdan keyin yana eslatadi. Tugma ikki marta bosilsa, eslatma bitta bo'ladi."""
+    async with ctx.transaction() as conn:
+        row = await records.require(conn, ctx, kind, record_id)
+        text = row["title"] if kind == "task" else row["text"]
+        for waiting in await queries.pending_reminders(conn, ctx.user_id):
+            if waiting["text"] == text and datetime.fromisoformat(waiting["remind_at"]) <= ctx.now + delay:
+                return _local(ctx, waiting)
+        moment = (ctx.now + delay).astimezone(ctx.tz).isoformat(timespec="minutes")
+        return _local(ctx, await records.insert(conn, ctx, "reminder", {"text": text, "remind_at": moment}))

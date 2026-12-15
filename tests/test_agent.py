@@ -313,7 +313,7 @@ async def test_every_tool_runs_with_every_argument(ctx):
         ("save_template", {"name": "narx", "body": "{mijoz}"}),
         ("get_template", {"name": "narx", "project_id": pid}),
         ("list_templates", {}),
-        ("add_task", {"title": "x", "due_date": day, "project_id": pid}),
+        ("add_task", {"title": "x", "due_date": day, "due_time": "10:00", "project_id": pid}),
         ("complete_task", {"task_id": task["id"], "done": True}),
         ("list_tasks", {"include_done": True, "due_until": day}),
         ("set_reminder", {"text": "x", "remind_at": "2026-12-13 10:00"}),
@@ -322,7 +322,7 @@ async def test_every_tool_runs_with_every_argument(ctx):
         ("get_recent_records", {"limit": 3, "kind": "expense"}),
         ("update_record", {"kind": "expense", "record_id": 1, "changes": {"amount": 54_000}}),
         ("delete_record", {"kind": "expense", "record_id": 1}),
-        ("update_settings", {"name": "A", "tz": "Asia/Tashkent", "brief_time": "09:00", "brief_enabled": True,
+        ("update_settings", {"name": "A", "tz": "Asia/Tashkent", "brief_time": "09:00", "brief_enabled": True, "calls_enabled": True,
                              "language": "ru", "modules": {"files": False}}),
     ]
     used: dict[str, set] = {}

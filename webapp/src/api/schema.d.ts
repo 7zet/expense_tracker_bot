@@ -1576,6 +1576,8 @@ export interface components {
             brief_time: string;
             /** Brief Enabled */
             brief_enabled: boolean;
+            /** Calls Enabled */
+            calls_enabled: boolean;
             /**
              * Language
              * @enum {string}
@@ -1596,6 +1598,8 @@ export interface components {
             brief_time?: string | null;
             /** Brief Enabled */
             brief_enabled?: boolean | null;
+            /** Calls Enabled */
+            calls_enabled?: boolean | null;
             /** Language */
             language?: ("uz" | "uz_cyrl" | "ru" | "en") | null;
             /** Modules */
@@ -1656,6 +1660,8 @@ export interface components {
             title: string;
             /** Due Date */
             due_date: string | null;
+            /** Due Time */
+            due_time: string | null;
             /** Done At */
             done_at: string | null;
             /** Updated At */
@@ -1667,6 +1673,8 @@ export interface components {
             title: string;
             /** Due Date */
             due_date?: string | null;
+            /** Due Time */
+            due_time?: string | null;
             /** Project Id */
             project_id?: number | null;
         };
@@ -1678,6 +1686,8 @@ export interface components {
             title?: string | null;
             /** Due Date */
             due_date?: string | null;
+            /** Due Time */
+            due_time?: string | null;
             /** Project Id */
             project_id?: number | null;
         };

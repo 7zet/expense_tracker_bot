@@ -55,6 +55,7 @@ class Settings(BaseModel):
     tz: str
     brief_time: str
     brief_enabled: bool
+    calls_enabled: bool
     language: Language
     modules: dict[str, bool]
 
@@ -93,6 +94,7 @@ class SettingsPatch(In):
     tz: str | None = None
     brief_time: str | None = None
     brief_enabled: bool | None = None
+    calls_enabled: bool | None = None
     language: Language | None = None
     modules: dict[str, bool] | None = None
 
@@ -260,6 +262,7 @@ class Task(BaseModel):
     project_id: int | None
     title: str
     due_date: str | None
+    due_time: str | None
     done_at: str | None
     updated_at: str
 
@@ -267,12 +270,14 @@ class Task(BaseModel):
 class TaskIn(In):
     title: str
     due_date: str | None = None
+    due_time: str | None = None
     project_id: int | None = None
 
 
 class TaskPatch(Patch):
     title: str | None = None
     due_date: str | None = None
+    due_time: str | None = None
     project_id: int | None = None
 
 

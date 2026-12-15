@@ -194,12 +194,13 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "update_settings",
-        "Foydalanuvchi sozlamalari: ismi, vaqt zonasi, ertalabki brif, javob tili, bo'limlarni yoqish yoki o'chirish.",
+        "Foydalanuvchi sozlamalari: ismi, vaqt zonasi, ertalabki brif, eslatma qo'ng'iroqlari, javob tili, bo'limlarni yoqish yoki o'chirish.",
         obj(
             name=s("Foydalanuvchini qanday chaqirish"),
             tz=s("IANA zona, masalan Asia/Tashkent"),
             brief_time=s("Ertalabki brif vaqti, HH:MM"),
             brief_enabled=b("Brif yuborilsinmi"),
+            calls_enabled=b("Eslatma va vazifalar uchun Telegram qo'ng'irog'i. Yoqilgach, /qongiroq buyrug'ini bosib ulashni ayt"),
             language=enum(
                 "Javob tili: " + ", ".join(f"{k} = {v}" for k, v in features.LANGUAGES.items()),
                 tuple(features.LANGUAGES),

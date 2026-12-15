@@ -91,7 +91,7 @@ for _ in $(seq 30); do
     sleep 2
     logs=$(docker compose logs bot --since "$since" --no-color 2>&1)
     if grep -q TelegramConflictError <<<"$logs"; then
-        docker compose stop bot worker
+        docker compose stop bot worker caller
         die "shu token bilan boshqa joyda ham bot ishlayapti. Avval uni to'xtating, keyin qayta urining"
     fi
     if grep -q 'Run polling for bot' <<<"$logs"; then ok=$((${ok:-0} + 1)); fi
@@ -102,7 +102,7 @@ if [[ ${ok:-0} -eq 0 ]]; then
     echo "$logs" | tail -20
     die "bot ishga tushmadi, sababi yuqoridagi logda"
 fi
-for service in bot worker api; do
+for service in bot worker api caller; do
     [[ -n $(docker compose ps --status running -q "$service") ]] || die "$service ishlamayapti"
 done
 port=$(sed -n 's/^API_PUBLISH_PORT=//p' .env)

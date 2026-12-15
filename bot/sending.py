@@ -85,6 +85,27 @@ def app_button(webapp_url: str, path: str = "/", text: str = "📱 Ilovada ochis
     return InlineKeyboardMarkup(inline_keyboard=[[button]])
 
 
+def todo_rows(items: list[tuple[str, int, str]]) -> list[list[InlineKeyboardButton]]:
+    """Eslatma ostidagi tugmalar. items: (turi, ID, nomi). Ko'p bo'lsa, birinchi beshtasi."""
+    rows = []
+    for kind, record_id, title in items[:5]:
+        done, later = ("✅ Bajarildi", "⏰ 1 soatdan keyin") if len(items) == 1 else (f"✅ {title[:30]}", "⏰ 1 soat")
+        rows.append([
+            InlineKeyboardButton(text=done, callback_data=f"todo:done:{kind}:{record_id}"),
+            InlineKeyboardButton(text=later, callback_data=f"todo:later:{kind}:{record_id}"),
+        ])
+    return rows
+
+
+def call_buttons(enabled: bool, username: str | None) -> InlineKeyboardMarkup:
+    switch = ("O'chirish", "calls:off") if enabled else ("✅ Yoqish", "calls:on")
+    rows = [[InlineKeyboardButton(text=switch[0], callback_data=switch[1]),
+             InlineKeyboardButton(text="📞 Sinov qo'ng'irog'i", callback_data="calls:test")]]
+    if username:
+        rows.insert(0, [InlineKeyboardButton(text="1. Akkauntga yozish", url=f"https://t.me/{username}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 async def send_text(bot: Bot, chat_id: int, text: str, markup: InlineKeyboardMarkup | None = None) -> None:
     parts = split(text)
     for i, part in enumerate(parts):

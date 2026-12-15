@@ -200,6 +200,7 @@ KINDS: dict[str, Kind] = {
         "project_id": Field(reference),
         "title": Field(text(300), True),
         "due_date": Field(day),
+        "due_time": Field(clock),
     }),
     "reminder": Kind("reminders", "Eslatma", {
         "text": Field(text(1000), True),

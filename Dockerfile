@@ -11,6 +11,10 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
+# Qo'ng'iroq kutubxonalari faqat "caller" ga kerak, shuning uchun alohida papkada
+FROM build AS build-calls
+RUN uv export --frozen --only-group calls --no-hashes -o /tmp/calls.txt && uv pip install --target /calls -r /tmp/calls.txt
+
 FROM python:3.12-slim-trixie AS bot
 WORKDIR /app
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 BACKUP_DIR=/app/data/backups MPLCONFIGDIR=/tmp/matplotlib
@@ -31,6 +35,12 @@ COPY services services
 USER bot
 VOLUME /app/data
 CMD ["python", "-m", "bot"]
+
+FROM bot AS caller
+COPY --from=build-calls /calls /calls
+COPY calls calls
+ENV PYTHONPATH=/calls
+CMD ["python", "-m", "calls"]
 
 FROM bot AS api
 COPY api api

@@ -32,6 +32,10 @@ async def _prepare(conn: Connection, ctx: Ctx, kind: str, data: dict) -> dict:
         data["name_key"] = name_key(data["name"])
     if kind == "equipment" and data.get("status") == fields.AVAILABLE:
         data.update(holder=None, return_date=None)
+    if kind == "task" and "due_date" in data and data["due_date"] is None:
+        if data.get("due_time"):
+            raise InvalidInput("due_time: avval muddat sanasi kerak")
+        data["due_time"] = None
     if kind == "reminder" and "remind_at" in data:
         data["sent_at"] = None
     return data

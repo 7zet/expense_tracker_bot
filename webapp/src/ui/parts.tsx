@@ -46,7 +46,7 @@ export function TaskRow({ task, today }: { task: Schemas['Task']; today: string 
         <Row
           to={`/tasks/${task.id}/edit`} state={task}
           title={<span className={checked ? 'text-hint line-through' : ''}>{task.title}</span>}
-          note={task.due_date && <span className={late ? 'text-danger' : ''}>{shortDate(task.due_date, today)}{late && `, ${t.calendar.late}`}</span>}
+          note={task.due_date && <span className={late ? 'text-danger' : ''}>{shortDate(task.due_date, today)}{task.due_time && `, ${task.due_time}`}{late && `, ${t.calendar.late}`}</span>}
         />
       </div>
     </div>

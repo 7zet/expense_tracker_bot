@@ -36,6 +36,7 @@ export default function Settings() {
               { name: 'language', label: s.language, type: 'select', required: true, hint: s.languageHint, options: options.languages.map((value) => ({ value, label: s.languages[value] })) },
               { name: 'brief_enabled', label: s.brief, type: 'switch' },
               { name: 'brief_time', label: s.briefTime, type: 'time', required: true, hint: s.hint, when: (values) => Boolean(values.brief_enabled) },
+              { name: 'calls_enabled', label: s.calls, type: 'switch', hint: s.callsHint },
               ...options.modules.map((module, index) => ({
                 name: `${PREFIX}${module.key}`, label: module.title, hint: module.hint, type: 'switch' as const, group: index ? undefined : s.modules,
               })),

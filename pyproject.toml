@@ -21,6 +21,11 @@ dependencies = [
 ]
 
 [dependency-groups]
+# Telegram qo'ng'iroqlari: faqat "caller" konteyneriga kerak
+calls = [
+    "py-tgcalls>=3.0.1,<4",
+    "telethon>=1.40,<2",
+]
 dev = [
     "httpx>=0.27",
     "pytest>=8",

@@ -241,7 +241,7 @@ async def test_messages_open_matching_screen(db, ctx):
 
     async def urls(moment):
         await robot.at(moment)
-        return [c.reply_markup.inline_keyboard[0][0].web_app.url.removeprefix("https://ilova.test")
+        return [c.reply_markup.inline_keyboard[-1][0].web_app.url.removeprefix("https://ilova.test")
                 for c in robot.telegram.named("SendMessage")]
 
     assert await urls("2026-12-14 07:00") == ["/calendar?tab=tasks"]

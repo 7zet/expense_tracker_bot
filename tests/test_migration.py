@@ -105,17 +105,17 @@ def test_migrate_is_repeatable_and_backs_up_first(empty_url, tmp_path, monkeypat
     versions.mkdir(parents=True)
     source = Path("db/migrations")
     for name in ("env.py", "versions/0001_boshlangich.py", "versions/0002_ilova.py",
-                 "versions/0003_tasdiq_va_modullar.py"):
+                 "versions/0003_tasdiq_va_modullar.py", "versions/0004_qongiroqlar.py"):
         (tmp_path / "migrations" / name).write_text((source / name).read_text())
-    (versions / "0004_x.py").write_text(
-        "from alembic import op\nrevision = '0004'\ndown_revision = '0003'\n"
+    (versions / "0005_x.py").write_text(
+        "from alembic import op\nrevision = '0005'\ndown_revision = '0004'\n"
         "def upgrade():\n    op.execute('CREATE TABLE half (id int)')\n    op.execute('SELECT nonsense')\n")
     monkeypatch.setattr("db.migrate.__file__", str(tmp_path / "migrate.py"))
     with pytest.raises(Exception, match="nonsense"):
         migrate(empty_url, folder, NOW)
     assert len(list(folder.glob("*.dump"))) == 1
     with psycopg.connect(empty_url) as conn:
-        assert conn.execute("SELECT to_regclass('half'), version_num FROM alembic_version").fetchone() == (None, "0003")
+        assert conn.execute("SELECT to_regclass('half'), version_num FROM alembic_version").fetchone() == (None, "0004")
 
 
 def test_unflushed_records_in_wal_are_read(old):

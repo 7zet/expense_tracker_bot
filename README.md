@@ -49,7 +49,7 @@ docker compose logs -f bot worker     # loglarni ko'rish (chiqish: Ctrl+C)
 docker compose stop                   # to'xtatish
 ```
 
-To'rtta konteyner ishga tushadi: `postgres` (baza), `bot` (javob beradi), `worker` (eslatma, brif, hisobot va kunlik zaxira nusxani o'zi yuboradi) va `api` (Mini App, 5-bo'lim).
+Beshta konteyner ishga tushadi: `postgres` (baza), `bot` (javob beradi), `worker` (eslatma, brif, hisobot va kunlik zaxira nusxani o'zi yuboradi) `api` (Mini App, 5-bo'lim) va `caller` (eslatma qo'ng'iroqlari, 10-bo'lim; akkaunt ulanmagan bo'lsa, jim kutib turadi).
 
 Botga Telegram'da `/start` yozing.
 
@@ -189,6 +189,7 @@ Docker'siz ishga tushirish: `DATABASE_URL` ni `pgvector` o'rnatilgan PostgreSQL 
 | `services/` | Biznes logika. Telegram va Claude'ga bog'liq emas |
 | `db/` | Barcha SQL va migratsiyalar. Yangi migratsiya: `uv run alembic revision -m nomi`, uni bot yonganda o'zi qo'llaydi |
 | `modules/` | Bo'limlar: har biri o'z tool, buyruq va avtomatik xabarlari bilan. Yangi bo'lim: shu yerga fayl, nomi `services/features.py` ga |
+| `calls/` | Eslatma uchun Telegram qo'ng'irog'i: akkauntga kirish, ovoz, navbat |
 | `llm/` | AI provayderlari: Claude va OpenAI adapterlari |
 | `agent/` | Prompt, agent sikli, ovozni matnga aylantirish |
 | `bot/` | Telegram handlerlari va matnlar |
@@ -226,3 +227,21 @@ Yangi ekran qo'shish:
 2. `npm run gen:api`, keyin `src/api/client.ts` ga so'rov.
 3. `src/screens/` ga ekran, `src/app.tsx` ga manzil, `src/i18n/uz.ts` ga matnlar. Oddiy forma uchun `src/screens/Record.tsx` dagi `SPECS` ga maydonlar ro'yxati kifoya.
 4. `e2e/screens.spec.ts` dagi ro'yxatga qo'shing: ikkala mavzuda tekshiriladi.
+
+## 10. Eslatma qo'ng'iroqlari
+
+Telegram botlar qo'ng'iroq qila olmaydi, shuning uchun uni alohida oddiy akkaunt qiladi. **Shaxsiy raqamingizni ishlatmang:** Telegram avtomatik akkauntni bloklab qo'yishi mumkin. Bloklansa ham, bot va yozma eslatmalar ishlayveradi.
+
+1. Shu akkaunt bilan https://my.telegram.org -> API development tools dan `api_id` va `api_hash` oling. Akkauntga username qo'ying.
+2. Serverda kiring (hamma narsa terminalda so'raladi):
+
+```bash
+cd /opt/videograf-bot
+sudo docker compose run --rm caller python -m calls.login
+```
+
+3. Botda `/qongiroq`: akkauntga yozing, uni kontaktga qo'shing, "Yoqish" va "Sinov qo'ng'irog'i" ni bosing. Har bir foydalanuvchi buni o'zi qiladi, boshida hammada o'chiq.
+
+Qachon qo'ng'iroq bo'ladi: eslatma vaqtida, vazifa soatida (soati yo'q bo'lsa 10:00 da), muddati o'tgan vazifalar uchun kuniga bir marta 11:00 da. Javob bo'lmasa, 5 daqiqadan keyin yana bir marta. 22:00-08:00 da faqat xabar boradi. Qoidalar `services/calls.py` va `scheduler/notifier.py` da.
+
+Kirish ma'lumoti `data/qongiroq/` da (serverda `data` volume'ida) turadi, uni hech kimga bermang: u bilan akkauntga kirish mumkin. Bitta kirishni ikki joyda ishlatmang. Ovoz OpenAI orqali yaratiladi, har bir qo'ng'iroq ozgina pul sarflaydi.

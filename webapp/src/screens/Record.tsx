@@ -81,6 +81,7 @@ const SPECS: Record<Kind, Spec> = {
     fields: () => [
       { name: 'title', label: t.calendar.taskTitle, required: true },
       { name: 'due_date', label: t.calendar.due, type: 'date' },
+      { name: 'due_time', label: t.calendar.dueTime, type: 'time', hint: t.calendar.dueTimeHint, when: (values) => Boolean(values.due_date) },
       { name: 'project_id', label: t.common.project, type: 'project' },
     ],
   },

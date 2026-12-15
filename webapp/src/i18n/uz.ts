@@ -36,7 +36,7 @@ export const uz = {
   },
   calendar: {
     title: 'Kalendar', month: 'Oy', week: 'Hafta', tasks: 'Vazifalar', shoot: "S'yomka", deadline: 'Deadline', task: 'Vazifa', empty: "Bu kunda hech narsa yo'q",
-    noTasks: "Vazifa yo'q", showDone: 'Bajarilganlar ham', newTask: 'Yangi vazifa', editTask: 'Vazifa', newReminder: 'Yangi eslatma', due: 'Muddati',
+    noTasks: "Vazifa yo'q", showDone: 'Bajarilganlar ham', newTask: 'Yangi vazifa', editTask: 'Vazifa', newReminder: 'Yangi eslatma', due: 'Muddati', dueTime: 'Soati', dueTimeHint: 'Shu vaqtda eslatma keladi',
     remindAt: 'Qachon', taskTitle: 'Nima qilish kerak', reminderText: 'Nimani eslatay', late: "muddati o'tgan", done: 'Bajarildi',
     reminders: 'Eslatmalar', noReminders: "Eslatma yo'q", cancelReminder: 'Eslatma bekor qilinsinmi?', items: 'ta yozuv',
   },
@@ -68,7 +68,7 @@ export const uz = {
     export: 'Eksport', exportHint: 'Fayl bot chatiga yuboriladi', period: 'Davr',
   },
   settings: {
-    title: 'Sozlamalar', name: 'Ismingiz', tz: 'Vaqt zonasi', brief: 'Ertalabki brif', briefTime: 'Brif vaqti',
+    title: 'Sozlamalar', name: 'Ismingiz', tz: 'Vaqt zonasi', brief: 'Ertalabki brif', briefTime: 'Brif vaqti', calls: "Eslatma uchun qo'ng'iroq", callsHint: "Telegram orqali. Ulash va sinash: botda /qongiroq",
     hint: "Brif har kuni shu vaqtda bot chatiga keladi", language: 'Bot javob tili', languageHint: 'Suhbatdagi javoblar tili. Ilova va tayyor xabarlar hozircha o\'zbekcha',
     languages: { uz: "O'zbekcha (lotin)", uz_cyrl: 'Ўзбекча (кирилл)', ru: 'Русский', en: 'English' },
     modules: "Bo'limlar", offTitle: "Bu bo'lim o'chirilgan", offHint: "Yozuvlar joyida turibdi. Sozlamalarda qayta yoqsangiz bo'ladi", open: 'Sozlamalarni ochish',

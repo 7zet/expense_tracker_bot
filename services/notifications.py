@@ -1,12 +1,13 @@
 """Avtomatik xabarlar hisobi: nima, kimga, qachon yuborilgan. Takror yuborishning oldini oladi."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from db import queries
-from services import assets, finance, projects
+from services import assets, finance, planner, projects
 from services.context import Ctx
 
 DEBT_AFTER_DAYS = 7
+TASK_AT = "10:00"  # soati aytilmagan vazifa uchun qo'ng'iroq vaqti
 # Bir soat zaxira: yuborish vaqti sekundlarga siljisa, haftalik eslatma bir kunga kechikmasin
 WEEKLY = timedelta(days=7) - timedelta(hours=1)
 
@@ -31,6 +32,27 @@ def _stage(days_left: int, steps: tuple[int, ...]) -> str | None:
     if days_left < 0:
         return "otgan"
     return str(days_left) if days_left in steps else None
+
+
+async def get_due_tasks(ctx: Ctx, *, untimed: bool) -> list[dict]:
+    """Bugun vaqti kelgan va hali aytilmagan vazifalar. Aytilgach, mark_sent(task_key) qilinadi.
+    untimed: soati yo'q vazifalar ham, TASK_AT da. O'sha paytdan keyin qo'shilgan vazifa kirmaydi:
+    odam uni hozirgina o'zi yozgan. Bot o'chib turgan bo'lsa, bir soatgacha kechikadi."""
+    found = []
+    for task in await planner.list_tasks(ctx, due_until=ctx.today):
+        clock = task["due_time"] or (TASK_AT if untimed else None)
+        if task["due_date"] != ctx.today.isoformat() or clock is None:
+            continue
+        moment = datetime.combine(ctx.today, time.fromisoformat(clock), ctx.tz)
+        fresh = datetime.fromisoformat(task["created_at"]) <= moment <= ctx.now < moment + timedelta(hours=1)
+        if fresh and not await was_sent(ctx, task_key(task)):
+            found.append(task)
+    return found
+
+
+def task_key(task: dict) -> str:
+    """Muddat ko'chirilsa, yangidan aytiladi."""
+    return f"task:{task['id']}:{task['due_date']}:{task['due_time'] or ''}"
 
 
 async def get_alerts(ctx: Ctx, *, only_debts: bool) -> dict:

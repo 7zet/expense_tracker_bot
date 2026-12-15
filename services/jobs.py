@@ -34,9 +34,9 @@ async def enqueue(
         return await queries.enqueue(conn, job)
 
 
-async def claim(db: Database, now: datetime) -> dict | None:
+async def claim(db: Database, now: datetime, *, calls: bool = False) -> dict | None:
     async with db.transaction() as conn:
-        return await queries.claim_job(conn, now, now + LEASE)
+        return await queries.claim_job(conn, now, now + LEASE, calls)
 
 
 async def finish(db: Database, job: dict, now: datetime, *, status: str = "done", error: str | None = None) -> None:

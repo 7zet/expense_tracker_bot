@@ -47,6 +47,12 @@ services:
     <<: *app
     command: python -m scheduler
 
+  caller: # eslatma uchun Telegram qo'ng'irog'i. Akkaunt ulanmagan bo'lsa, kutib turadi (README, 6-bo'lim)
+    <<: *app
+    build:
+      context: .
+      target: caller
+
   api: # Mini App: sahifalar va /api. Tashqariga nginx orqali HTTPS bilan chiqadi (deploy/nginx.conf)
     <<: *app
     build:

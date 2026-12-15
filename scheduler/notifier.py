@@ -14,20 +14,21 @@ from aiogram.exceptions import (
     TelegramNotFound,
     TelegramRetryAfter,
 )
+from aiogram.types import InlineKeyboardMarkup
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from agent.types import Attachment
 from bot import render
-from bot.sending import app_button, send_attachment, send_text
+from bot.sending import app_button, send_attachment, send_text, todo_rows
 from db.database import Database
 from modules import JOBS
 from reports.build import report_chart
-from services import assets, jobs, notifications, overview, planner, users
+from services import assets, calls, jobs, notifications, overview, planner, users
 from services.context import Ctx
 
 log = logging.getLogger(__name__)
 
-WEEKLY_AT, ALERTS_AT, MONTHLY_AT, CHECKLIST_AT = time(9), time(10), time(10), time(20)
+WEEKLY_AT, ALERTS_AT, MONTHLY_AT, OVERDUE_AT, CHECKLIST_AT = time(9), time(10), time(10), time(11), time(20)
 AUTO = "[avtomatik xabar]"
 # Bu xatolarda qayta urinish foydasiz: foydalanuvchi botni bloklagan yoki chat yo'q
 PERMANENT = (TelegramForbiddenError, TelegramBadRequest, TelegramNotFound)
@@ -81,6 +82,13 @@ class Notifier:
                 self._db, user_id=ctx.user_id, kind="reminder", now=ctx.now, run_at=ctx.now,
                 key=f"reminder:{reminder['id']}:{reminder['remind_at']}", payload={"id": reminder["id"]},
             )
+        if due := await notifications.get_due_tasks(ctx, untimed=settings["calls_enabled"]) if ctx.has("tasks") else []:
+            await jobs.enqueue(
+                self._db, user_id=ctx.user_id, kind="tasks_due", now=ctx.now, run_at=ctx.now,
+                key="tasks_due:" + ",".join(map(notifications.task_key, due)), expires_at=ctx.now + timedelta(hours=1),
+            )
+        if settings["calls_enabled"]:
+            await self._daily(ctx, settings, "overdue", OVERDUE_AT, 4)
         if settings["brief_enabled"]:
             await self._daily(ctx, settings, "brief", time.fromisoformat(settings["brief_time"]), 3)
         if ctx.today.weekday() == 0:
@@ -139,9 +147,11 @@ class Notifier:
             await jobs.finish(self._db, job, now)
             log.info("ish bajarildi %s", name)
 
-    async def _send(self, ctx: Ctx, text: str, screen: str) -> None:
-        """screen: xabardagi tugma ilovaning qaysi ekranini ochadi."""
-        await send_text(self._bot, ctx.user_id, text, app_button(self._webapp_url, screen))
+    async def _send(self, ctx: Ctx, text: str, screen: str, todo: list[tuple[str, int, str]] = ()) -> None:
+        """screen: xabardagi tugma ilovaning qaysi ekranini ochadi. todo: "Bajarildi" tugmasi chiqadigan ishlar."""
+        app = app_button(self._webapp_url, screen)
+        rows = todo_rows(todo) + (app.inline_keyboard if app else [])
+        await send_text(self._bot, ctx.user_id, text, InlineKeyboardMarkup(inline_keyboard=rows) if rows else None)
         try:
             # "Uni ertaga yana eslat" desa, agent nima haqidaligini bilsin
             await users.save_exchange(ctx, AUTO, text)
@@ -154,11 +164,26 @@ class Notifier:
         found = [r for r in await planner.get_user_due_reminders(ctx) if r["id"] == payload["id"]]
         for reminder in found:
             try:
-                await self._send(ctx, render.reminder(reminder), "/calendar?tab=tasks")
+                await self._send(ctx, render.reminder(reminder), "/calendar?tab=tasks",
+                                 [("reminder", reminder["id"], reminder["text"])])
             except PERMANENT:
                 await planner.mark_reminder_sent(ctx, reminder["id"])
                 raise
             await planner.mark_reminder_sent(ctx, reminder["id"])
+            await calls.plan(ctx, settings, "reminder", f"reminder:{reminder['id']}:{reminder['remind_at']}",
+                             [("reminder", reminder["id"])])
+
+    async def _tasks_due(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        if tasks := await notifications.get_due_tasks(ctx, untimed=settings["calls_enabled"]):
+            keys = [notifications.task_key(t) for t in tasks]
+            await self._send(ctx, render.tasks_due(tasks), "/calendar?tab=tasks", _todo(tasks))
+            await notifications.mark_sent(ctx, *keys)
+            await calls.plan(ctx, settings, "due", ",".join(keys), [("task", t["id"]) for t in tasks])
+
+    async def _overdue(self, ctx: Ctx, settings: dict, payload: dict) -> None:
+        if tasks := await planner.list_tasks(ctx, due_until=ctx.today - timedelta(days=1)):
+            await self._send(ctx, render.overdue(tasks), "/calendar?tab=tasks", _todo(tasks))
+            await calls.plan(ctx, settings, "overdue", f"overdue:{ctx.today}", [("task", t["id"]) for t in tasks])
 
     async def _brief(self, ctx: Ctx, settings: dict, payload: dict) -> None:
         data = await overview.get_day_overview(ctx)
@@ -194,6 +219,10 @@ class Notifier:
         data = await assets.get_shoot_checklist(ctx)
         if data["shoots"]:
             await self._send(ctx, render.checklist(data), "/equipment?tab=checklist")
+
+
+def _todo(tasks: list[dict]) -> list[tuple[str, int, str]]:
+    return [("task", t["id"], t["title"]) for t in tasks]
 
 
 def _describe(error: Exception) -> str:
