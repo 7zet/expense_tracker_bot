@@ -240,6 +240,16 @@ def test_fast_parse_respects_allowed_currencies() -> None:
     assert fast_parse(narrowed) is None
 
 
+def test_fast_parse_dates() -> None:
+    yesterday = fast_parse(make_request("taksi kecha 25k"))
+    assert yesterday is not None
+    assert yesterday.occurred_at is not None
+    assert yesterday.occurred_at.isoformat() == "2026-12-09T12:00:00+05:00"
+    today = fast_parse(make_request("taksi bugun 25k"))
+    assert today is not None
+    assert today.occurred_at is None  # = now
+
+
 # ------------------------------------------------------------------------- prompt
 def test_prompt_renders_context() -> None:
     prompt = render_parse_text_prompt(make_request())

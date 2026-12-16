@@ -653,6 +653,32 @@ async def test_hint_rule_needs_eighty_percent(db_session: AsyncSession) -> None:
     assert draft.space.id == team.id
 
 
+async def test_fast_path_gets_a_keyword_category_until_the_user_teaches_another(
+    db_session: AsyncSession,
+) -> None:
+    user = await make_onboarded_user(db_session)
+    space_id = user.active_space_id
+    assert space_id is not None
+    transport = await category_named(db_session, space_id, "Transport")
+    [draft] = await suggest(db_session, user, "taksi kecha 25k")
+    assert draft.payload.category_id == transport
+    assert draft.payload.occurred_at is not None
+
+    other = await category_named(db_session, space_id, "Other expenses")
+    db_session.add(
+        SpaceHint(
+            user_id=user.id,
+            merchant_normalized="taksi",
+            space_id=space_id,
+            category_id=other,
+            hits=3,
+        )
+    )
+    await db_session.flush()
+    [draft] = await suggest(db_session, user, "taksi 25k")
+    assert draft.payload.category_id == other
+
+
 async def test_hint_brings_its_category(db_session: AsyncSession) -> None:
     user = await make_onboarded_user(db_session)
     team = await SpaceService(db_session).create(user, name="Uy", space_type=SpaceType.TEAM)

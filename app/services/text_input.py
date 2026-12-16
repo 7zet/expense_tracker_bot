@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.parser import AIParser, ParseStatus
 from app.ai.schemas import CategoryContext, ParsedTransaction, ParseRequest, SpaceContext
 from app.bank_parsers.sanitize import sanitize_user_text
+from app.domain.categories import guess_category
 from app.domain.enums import Source
 from app.domain.merchant import merchant_normalize
 from app.domain.money import SUPPORTED_CURRENCIES
@@ -33,6 +34,7 @@ from app.services.spaces import SpaceView
 
 MAX_INPUT_LENGTH: Final = 1000
 HINT_SPACE_CONFIDENCE: Final = 0.9
+KEYWORD_CATEGORY_CONFIDENCE: Final = 0.8
 
 log = get_logger(__name__)
 
@@ -115,6 +117,23 @@ class TextInputService:
             update["confidence"] = confidence
         return parsed.model_copy(update=update) if update else parsed
 
+    async def _with_keyword_category(
+        self, parsed: ParsedTransaction, space_id: int
+    ) -> ParsedTransaction:
+        """Category of a fast-path message ("taksi 25k") the user has no history for yet."""
+        name_en = guess_category(parsed.merchant, parsed.kind)
+        if parsed.category_id is not None or name_en is None:
+            return parsed
+        for category in await self.categories.list_for_space(space_id, kind=parsed.kind):
+            if category.name_en == name_en:
+                confidence = parsed.confidence.model_copy(
+                    update={"category": KEYWORD_CATEGORY_CONFIDENCE}
+                )
+                return parsed.model_copy(
+                    update={"category_id": category.id, "confidence": confidence}
+                )
+        return parsed
+
     async def create_drafts(
         self,
         user: User,
@@ -145,10 +164,13 @@ class TextInputService:
                 source=suggestion.source.value,
                 llm=used_llm,
             )
+            resolved = self._apply(parsed, suggestion)
+            if not used_llm:
+                resolved = await self._with_keyword_category(resolved, suggestion.space_id)
             drafts.append(
                 await self.drafts.create(
                     user,
-                    self._apply(parsed, suggestion),
+                    resolved,
                     space_id=suggestion.space_id,
                     source=source,
                     raw_input_id=raw_input_id,

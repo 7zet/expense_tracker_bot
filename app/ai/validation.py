@@ -36,6 +36,9 @@ from app.logging import get_logger
 
 log = get_logger(__name__)
 
+# Local time of a record whose day is known but not its time.
+DATE_ONLY_TIME: Final = time(12, 0)
+
 MAX_TRANSACTIONS_PER_MESSAGE: Final = 10
 MAX_TEXT_FIELD: Final = 128
 MAX_LINE_ITEMS: Final = 50
@@ -88,7 +91,7 @@ def _parse_occurred_at(raw: str | None, request: ParseRequest) -> datetime | Non
         else:
             day = datetime.fromisoformat(raw.strip()).date()
             # A bare date: keep it on that day, at noon (unknown time of day).
-            local = datetime.combine(day, time(12, 0), tzinfo=tz)
+            local = datetime.combine(day, DATE_ONLY_TIME, tzinfo=tz)
     except ValueError:
         return None
     if local.date() > request.today or local.date() < request.today - timedelta(days=5 * 366):

@@ -88,6 +88,9 @@ NOT_CONFIDENT = [
     "$ 5 €",
     "obed 🍔 45k",
     "taksi\n25k",
+    "taksi dushanba 25k",  # a day the fast path can't resolve → LLM, never silently "now"
+    "taxi last friday 25k",
+    "kecha bugun 25k",
 ]
 
 
@@ -127,6 +130,7 @@ def test_too_long_message_is_rejected() -> None:
         ("3.5$", ParsedAmount(Decimal("3.5"), "USD")),
         ("1,5 mln so'm", ParsedAmount(Decimal("1500000"), "UZS")),
         ("taksi 5", None),
+        ("kecha 25k", None),
         ("abc", None),
     ],
 )
@@ -136,3 +140,21 @@ def test_parse_amount(text: str, expected: ParsedAmount | None) -> None:
 
 def test_normalize_text() -> None:
     assert normalize_text("  so‘m   ʻok  ") == "so'm 'ok"
+
+
+@pytest.mark.parametrize(
+    ("text", "description", "days_ago"),
+    [
+        ("taksi kecha 25k", "taksi", 1),
+        ("kechagi obed 45 ming", "obed", 1),
+        ("spent 12.5 usd on netflix yesterday", "netflix", 1),
+        ("oylik 8 mln tushdi bugun", "oylik tushdi", 0),
+        ("kecha 25k", "", 1),
+        ("gift for mom 50k", "gift for mom", None),
+        ("taksi 25k", "taksi", None),
+    ],
+)
+def test_day_words(text: str, description: str, days_ago: int | None) -> None:
+    result = parse_simple_message(text)
+    assert result is not None
+    assert (result.description, result.days_ago) == (description, days_ago)

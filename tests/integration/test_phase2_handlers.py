@@ -101,7 +101,7 @@ async def test_fast_path_card(db_session: AsyncSession, ctx: I18n) -> None:
 
     text = message.answer.await_args.args[0]
     assert "💸 <b>25 000 so'm</b>" in text
-    assert "Kategoriyasiz ❓" in text
+    assert "— 🚕 Transport\n" in text  # guessed from the word "taksi"
     assert "📍 taksi" in text
     assert "🕐 Bugun" in text
     assert "📂 Space: Shaxsiy (Shaxsiy)" in text
@@ -251,7 +251,7 @@ async def test_category_and_space_pickers(db_session: AsyncSession, ctx: I18n) -
         callback, DraftCallback(action=DraftAction.CATEGORY, draft_id=draft.id), user, db_session
     )
     labels = buttons(callback.message.edit_text.await_args.kwargs["reply_markup"])
-    assert "🚕 Transport" in labels
+    assert "✅ 🚕 Transport" in labels  # guessed from the text
     assert labels[-1] == "⬅️ Orqaga"
 
     transport = await category_named(db_session, team.id, "Transport")
@@ -328,7 +328,7 @@ async def test_last_open_edit_delete(
 
     message = make_message("/last")
     await transactions.cmd_last(message, user, db_session)
-    assert "1. 💸 <b>45 000 so'm</b> · evos" in message.answer.await_args.args[0]
+    assert "1. 🍔 <b>45 000 so'm</b> · evos" in message.answer.await_args.args[0]
     assert buttons(message.answer.await_args.kwargs["reply_markup"]) == ["1"]
 
     callback = make_callback()
@@ -396,7 +396,7 @@ async def test_reports(db_session: AsyncSession, i18n: I18n) -> None:
             text = message.answer.await_args.args[0]
             assert f"📊 <b>{title}</b>" in text
             assert "💸 Expenses: <b>45 000 UZS</b>" in text
-            assert "No category — 45 000 UZS (100%)" in text
+            assert "🍔 Cafes &amp; restaurants — 45 000 UZS (100%)" in text
             assert "1. evos — 45 000 UZS" in text
 
         newcomer = await make_user(db_session)

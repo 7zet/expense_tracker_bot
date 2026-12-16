@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 from app.ai.provider import LLMError, LLMProvider
 from app.ai.rate_limit import RateLimiter
@@ -21,6 +23,7 @@ from app.ai.schemas import (
     ParseRequest,
 )
 from app.ai.validation import (
+    DATE_ONLY_TIME,
     validate_bank_result,
     validate_image_result,
     validate_llm_result,
@@ -60,11 +63,16 @@ def fast_parse(request: ParseRequest) -> ParsedTransaction | None:
     amount = quantize(result.amount, currency)
     if amount <= 0:
         return None
+    occurred_at = None  # = now
+    if result.days_ago:
+        day = request.today - timedelta(days=result.days_ago)
+        occurred_at = datetime.combine(day, DATE_ONLY_TIME, tzinfo=ZoneInfo(request.timezone))
     return ParsedTransaction(
         kind=result.kind,
         amount=amount,
         currency=currency,
         merchant=result.description or None,
+        occurred_at=occurred_at,
         confidence=FieldConfidence(category=0.0, space=0.0),
     )
 

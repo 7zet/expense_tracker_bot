@@ -7,6 +7,8 @@ design: [DECISIONS](DECISIONS.md).
 
 1. **Fast path** (`app/domain/amount_parser.py`) — a deterministic parser for `taksi 25k`,
    `obed 45 ming`, `kofe 3$`, `1.5 mln oylik`, `45 000`… No API call; returns nothing when unsure.
+   It understands `kecha` / `yesterday`, and a small keyword list suggests the category until the
+   user's own choices take over. Other time words (`dushanba`, `last week`) go to the LLM.
 2. **LLM** (`app/ai`) — Gemini via the official `google-genai` SDK with a JSON response schema
    (amounts as decimal strings, never floats), timeouts, retries with backoff and a per-user
    Redis rate limit. The prompt is a versioned file (`app/ai/prompts/parse_text.v2.txt`).
