@@ -1,10 +1,13 @@
 """Qo'ng'iroq qiladigan akkauntga bir marta kirish: uv run --group calls python -m calls.login
-Hamma narsa shu terminalda so'raladi va faqat data/qongiroq/ papkasiga yoziladi."""
+API_ID, API_HASH va NUMBER .env da bo'lsa, o'shandan olinadi, qolgani terminalda so'raladi.
+Natija faqat data/qongiroq/ papkasiga yoziladi."""
 
 import asyncio
+import os
 import sys
 from getpass import getpass
 
+from dotenv import load_dotenv
 from telethon import TelegramClient
 from telethon.errors import (
     ApiIdInvalidError,
@@ -22,14 +25,16 @@ from calls import account
 TRIES = 3
 
 
-def ask(question: str, *, hidden: bool = False) -> str:
+def ask(question: str, *, hidden: bool = False, env: str = "") -> str:
+    if env and (ready := os.getenv(env, "").strip()):
+        return ready
     while True:
         if answer := (getpass if hidden else input)(question).strip():
             return answer
 
 
 async def sign_in(client: TelegramClient) -> None:
-    phone = ask("Telefon raqami (+998...): ").replace(" ", "")
+    phone = ask("Telefon raqami (+998...): ", env="NUMBER").replace(" ", "")
     await client.send_code_request(phone)
     print("Kod shu akkauntning Telegram ilovasiga yoki SMS bilan keldi.")
     for left in reversed(range(TRIES)):
@@ -59,11 +64,13 @@ async def main() -> None:
     folder.chmod(0o700)
     if account.load(folder) and input("Akkaunt allaqachon ulangan. Qaytadan kiramizmi? (ha/yo'q): ").strip() != "ha":
         return
-    print("api_id va api_hash: https://my.telegram.org -> API development tools\n")
-    api_id = ask("api_id: ")
+    load_dotenv()
+    if not os.getenv("API_ID") or not os.getenv("API_HASH"):
+        print("api_id va api_hash: https://my.telegram.org -> API development tools\n")
+    api_id = ask("api_id: ", env="API_ID")
     if not api_id.isdigit():
         sys.exit("api_id faqat raqamlardan iborat bo'ladi.")
-    api_hash = ask("api_hash (yozganda ko'rinmaydi): ", hidden=True)
+    api_hash = ask("api_hash (yozganda ko'rinmaydi): ", hidden=True, env="API_HASH")
     client = TelegramClient(str(folder / "akkaunt.session"), int(api_id), api_hash)
     try:
         await client.connect()
