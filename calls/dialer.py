@@ -95,9 +95,14 @@ class Dialer:
                 return "forbidden"
             finally:
                 self._ended.pop(user_id, None)
-                with suppress(NotInCallError):
-                    if user_id in await self._calls.calls:
-                        await self._calls.leave_call(user_id)
+                try:
+                    with suppress(NotInCallError):
+                        if user_id in await self._calls.calls:
+                            await self._calls.leave_call(user_id)
+                finally:
+                    # Telegram so'rovni rad etsa, py-tgcalls 3.0.1 kalitni xotirada qoldiradi va keyingi
+                    # qo'ng'iroqlar shu odamga DH_G_A_HASH_INVALID bilan to'xtaydi
+                    self._calls._p2p_configs.pop(user_id, None)
         return "answered"
 
     async def close(self) -> None:
