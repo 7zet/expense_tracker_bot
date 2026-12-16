@@ -74,7 +74,7 @@ class Dialer:
         return True
 
     async def ring(self, user_id: int, sound: bytes) -> str:
-        """answered, missed, declined yoki forbidden. Boshqa xatolar tashqariga chiqadi."""
+        """answered, missed, declined, dropped yoki forbidden. Boshqa xatolar tashqariga chiqadi."""
         ended = self._ended[user_id] = asyncio.Event()
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "ovoz.raw"
@@ -86,8 +86,11 @@ class Dialer:
                     await asyncio.wait_for(ended.wait(), len(sound) / 2 / RATE + 5)
             except TimedOutAnswer:
                 return "missed"
-            except (CallBusy, CallDeclined, CallDiscarded):  # rad etish ham Telegram'da "band" bo'lib keladi
+            except (CallBusy, CallDeclined) as error:  # rad etish ham Telegram'da "band" bo'lib keladi
+                log.info("qo'ng'iroq olinmadi: %s", type(error).__name__)
                 return "declined"
+            except CallDiscarded:  # javob berildi, lekin ovoz ulanguncha uzildi
+                return "dropped"
             except (UserPrivacyRestrictedError, UserBlockedError):
                 return "forbidden"
             finally:

@@ -114,6 +114,14 @@ async def test_answered_or_declined_is_final(office, on, result):
     assert (await office.jobs())[0]["status"] == "done"
 
 
+async def test_dropped_connection_is_retried(office, on):
+    office.phone.results = ["dropped"]
+    await planner.set_reminder(on, "x", "2026-12-12 16:00")
+    await office.at("2026-12-12 16:00")
+    assert (await office.jobs())[0]["last_error"] == "javob berildi, lekin aloqa ulanmadi"
+    assert len((await office.at("2026-12-12 16:05"))[1]) == 1
+
+
 async def test_crash_is_retried_and_does_not_stop_the_queue(office, on):
     office.phone.results = [RuntimeError("uzildi")]
     await planner.set_reminder(on, "x", "2026-12-12 16:00")

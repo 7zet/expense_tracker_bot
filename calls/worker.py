@@ -81,6 +81,8 @@ class Caller:
             return "failed", "maxfiylik ruxsat bermaydi"
         if result == "missed":
             return "retry", "javob bermadi"
+        if result == "dropped":
+            return "retry", "javob berildi, lekin aloqa ulanmadi"
         return "done", "rad etildi yoki band" if result == "declined" else None
 
     async def _explain(self, ctx: Ctx, *, always: bool) -> None:
