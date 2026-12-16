@@ -21,7 +21,10 @@ class Config:
     owner_id: int | None
     llm_provider: str = "anthropic"
     llm_model: str = ""
-    speech_model: str = "gpt-4o-mini-tts"  # qo'ng'iroqdagi ovoz
+    speech_model: str = "gpt-4o-mini-tts"  # qo'ng'iroqdagi ovoz, ElevenLabs bo'lmasa yoki ishlamasa
+    elevenlabs_api_key: str = ""
+    elevenlabs_model: str = "eleven_v4"
+    elevenlabs_voice: str = "dQR1p9Ft6NUixxE7xn1l"  # Dilzoda, o'zbek diktori
     webapp_url: str = ""  # bo'sh bo'lsa, botda ilova tugmalari chiqmaydi
     session_secret: str = ""
     initdata_max_age: int = 3600
@@ -69,6 +72,9 @@ def load_config() -> Config:
         allowed_users=frozenset(int(x) for x in allowed.split(",") if x.strip()),
         owner_id=int(os.getenv("OWNER_ID") or 0) or None,
         speech_model=os.getenv("SPEECH_MODEL") or "gpt-4o-mini-tts",
+        elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY", ""),
+        elevenlabs_model=os.getenv("ELEVENLABS_MODEL") or "eleven_v4",
+        elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or "dQR1p9Ft6NUixxE7xn1l",
         llm_provider=llm_provider,
         llm_model=llm_model,
         webapp_url=_webapp_url(os.getenv("WEBAPP_URL") or ""),

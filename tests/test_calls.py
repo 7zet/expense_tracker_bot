@@ -3,14 +3,17 @@ Telegram va ovoz soxta, haqiqiy qo'ng'iroq faqat qo'lda sinaladi."""
 
 from datetime import datetime, timedelta
 
+import aiohttp
 import httpx
 import numpy as np
 import openai
 import pytest
 from aiogram import Bot
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
 from calls import account
-from calls.voice import RATE, Voice, beep, script
+from calls.voice import RATE, ElevenLabsSpeaker, OpenAISpeaker, SpeechError, Voice, beep, script
 from calls.worker import Caller
 from db import crud
 from services import calls, jobs, planner, users
@@ -43,7 +46,7 @@ class Phone:
 
 
 class Speaker:
-    async def speak(self, text):
+    async def speak(self, text, language):
         return text.encode()
 
 
@@ -319,11 +322,43 @@ class Speech:
 
 async def test_voice_is_padded_48k_and_falls_back_to_beep():
     second = np.full(24_000, 1000, dtype="<i2").tobytes()
-    sound = np.frombuffer(await Voice(Speech(second), "m").speak("x"), dtype="<i2")
+    sound = np.frombuffer(await Voice(OpenAISpeaker(Speech(second), "m")).speak("x"), dtype="<i2")
     assert len(sound) == 3 * RATE and sound[0] == 0 and sound[RATE * 2] == 1000
     for broken in (openai.APIConnectionError(request=httpx.Request("POST", "https://x")), b""):
-        sound = await Voice(Speech(broken), "m").speak("x")
+        sound = await Voice(OpenAISpeaker(Speech(broken), "m")).speak("x")
         assert len(sound) // 2 == len(beep()) + 2 * RATE
+
+
+class Broken:
+    async def synthesize(self, text, language):
+        raise SpeechError("kredit tugadi")
+
+
+async def test_second_speaker_takes_over():
+    second = np.full(24_000, 1000, dtype="<i2").tobytes()
+    sound = np.frombuffer(await Voice(Broken(), OpenAISpeaker(Speech(second), "m")).speak("x"), dtype="<i2")
+    assert len(sound) == 3 * RATE
+
+
+async def test_elevenlabs_request(monkeypatch):
+    seen, status = {}, 200
+
+    async def handle(request):
+        seen.update(body=await request.json(), key=request.headers["xi-api-key"], query=dict(request.query))
+        return web.Response(status=status, body=b"ovoz")
+
+    app = web.Application()
+    app.router.add_post("/", handle)
+    async with TestServer(app) as server, aiohttp.ClientSession() as session:
+        monkeypatch.setattr(ElevenLabsSpeaker, "URL", str(server.make_url("/")))
+        speaker = ElevenLabsSpeaker(session, "k", "eleven_v4", "v")
+        assert await speaker.synthesize("Salom", "uz_cyrl") == b"ovoz"
+        assert seen["body"] == {"model_id": "eleven_v4", "inputs": [{"text": "Salom", "voice_id": "v"}],
+                                "language_code": "uz"}
+        assert seen["key"] == "k" and seen["query"] == {"output_format": "pcm_24000"}
+        status = 401
+        with pytest.raises(SpeechError, match="401"):
+            await speaker.synthesize("Salom", "uz")
 
 
 def test_account_file_is_private(tmp_path):

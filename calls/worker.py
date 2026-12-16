@@ -74,7 +74,7 @@ class Caller:
         if not await self._phone.knows(user_id):
             await self._explain(ctx, always=test)
             return "failed", "akkauntga yozmagan"
-        sound = await self._voice.speak(script(payload["reason"], titles, settings["language"]))
+        sound = await self._voice.speak(script(payload["reason"], titles, settings["language"]), settings["language"])
         result = await self._phone.ring(user_id, sound)
         if result == "forbidden":
             await self._explain(ctx, always=test)

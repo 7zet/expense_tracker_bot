@@ -244,4 +244,4 @@ sudo docker compose run --rm caller python -m calls.login
 
 Qachon qo'ng'iroq bo'ladi: eslatma vaqtida, vazifa soatida (soati yo'q bo'lsa 10:00 da), muddati o'tgan vazifalar uchun kuniga bir marta 11:00 da. Javob bo'lmasa, 5 daqiqadan keyin yana bir marta. 22:00-08:00 da faqat xabar boradi. Qoidalar `services/calls.py` va `scheduler/notifier.py` da.
 
-Kirish ma'lumoti `data/qongiroq/` da (serverda `data` volume'ida) turadi, uni hech kimga bermang: u bilan akkauntga kirish mumkin. Bitta kirishni ikki joyda ishlatmang. Ovoz OpenAI orqali yaratiladi, har bir qo'ng'iroq ozgina pul sarflaydi.
+Kirish ma'lumoti `data/qongiroq/` da (serverda `data` volume'ida) turadi, uni hech kimga bermang: u bilan akkauntga kirish mumkin. Bitta kirishni ikki joyda ishlatmang. Ovozni ElevenLabs yaratadi (`ELEVENLABS_API_KEY`, ovozi `ELEVENLABS_VOICE`), u ishlamasa OpenAI. Eslatma matni shu xizmatlarga yuboriladi, har bir qo'ng'iroq ozgina pul sarflaydi.

@@ -7,13 +7,14 @@ import sys
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
+import aiohttp
 import openai
 from aiogram import Bot
 
 from bot.alerts import owner_alerts
 from calls import account
 from calls.dialer import Dialer, SignedOut
-from calls.voice import Voice
+from calls.voice import ElevenLabsSpeaker, OpenAISpeaker, Voice
 from calls.worker import Caller
 from config import Config, load_config, setup_logging
 from db.database import Database
@@ -37,8 +38,15 @@ async def serve(config: Config, db: Database, bot: Bot, stop: asyncio.Event, log
 
     try:
         me = await dialer.open(on_message)
-        async with openai.AsyncOpenAI(api_key=config.openai_api_key, timeout=30.0, max_retries=1) as client:
-            caller = Caller(db, bot, dialer, Voice(client, config.speech_model), me, config.allowed_users)
+        async with (
+            openai.AsyncOpenAI(api_key=config.openai_api_key, timeout=30.0, max_retries=1) as client,
+            aiohttp.ClientSession() as session,
+        ):
+            speakers = [OpenAISpeaker(client, config.speech_model)]
+            if config.elevenlabs_api_key:
+                speakers.insert(0, ElevenLabsSpeaker(
+                    session, config.elevenlabs_api_key, config.elevenlabs_model, config.elevenlabs_voice))
+            caller = Caller(db, bot, dialer, Voice(*speakers), me, config.allowed_users)
             ready.set_result(caller)
             log.info("qo'ng'iroq akkaunti ulandi: id=%s", me["id"])
             beat = None
